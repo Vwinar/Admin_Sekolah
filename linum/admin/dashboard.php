@@ -19,18 +19,10 @@ $pageTitle = "Dashboard - Sistem Laporan Resume";
 $sqlUsers = "SELECT id, full_name, profile_photo as photo, assigned_class as class FROM users WHERE role = 'siswa'";
 $paramsUsers = [];
 
-if ($_SESSION['role'] === 'guru') {
-    $guruClass = getGuruClass($_SESSION['user_id']); // This function currently looks at local file functions.php which checks Laporan DB.
-    // Ensure getGuruClass uses the correct path to Laporan DB or we query here directly.
-    // getGuruClass in functions.php actually makes a NEW PDO connection. That works but is inefficient.
-    // Since we have $laporanPdo, let's use it or trust the function.
-    // Let's manually filter here for consistency with new $laporanPdo
-    if ($guruClass) {
-        $sqlUsers .= " AND assigned_class = ?";
-        $paramsUsers[] = $guruClass;
-    } else {
-        $sqlUsers .= " AND 1=0"; // No class assigned
-    }
+$guruClass = ($_SESSION['role'] === 'guru') ? getGuruClass($_SESSION['user_id']) : null;
+if ($_SESSION['role'] === 'guru' && !empty($guruClass)) {
+    $sqlUsers .= " AND assigned_class = ?";
+    $paramsUsers[] = $guruClass;
 }
 $sqlUsers .= " ORDER BY full_name";
 
@@ -39,15 +31,70 @@ $stmtUsers->execute($paramsUsers);
 $studentsRaw = $stmtUsers->fetchAll(PDO::FETCH_ASSOC);
 
 // 2. Fetch Summary Counts from Linum DB
-$sqlSummaries = "SELECT user_id, COUNT(*) as count FROM summaries GROUP BY user_id";
-$stmtSummaries = $pdo->query($sqlSummaries);
-$summaryCounts = $stmtSummaries->fetchAll(PDO::FETCH_KEY_PAIR); // [user_id => count]
+$summaryCounts = [];
+try {
+    $sqlSummaries = "SELECT user_id, COUNT(*) as count FROM summaries GROUP BY user_id";
+    $stmtSummaries = $pdo->query($sqlSummaries);
+    $summaryCounts = $stmtSummaries->fetchAll(PDO::FETCH_KEY_PAIR) ?: [];
+} catch (Exception $e) {
+    try {
+        $sqlRecords = "SELECT user_id, COUNT(*) as count FROM reading_records GROUP BY user_id";
+        $stmtRecords = $pdo->query($sqlRecords);
+        $summaryCounts = $stmtRecords->fetchAll(PDO::FETCH_KEY_PAIR) ?: [];
+    } catch (Exception $e2) {
+        $summaryCounts = [];
+    }
+}
 
 // 3. Merge Data
 $students = [];
 foreach ($studentsRaw as $s) {
-    $s['summary_count'] = isset($summaryCounts[$s['id']]) ? $summaryCounts[$s['id']] : 0;
+    $s['summary_count'] = isset($summaryCounts[$s['id']]) ? (int)$summaryCounts[$s['id']] : 0;
     $students[] = $s;
+}
+
+// 4. Fetch Recent Summaries Feed
+$recentSummaries = [];
+try {
+    $stmtRecent = $pdo->query("
+        SELECT s.*, sub.name as subject_name, u.full_name as student_name, u.assigned_class as class
+        FROM summaries s
+        LEFT JOIN subjects sub ON s.subject_id = sub.id
+        LEFT JOIN users u ON s.user_id = u.id
+        ORDER BY s.created_at DESC
+        LIMIT 10
+    ");
+    $recentSummaries = $stmtRecent->fetchAll(PDO::FETCH_ASSOC) ?: [];
+} catch (Exception $e) {
+    try {
+        $stmtRecent = $pdo->query("
+            SELECT s.*, sub.name as subject_name
+            FROM summaries s
+            LEFT JOIN subjects sub ON s.subject_id = sub.id
+            ORDER BY s.created_at DESC
+            LIMIT 10
+        ");
+        $rawSums = $stmtRecent->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $userMap = [];
+        foreach ($studentsRaw as $st) {
+            $userMap[$st['id']] = $st;
+        }
+        foreach ($rawSums as $r) {
+            $uInfo = $userMap[$r['user_id']] ?? null;
+            $r['student_name'] = $uInfo ? $uInfo['full_name'] : 'Siswa #' . $r['user_id'];
+            $r['class'] = $uInfo ? $uInfo['class'] : '-';
+            $recentSummaries[] = $r;
+        }
+    } catch (Exception $e2) {
+        $recentSummaries = [];
+    }
+}
+
+// Filter recent summaries for specific guru class if applicable
+if (!empty($guruClass) && !empty($recentSummaries)) {
+    $recentSummaries = array_values(array_filter($recentSummaries, function($item) use ($guruClass) {
+        return ($item['class'] ?? '') === $guruClass;
+    }));
 }
 
 
@@ -56,9 +103,13 @@ require_once 'include_header.php';
 ?>
 
 <style>
+    :root {
+        --radius-lg: 0.75rem;
+    }
+
     .card {
         border: none;
-        border-radius: 12px;
+        border-radius: var(--radius-lg, 0.75rem);
         box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
         transition: all 0.3s ease;
         overflow: hidden;
@@ -85,9 +136,10 @@ require_once 'include_header.php';
     }
 
     .welcome-card {
-        background: linear-gradient(135deg, #4361ee 0%, #3f37c9 100%);
-        color: white;
-        border-radius: 12px;
+        background: #f4f6f8;
+        color: #131416;
+        border: 1px solid #e4e7e9;
+        border-radius: 8px;
     }
 
     .welcome-card .card-title {
@@ -139,6 +191,89 @@ require_once 'include_header.php';
         </div>
     </div>
 
+    <!-- Recent Summaries Activity Feed -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card shadow-sm" style="border-radius: var(--radius-lg, 0.75rem);">
+                <div class="card-header bg-white py-3 border-bottom d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h5 class="fw-bold mb-0 text-dark d-flex align-items-center">
+                        <i class="fas fa-clock-rotate-left text-primary me-2"></i>Aktivitas Rangkuman Terbaru
+                    </h5>
+                    <span class="badge bg-primary bg-opacity-10 text-primary rounded-pill px-3 py-1 fw-semibold">
+                        <?php echo count($recentSummaries); ?> Rangkuman Terkini
+                    </span>
+                </div>
+                <div class="card-body p-0">
+                    <?php if (empty($recentSummaries)): ?>
+                        <div class="text-center py-4 px-3">
+                            <i class="fas fa-clipboard-list fa-2x text-muted opacity-50 mb-2"></i>
+                            <p class="text-muted small mb-0">Belum ada rangkuman pembelajaran yang dikirim oleh siswa.</p>
+                        </div>
+                    <?php else: ?>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-middle mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width: 50px;" class="text-center">No</th>
+                                        <th>Siswa & Kelas</th>
+                                        <th>Mata Pelajaran</th>
+                                        <th>Topik Materi</th>
+                                        <th>Isi Rangkuman</th>
+                                        <th>Tanggal Dibuat</th>
+                                        <th class="text-center" style="width: 110px;">Aksi</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($recentSummaries as $idx => $rsum): ?>
+                                        <tr>
+                                            <td class="text-center text-muted fw-semibold small"><?php echo $idx + 1; ?></td>
+                                            <td>
+                                                <div class="fw-bold text-dark"><?php echo htmlspecialchars($rsum['student_name'] ?? 'Siswa'); ?></div>
+                                                <small class="badge bg-secondary bg-opacity-10 text-secondary">
+                                                    Kelas <?php echo htmlspecialchars($rsum['class'] ?? '-'); ?>
+                                                </small>
+                                            </td>
+                                            <td>
+                                                <span class="badge bg-info bg-opacity-10 text-info fw-semibold">
+                                                    <?php echo htmlspecialchars($rsum['subject_name'] ?? '-'); ?>
+                                                </span>
+                                            </td>
+                                            <td class="fw-medium text-dark">
+                                                <?php echo htmlspecialchars($rsum['materi'] ?? '-'); ?>
+                                            </td>
+                                            <td class="text-muted small" style="max-width: 250px;">
+                                                <?php 
+                                                $plainContent = strip_tags($rsum['content'] ?? '');
+                                                echo htmlspecialchars(mb_substr($plainContent, 0, 75)) . (mb_strlen($plainContent) > 75 ? '...' : ''); 
+                                                ?>
+                                            </td>
+                                            <td class="text-muted small text-nowrap">
+                                                <i class="fas fa-calendar-alt me-1"></i><?php echo date('d M Y H:i', strtotime($rsum['created_at'])); ?>
+                                            </td>
+                                            <td class="text-center">
+                                                <a href="view_student.php?id=<?php echo $rsum['user_id']; ?>" class="btn btn-sm btn-outline-primary" style="border-radius: var(--radius-lg, 0.75rem);" title="Lihat Catatan Siswa">
+                                                    <i class="fas fa-eye me-1"></i>Detail
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Section Title: Daftar Siswa -->
+    <div class="d-flex align-items-center justify-content-between mb-3">
+        <h5 class="fw-bold mb-0 text-dark">
+            <i class="fas fa-users-viewfinder text-primary me-2"></i>Daftar Siswa & Progres Rangkuman
+        </h5>
+        <span class="text-muted small">Total: <?php echo count($students); ?> Siswa</span>
+    </div>
+
     <!-- Students Grid -->
     <div class="row g-3 g-md-4">
         <?php if (empty($students)): ?>
@@ -164,9 +299,14 @@ require_once 'include_header.php';
                             ?>
                             <img src="<?php echo $imgSrc; ?>" class="student-image mb-3"
                                 alt="<?php echo htmlspecialchars($student['full_name']); ?>">
-                            <h5 class="student-name text-truncate w-100 mb-2" style="font-size: clamp(1rem, 2.5vw, 1.25rem);">
+                            <h5 class="student-name text-truncate w-100 mb-1" style="font-size: clamp(1rem, 2.5vw, 1.25rem);">
                                 <?php echo htmlspecialchars($student['full_name']); ?>
                             </h5>
+                            <div class="mb-2">
+                                <span class="badge bg-light text-secondary border small">
+                                    Kelas <?php echo htmlspecialchars($student['class'] ?? '-'); ?>
+                                </span>
+                            </div>
                             <div class="summary-count mb-3 fs-6">
                                 <i class="fas fa-book me-2"></i><?php echo $student['summary_count']; ?> <span
                                     class="d-none d-sm-inline">Rangkuman</span>

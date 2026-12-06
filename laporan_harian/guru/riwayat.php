@@ -3,7 +3,7 @@ session_start();
 require_once '../config/db_connect.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'guru') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -186,8 +186,7 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
             top: 0;
             width: 100%;
             height: 100%;
-            background-color: rgba(0, 0, 0, 0.5);
-            backdrop-filter: blur(2px);
+            background-color: rgba(19, 20, 22, 0.45);
             align-items: center;
             justify-content: center;
         }
@@ -1083,3 +1082,5 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
 </body>
 
 </html>
+
+

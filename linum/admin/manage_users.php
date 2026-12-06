@@ -21,13 +21,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
         $dbRole = 'siswa';
 
         $assigned_class = isset($_POST['class']) ? sanitizeInput($_POST['class']) : null;
+        if ($_SESSION['role'] === 'guru') {
+            $assigned_class = getGuruClass($_SESSION['user_id']);
+        }
 
         try {
-            // Check if username already exists in Laporan DB
-            $stmt = $laporanPdo->prepare("SELECT id FROM users WHERE username = ?");
-            $stmt->execute([$username]);
-            if ($stmt->fetch()) {
-                throw new Exception("Username sudah digunakan");
+            // Check if username already exists globally across all tenant DBs
+            $current_school = $_SESSION['school_id'] ?? null;
+            if (is_username_exists_globally($username, $current_school)) {
+                throw new Exception("Username '$username' sudah digunakan di sistem (oleh sekolah lain atau superadmin)");
             }
 
             // Start Transaction to ensure User and Student Data stay synced
@@ -71,6 +73,16 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
             $stmtUser = $laporanPdo->prepare("SELECT full_name, role, assigned_class FROM users WHERE id = ?");
             $stmtUser->execute([$_POST['user_id']]);
             $userToDelete = $stmtUser->fetch();
+
+            if (!$userToDelete) {
+                throw new Exception("User tidak ditemukan.");
+            }
+            if ($_SESSION['role'] === 'guru') {
+                $guruClass = getGuruClass($_SESSION['user_id']);
+                if ($userToDelete['role'] !== 'siswa' || !$guruClass || $userToDelete['assigned_class'] !== $guruClass) {
+                    throw new Exception("Akses ditolak: Anda hanya dapat menghapus siswa di kelas Anda.");
+                }
+            }
 
             $deletedInfo = [];
 

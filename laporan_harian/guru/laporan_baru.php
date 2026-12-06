@@ -1,9 +1,10 @@
 <?php
+ob_start();
 session_start();
 require_once '../config/db_connect.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'guru') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -90,6 +91,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if (isset($_FILES['module_file']) && $_FILES['module_file']['error'] === UPLOAD_ERR_OK) {
+                if ($_FILES['module_file']['size'] > 1.5 * 1024 * 1024) {
+                    throw new Exception("Ukuran file PDF modul ajar maksimal adalah 1.5 MB.");
+                }
                 $ext = pathinfo($_FILES['module_file']['name'], PATHINFO_EXTENSION);
                 if (strtolower($ext) !== 'pdf')
                     throw new Exception("Modul ajar harus PDF");
@@ -175,15 +179,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_POST['improvement_notes']
             ];
 
-            if (isset($_FILES['evaluation_file']) && $_FILES['evaluation_file']['error'] === UPLOAD_ERR_OK) {
+            $evaluation_base64 = $_POST['evaluation_base64'] ?? null;
+            if (!empty($evaluation_base64) && preg_match('/^data:image\/(\w+);base64,/', $evaluation_base64, $type)) {
+                $data = substr($evaluation_base64, strpos($evaluation_base64, ',') + 1);
+                $data = base64_decode($data);
+                if ($data !== false) {
+                    $filename = 'eval_' . time() . '_' . uniqid() . '.jpg';
+                    if (file_put_contents($uploadDir . $filename, $data)) {
+                        $evalUpdate = ", evaluation_file = ?";
+                        $params[] = $filename;
+                    }
+                }
+            } elseif (isset($_FILES['evaluation_file']) && $_FILES['evaluation_file']['error'] === UPLOAD_ERR_OK) {
                 $ext = pathinfo($_FILES['evaluation_file']['name'], PATHINFO_EXTENSION);
                 $allowed = ['jpg', 'jpeg', 'png', 'webp'];
                 if (!in_array(strtolower($ext), $allowed))
                     throw new Exception("Bukti evaluasi harus JPG/PNG");
                 $filename = 'eval_' . time() . '_' . uniqid() . '.' . $ext;
-                move_uploaded_file($_FILES['evaluation_file']['tmp_name'], $uploadDir . $filename);
-                $evalUpdate = ", evaluation_file = ?";
-                $params[] = $filename;
+                if (move_uploaded_file($_FILES['evaluation_file']['tmp_name'], $uploadDir . $filename)) {
+                    $evalUpdate = ", evaluation_file = ?";
+                    $params[] = $filename;
+                }
             }
 
             $params[] = $report_id;
@@ -229,13 +245,47 @@ $msg = $_GET['msg'] ?? '';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Buat Laporan</title>
     <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-        rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script>
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0faf3',
+                            100: '#ddf5e3',
+                            200: '#beeccb',
+                            300: '#90dca8',
+                            400: '#5cc47f',
+                            500: '#3ba77d',
+                            600: '#2b845f',
+                            700: '#23694e',
+                            800: '#1e5440',
+                            900: '#114e17',
+                            950: '#07240c',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
     <style>
+        :root {
+            --primary: #3ba77d;
+            --primary-hover: #2b845f;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+        }
+
         .modal {
             display: none;
             position: fixed;
@@ -245,34 +295,40 @@ $msg = $_GET['msg'] ?? '';
             width: 100%;
             height: 100%;
             overflow: auto;
-            background-color: rgba(0, 0, 0, 0.85);
+            background-color: rgba(19, 20, 22, 0.55);
         }
 
         .modal-content {
-            background-color: #383838;
+            background-color: #1e293b;
             margin: 2% auto;
             padding: 0;
-            width: 80%;
-            height: 90%;
-            border-radius: 8px;
+            width: 90%;
+            max-width: 900px;
+            height: 85vh;
+            border-radius: 1.25rem;
             display: flex;
             flex-direction: column;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
         }
 
         .modal-header {
-            padding: 1rem;
+            padding: 1.25rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: #2b2b2b;
+            background: #0f172a;
             color: white;
-            border-radius: 8px 8px 0 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         }
 
         .close-btn {
-            color: #ccc;
+            color: #94a3b8;
             font-size: 28px;
             cursor: pointer;
+            line-height: 1;
+            transition: color 0.2s;
         }
 
         .close-btn:hover {
@@ -286,61 +342,17 @@ $msg = $_GET['msg'] ?? '';
             display: flex;
             flex-direction: column;
             align-items: center;
-            background: #383838;
+            background: #0f172a;
         }
 
         canvas.pdf-canvas {
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
-            margin-bottom: 20px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
             max-width: 100%;
+            border-radius: 0.5rem;
         }
 
         #loading {
             color: white;
-        }
-
-        /* Mobile Responsive */
-        @media (max-width: 768px) {
-            .modal-content {
-                width: 95%;
-                height: 95%;
-                margin: 2.5% auto;
-            }
-
-            /* Responsive Header */
-            .header {
-                position: relative;
-                padding-right: 0;
-            }
-
-            .header-right {
-                position: absolute;
-                top: 0;
-                right: 0;
-                margin-top: 0.25rem;
-            }
-
-            .back-btn {
-                width: 40px !important;
-                height: 40px;
-                padding: 0 !important;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                border-radius: 50%;
-                background: white !important;
-                color: var(--text-main) !important;
-                box-shadow: var(--shadow-sm);
-                border: 1px solid var(--border);
-            }
-
-            .back-btn .btn-text {
-                display: none;
-            }
-
-            .back-btn i {
-                margin-right: 0 !important;
-            }
         }
 
         .header-left {
@@ -355,38 +367,41 @@ $msg = $_GET['msg'] ?? '';
     <div class="dashboard-layout">
         <?php include '../layout/user_sidebar.php'; ?>
         <main class="main-content">
-            <header class="header">
-                <div class="header-left">
+            <!-- Page Header -->
+            <header class="header no-print" style="margin-bottom: 1.5rem;">
+                <div class="header-left" style="display: flex; align-items: center; gap: 0.75rem;">
                     <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle Sidebar">
                         <span></span>
                         <span></span>
                         <span></span>
                     </button>
                     <div>
-                        <h1>Form Laporan Harian</h1>
-                        <p style="color: var(--text-muted)">
-                            <?= $report_id ? "Mengedit Laporan #$report_id" : "Buat Laporan Baru" ?>
+                        <h1 class="text-xl font-bold font-display" style="font-size: 1.5rem; font-weight: 700;">Laporan Mengajar Guru</h1>
+                        <p class="text-xs text-slate-400 font-semibold mt-0.5">
+                            <?= $report_id ? "Mengedit berkas laporan #$report_id" : "Mulai buat laporan harian baru" ?>
                         </p>
                     </div>
                 </div>
                 <div class="header-right">
-                    <a href="dashboard_guru.php" class="chip-btn chip-btn-purple back-btn">
-                        <i class="fas fa-arrow-left me-1"></i> <span class="btn-text">Kembali</span>
+                    <a href="dashboard_guru.php" class="chip-btn chip-btn-purple back-btn flex items-center gap-1.5" style="background-color: #6366f1; color: white;">
+                        <i class="fas fa-arrow-left text-xs"></i> <span class="btn-text">Dashboard Guru</span>
                     </a>
                 </div>
             </header>
 
+            <!-- Success Alert Banner -->
             <?php if ($msg): ?>
-                <div
-                    style="background: #d1fae5; color: #065f46; padding: 1rem; border-radius: var(--radius); margin-bottom: 2rem;">
-                    <?= htmlspecialchars($msg) ?>
+                <div class="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-bold flex items-center gap-2 shadow-sm">
+                    <i class="fas fa-check-circle text-emerald-500 text-sm animate-bounce"></i>
+                    <span><?= htmlspecialchars($msg) ?></span>
                 </div>
             <?php endif; ?>
 
+            <!-- Error Alert Banner -->
             <?php if ($error): ?>
-                <div
-                    style="background: #fee2e2; color: #b91c1c; padding: 1rem; border-radius: var(--radius); margin-bottom: 2rem;">
-                    <?= $error ?>
+                <div class="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-bold flex items-center gap-2 shadow-sm">
+                    <i class="fas fa-exclamation-circle text-rose-500 text-sm"></i>
+                    <span><?= $error ?></span>
                 </div>
             <?php endif; ?>
 
@@ -395,29 +410,30 @@ $msg = $_GET['msg'] ?? '';
             $showOnlyOne = isset($_GET['tab']) && $_GET['tab'] !== ''; // If specific tab requested
             ?>
 
+            <!-- Main Interactive Card -->
             <div class="card">
                 <?php if (!$showOnlyOne): ?>
                     <!-- Show all tabs if no specific tab requested -->
                     <div class="tabs">
                         <button type="button" class="tab-btn <?= $activeTab == 'tab1' ? 'active' : '' ?>"
-                            onclick="switchTab('tab1')">1. Rencana Hari Ini</button>
+                            onclick="switchTab('tab1')"><i class="fas fa-scroll mr-1.5 text-[11px]"></i> Rencana Hari Ini</button>
                         <button type="button" class="tab-btn <?= $activeTab == 'tab2' ? 'active' : '' ?>"
-                            onclick="switchTab('tab2')">2. Hari Ini</button>
+                            onclick="switchTab('tab2')"><i class="fas fa-chalkboard-teacher mr-1.5 text-[11px]"></i> KBM Hari Ini</button>
                         <button type="button" class="tab-btn <?= $activeTab == 'tab3' ? 'active' : '' ?>"
-                            onclick="switchTab('tab3')">3. Evaluasi</button>
+                            onclick="switchTab('tab3')"><i class="fas fa-clipboard-check mr-1.5 text-[11px]"></i> Evaluasi Diri</button>
                         <button type="button" class="tab-btn <?= $activeTab == 'tab4' ? 'active' : '' ?>"
-                            onclick="switchTab('tab4')">4. Rencana Besok</button>
+                            onclick="switchTab('tab4')"><i class="fas fa-forward mr-1.5 text-[11px]"></i> Rencana Besok</button>
                     </div>
                 <?php else: ?>
                     <div class="tabs">
                         <?php if ($activeTab === 'tab1'): ?>
-                            <button type="button" class="tab-btn active">📋 Rencana Hari Ini</button>
+                            <button type="button" class="tab-btn active"><i class="fas fa-scroll mr-1.5"></i> Rencana Hari Ini</button>
                         <?php elseif ($activeTab === 'tab2'): ?>
-                            <button type="button" class="tab-btn active">📅 Hari Ini</button>
+                            <button type="button" class="tab-btn active"><i class="fas fa-chalkboard-teacher mr-1.5"></i> KBM Hari Ini</button>
                         <?php elseif ($activeTab === 'tab3'): ?>
-                            <button type="button" class="tab-btn active">⭐ Evaluasi</button>
+                            <button type="button" class="tab-btn active"><i class="fas fa-clipboard-check mr-1.5"></i> Evaluasi Diri</button>
                         <?php elseif ($activeTab === 'tab4'): ?>
-                            <button type="button" class="tab-btn active">📝 Rencana Besok</button>
+                            <button type="button" class="tab-btn active"><i class="fas fa-forward mr-1.5"></i> Rencana Besok</button>
                         <?php endif; ?>
                     </div>
                 <?php endif; ?>
@@ -432,19 +448,20 @@ $msg = $_GET['msg'] ?? '';
                         class="tab-content <?= $activeTab == 'tab2' ? 'active' : '' ?>">
                         <input type="hidden" name="save_section" value="tab2">
 
-                        <div
-                            style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 1rem; margin-bottom: 1.5rem; border-radius: 0.375rem;">
-                            <h4 style="margin: 0 0 1rem 0; color: #92400e; font-size: 1rem;">📋 Informasi Dasar Laporan</h4>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 mb-6 shadow-sm">
+                            <h4 class="text-amber-800 font-extrabold text-xs uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                                <i class="fas fa-info-circle text-amber-500"></i> Informasi Dasar Laporan
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div class="form-group" style="margin-bottom: 0;">
-                                    <label class="form-label">Tanggal</label>
+                                    <label class="form-label">Tanggal Pelaksanaan</label>
                                     <input type="date" name="report_date" class="form-control"
                                         value="<?= htmlspecialchars($reportData['report_date'] ?? date('Y-m-d')) ?>"
                                         required>
                                 </div>
                                 <div class="form-group" style="margin-bottom: 0;">
                                     <label class="form-label">Mata Pelajaran</label>
-                                    <select name="subject" class="form-control" required>
+                                    <select name="subject" class="form-control cursor-pointer" required>
                                         <option value="">- Pilih Mapel -</option>
                                         <?php foreach ($subjects as $s): ?>
                                             <option value="<?= htmlspecialchars($s['name']) ?>" <?= ($reportData['subject'] ?? '') === $s['name'] ? 'selected' : '' ?>>
@@ -454,9 +471,9 @@ $msg = $_GET['msg'] ?? '';
                                     </select>
                                 </div>
                             </div>
-                            <div class="form-group" style="margin-top: 1rem; margin-bottom: 0;">
-                                <label class="form-label">Kelas</label>
-                                <select name="class_name" class="form-control" required>
+                            <div class="form-group mt-4" style="margin-bottom: 0;">
+                                <label class="form-label">Kelas KBM</label>
+                                <select name="class_name" class="form-control cursor-pointer" required>
                                     <option value="">- Pilih Kelas -</option>
                                     <?php foreach ($classes as $c): ?>
                                         <option value="<?= htmlspecialchars($c['name']) ?>" <?= ($reportData['class_name'] ?? '') === $c['name'] ? 'selected' : '' ?>>
@@ -467,36 +484,38 @@ $msg = $_GET['msg'] ?? '';
                             </div>
                         </div>
 
-                        <h3 class="mb-2 mt-2">Kegiatan Pembelajaran</h3>
+                        <h3>Kegiatan Belajar Mengajar (KBM)</h3>
                         <div class="form-group">
                             <label class="form-label">Materi yang diajarkan</label>
                             <textarea name="material_taught" class="form-control"
-                                rows="3"><?= htmlspecialchars($reportData['material_taught'] ?? '') ?></textarea>
+                                rows="3" placeholder="Tuliskan detail materi pokok pembelajaran yang diajarkan hari ini..."><?= htmlspecialchars($reportData['material_taught'] ?? '') ?></textarea>
                         </div>
 
                         <div class="form-group">
                             <label class="form-label">Kehadiran Siswa</label>
-                            <input type="text" name="attendance" class="form-control" placeholder="Contoh: 28/30"
+                            <input type="text" name="attendance" class="form-control" placeholder="Contoh: 28/30 Hadir, 2 Sakit"
                                 value="<?= htmlspecialchars($reportData['attendance'] ?? '') ?>">
                         </div>
-                        <div class="form-group"><label class="form-label">Pencapaian</label><textarea name="achievement"
-                                class="form-control"
-                                rows="2"><?= htmlspecialchars($reportData['achievement'] ?? '') ?></textarea></div>
-                        <div class="form-group"><label class="form-label">Kendala</label><textarea name="obstacles"
-                                class="form-control"
-                                rows="2"><?= htmlspecialchars($reportData['obstacles'] ?? '') ?></textarea></div>
-                        <div class="form-group"><label class="form-label">Solusi</label><textarea name="solution"
-                                class="form-control"
-                                rows="2"><?= htmlspecialchars($reportData['solution'] ?? '') ?></textarea></div>
+                        <div class="form-group">
+                            <label class="form-label">Pencapaian Target / Kurikulum</label>
+                            <textarea name="achievement" class="form-control" rows="2" placeholder="Contoh: 90% materi tersampaikan dengan baik..."><?= htmlspecialchars($reportData['achievement'] ?? '') ?></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Kendala Selama KBM</label>
+                            <textarea name="obstacles" class="form-control" rows="2" placeholder="Tulis hambatan atau kendala siswa/sarana jika ada..."><?= htmlspecialchars($reportData['obstacles'] ?? '') ?></textarea>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Solusi yang Diterapkan</label>
+                            <textarea name="solution" class="form-control" rows="2" placeholder="Tindakan alternatif untuk mengatasi kendala belajar..."><?= htmlspecialchars($reportData['solution'] ?? '') ?></textarea>
+                        </div>
 
-                        <div style="display: flex; justify-content: flex-end; gap: 0.75rem; flex-wrap: wrap;">
-                            <button type="submit" name="stay_on_tab" value="1" class="btn chip-btn chip-btn-blue" style="width: auto;">
-                                <span class="btn-icon">💾</span> <span class="btn-text">Simpan Hari Ini</span>
+                        <div class="flex justify-end gap-3 flex-wrap mt-6 pt-4 border-t border-slate-100">
+                            <button type="submit" name="stay_on_tab" value="1" class="btn chip-btn chip-btn-blue">
+                                <i class="fas fa-save"></i> <span>Simpan Hari Ini</span>
                             </button>
                             <button type="submit" class="btn chip-btn chip-btn-orange"
-                                style="width: auto;"
                                 onclick="this.form.stay_on_tab.value='0'">
-                                <span class="btn-icon">➡️</span> <span class="btn-text">Simpan & Lanjut Evaluasi</span>
+                                <span>Simpan & Lanjut Evaluasi</span> <i class="fas fa-arrow-right"></i>
                             </button>
                         </div>
                     </form>
@@ -508,22 +527,23 @@ $msg = $_GET['msg'] ?? '';
                         class="tab-content <?= $activeTab == 'tab3' ? 'active' : '' ?>">
                         <input type="hidden" name="save_section" value="tab3">
 
-                        <h3 class="mb-2">Evaluasi Diri</h3>
+                        <h3>Evaluasi & Bukti Pembelajaran</h3>
 
                         <!-- Editable Info Block for Tab 3 -->
-                        <div
-                            style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 1rem; margin-bottom: 1.5rem; border-radius: 0.375rem;">
-                            <h4 style="margin: 0 0 1rem 0; color: #92400e; font-size: 1rem;">📋 Informasi Dasar Laporan</h4>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 mb-6 shadow-sm">
+                            <h4 class="text-amber-800 font-extrabold text-xs uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                                <i class="fas fa-info-circle text-amber-500"></i> Informasi Dasar Laporan
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div class="form-group" style="margin-bottom: 0;">
-                                    <label class="form-label">Tanggal</label>
+                                    <label class="form-label">Tanggal Pelaksanaan</label>
                                     <input type="date" name="report_date" class="form-control"
                                         value="<?= htmlspecialchars($reportData['report_date'] ?? date('Y-m-d')) ?>"
                                         required>
                                 </div>
                                 <div class="form-group" style="margin-bottom: 0;">
                                     <label class="form-label">Mata Pelajaran</label>
-                                    <select name="subject" class="form-control" required>
+                                    <select name="subject" class="form-control cursor-pointer" required>
                                         <option value="">- Pilih Mapel -</option>
                                         <?php foreach ($subjects as $s): ?>
                                             <option value="<?= htmlspecialchars($s['name']) ?>" <?= ($reportData['subject'] ?? '') === $s['name'] ? 'selected' : '' ?>>
@@ -533,9 +553,9 @@ $msg = $_GET['msg'] ?? '';
                                     </select>
                                 </div>
                             </div>
-                            <div class="form-group" style="margin-top: 1rem; margin-bottom: 0;">
-                                <label class="form-label">Kelas</label>
-                                <select name="class_name" class="form-control" required>
+                            <div class="form-group mt-4" style="margin-bottom: 0;">
+                                <label class="form-label">Kelas KBM</label>
+                                <select name="class_name" class="form-control cursor-pointer" required>
                                     <option value="">- Pilih Kelas -</option>
                                     <?php foreach ($classes as $c): ?>
                                         <option value="<?= htmlspecialchars($c['name']) ?>" <?= ($reportData['class_name'] ?? '') === $c['name'] ? 'selected' : '' ?>>
@@ -545,34 +565,48 @@ $msg = $_GET['msg'] ?? '';
                                 </select>
                             </div>
                         </div>
-                        <div class="form-group"
-                            style="background: #fdf2f8; padding: 1rem; border-radius: 0.5rem; border: 1px dashed #fbcfe8;">
-                            <label class="form-label">Upload Bukti Evaluasi / Foto</label>
+
+                        <!-- Modern Upload Zone -->
+                        <div class="form-group bg-pink-50/40 border border-dashed border-pink-200 rounded-2xl p-5 mb-6 shadow-sm">
+                            <label class="form-label text-pink-700 font-bold flex items-center gap-1.5 mb-3">
+                                <i class="fas fa-camera text-sm"></i> Dokumentasi KBM / Bukti Pembelajaran
+                            </label>
+                            
                             <?php if (!empty($reportData['evaluation_file'])): ?>
-                                <div style="margin-bottom: 0.5rem;"><img src="../uploads/<?= $reportData['evaluation_file'] ?>"
-                                        height="50"></div>
+                                <div class="mb-4 p-2 bg-white rounded-xl border border-pink-100 shadow-sm max-w-xs">
+                                    <span class="block text-[10px] text-pink-500 font-bold uppercase tracking-wider mb-1.5"><i class="fas fa-file-image"></i> Foto Saat Ini:</span>
+                                    <img src="../uploads/<?= $reportData['evaluation_file'] ?>" class="w-full h-auto rounded-lg object-cover shadow-sm" style="max-height: 120px;">
+                                </div>
                             <?php endif; ?>
-                            <input type="file" name="evaluation_file" class="form-control" accept="image/*">
+                            
+                            <div id="evaluation_preview_container" class="mb-4 p-2 bg-white rounded-xl border border-emerald-100 shadow-sm max-w-xs" style="display: none;">
+                                <span class="block text-[10px] text-emerald-600 font-bold uppercase tracking-wider mb-1.5"><i class="fas fa-compress-arrows-alt"></i> Preview Kompresi:</span>
+                                <img id="evaluation_preview" class="w-full h-auto rounded-lg object-cover shadow-sm" style="max-height: 120px;">
+                            </div>
+
+                            <input type="file" id="evaluation_file_input" class="form-control cursor-pointer" accept="image/*" onchange="compressEvaluationPhoto(event)">
+                            <input type="hidden" name="evaluation_base64" id="evaluation_base64" />
+                            <p class="text-[10px] text-pink-400 font-semibold mt-2"><i class="fas fa-bolt"></i> Foto akan dikompresi otomatis di browser untuk menjaga efisiensi ruang server.</p>
                         </div>
+
                         <div class="form-group">
-                            <label class="form-label">Refleksi</label>
+                            <label class="form-label">Refleksi KBM</label>
                             <textarea name="reflection" class="form-control"
-                                rows="3"><?= htmlspecialchars($reportData['reflection'] ?? '') ?></textarea>
+                                rows="3" placeholder="Tuliskan catatan refleksi pribadi Anda mengenai jalannya kegiatan KBM hari ini..."><?= htmlspecialchars($reportData['reflection'] ?? '') ?></textarea>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Catatan Perbaikan</label>
+                            <label class="form-label">Catatan Perbaikan Selanjutnya</label>
                             <textarea name="improvement_notes" class="form-control"
-                                rows="2"><?= htmlspecialchars($reportData['improvement_notes'] ?? '') ?></textarea>
+                                rows="2" placeholder="Hal-hal yang perlu disempurnakan atau diubah untuk KBM berikutnya..."><?= htmlspecialchars($reportData['improvement_notes'] ?? '') ?></textarea>
                         </div>
-                        <div style="display: flex; justify-content: flex-end; gap: 0.75rem; flex-wrap: wrap;">
-                            <button type="submit" name="stay_on_tab" value="1" class="btn chip-btn chip-btn-blue" style="width: auto;">
-                                <span class="btn-icon">💾</span> <span class="btn-text">Simpan Evaluasi</span>
+
+                        <div class="flex justify-end gap-3 flex-wrap mt-6 pt-4 border-t border-slate-100">
+                            <button type="submit" name="stay_on_tab" value="1" class="btn chip-btn chip-btn-blue">
+                                <i class="fas fa-save"></i> <span>Simpan Evaluasi</span>
                             </button>
                             <button type="submit" class="btn chip-btn chip-btn-orange"
-                                style="width: auto;"
                                 onclick="this.form.stay_on_tab.value='0'">
-                                <span class="btn-icon">➡️</span> <span class="btn-text">Simpan & Lanjut ke Rencana
-                                    Besok</span>
+                                <span>Simpan & Lanjut Rencana Besok</span> <i class="fas fa-arrow-right"></i>
                             </button>
                         </div>
                     </form>
@@ -582,22 +616,24 @@ $msg = $_GET['msg'] ?? '';
                     <!-- FORM TAB 4: RENCANA BESOK -->
                     <form method="POST" id="tab4" class="tab-content <?= $activeTab == 'tab4' ? 'active' : '' ?>">
                         <input type="hidden" name="save_section" value="tab4">
-                        <h3 class="mb-2">Rencana Besok</h3>
+                        
+                        <h3>Perencanaan Pembelajaran Esok Hari</h3>
 
                         <!-- Editable Info Block for Tab 4 -->
-                        <div
-                            style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 1rem; margin-bottom: 1.5rem; border-radius: 0.375rem;">
-                            <h4 style="margin: 0 0 1rem 0; color: #92400e; font-size: 1rem;">📋 Informasi Dasar Laporan</h4>
-                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 mb-6 shadow-sm">
+                            <h4 class="text-amber-800 font-extrabold text-xs uppercase tracking-wider mb-3 flex items-center gap-1.5">
+                                <i class="fas fa-info-circle text-amber-500"></i> Informasi Dasar Laporan
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div class="form-group" style="margin-bottom: 0;">
-                                    <label class="form-label">Tanggal</label>
+                                    <label class="form-label">Tanggal Pelaksanaan</label>
                                     <input type="date" name="report_date" class="form-control"
                                         value="<?= htmlspecialchars($reportData['report_date'] ?? date('Y-m-d')) ?>"
                                         required>
                                 </div>
                                 <div class="form-group" style="margin-bottom: 0;">
                                     <label class="form-label">Mata Pelajaran</label>
-                                    <select name="subject" class="form-control" required>
+                                    <select name="subject" class="form-control cursor-pointer" required>
                                         <option value="">- Pilih Mapel -</option>
                                         <?php foreach ($subjects as $s): ?>
                                             <option value="<?= htmlspecialchars($s['name']) ?>" <?= ($reportData['subject'] ?? '') === $s['name'] ? 'selected' : '' ?>>
@@ -607,9 +643,9 @@ $msg = $_GET['msg'] ?? '';
                                     </select>
                                 </div>
                             </div>
-                            <div class="form-group" style="margin-top: 1rem; margin-bottom: 0;">
-                                <label class="form-label">Kelas</label>
-                                <select name="class_name" class="form-control" required>
+                            <div class="form-group mt-4" style="margin-bottom: 0;">
+                                <label class="form-label">Kelas KBM</label>
+                                <select name="class_name" class="form-control cursor-pointer" required>
                                     <option value="">- Pilih Kelas -</option>
                                     <?php foreach ($classes as $c): ?>
                                         <option value="<?= htmlspecialchars($c['name']) ?>" <?= ($reportData['class_name'] ?? '') === $c['name'] ? 'selected' : '' ?>>
@@ -619,30 +655,31 @@ $msg = $_GET['msg'] ?? '';
                                 </select>
                             </div>
                         </div>
+
                         <div class="form-group">
-                            <label class="form-label">Materi Selanjutnya</label>
+                            <label class="form-label">Materi Selanjutnya (Esok Hari)</label>
                             <textarea name="plan_material" class="form-control"
-                                rows="2"><?= htmlspecialchars($reportData['plan_material'] ?? '') ?></textarea>
+                                rows="2" placeholder="Materi yang akan dipelajari esok hari..."><?= htmlspecialchars($reportData['plan_material'] ?? '') ?></textarea>
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Media & Alat</label>
-                            <input type="text" name="plan_media" class="form-control"
+                            <label class="form-label">Media & Alat Pembelajaran</label>
+                            <input type="text" name="plan_media" class="form-control" placeholder="Contoh: PPT Interaktif, LKPD, Quizizz"
                                 value="<?= htmlspecialchars($reportData['plan_media'] ?? '') ?>">
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Metode</label>
-                            <input type="text" name="plan_method" class="form-control"
+                            <label class="form-label">Metode Pembelajaran</label>
+                            <input type="text" name="plan_method" class="form-control" placeholder="Contoh: Diskusi Kelompok, PBL"
                                 value="<?= htmlspecialchars($reportData['plan_method'] ?? '') ?>">
                         </div>
                         <div class="form-group">
-                            <label class="form-label">Tujuan Pembelajaran</label>
+                            <label class="form-label">Target & Tujuan Capaian Esok</label>
                             <textarea name="plan_goal" class="form-control"
-                                rows="2"><?= htmlspecialchars($reportData['plan_goal'] ?? '') ?></textarea>
+                                rows="2" placeholder="Tujuan yang diharapkan dapat dicapai oleh siswa pada pembelajaran esok..."><?= htmlspecialchars($reportData['plan_goal'] ?? '') ?></textarea>
                         </div>
-                        <div style="display: flex; justify-content: flex-end; gap: 0.75rem; flex-wrap: wrap;">
-                            <button type="submit" name="stay_on_tab" value="1" class="btn chip-btn chip-btn-blue" style="width: auto;">
-                                <span class="btn-icon">💾</span>
-                                <span class="btn-text">Simpan & Selesai</span>
+
+                        <div class="flex justify-end gap-3 flex-wrap mt-6 pt-4 border-t border-slate-100">
+                            <button type="submit" name="stay_on_tab" value="1" class="btn chip-btn chip-btn-blue">
+                                <i class="fas fa-save"></i> <span>Simpan & Selesai</span>
                             </button>
                         </div>
                     </form>
@@ -679,6 +716,16 @@ $msg = $_GET['msg'] ?? '';
 
             if (input.files && input.files[0]) {
                 const file = input.files[0];
+
+                // Limit size to 1.5 MB
+                const maxSizeBytes = 1.5 * 1024 * 1024;
+                if (file.size > maxSizeBytes) {
+                    alert('Ukuran file PDF terlalu besar! Maksimal ukuran file adalah 1.5 MB. Silakan kompres terlebih dahulu.');
+                    input.value = '';
+                    container.style.display = 'none';
+                    return;
+                }
+
                 if (file.type === 'application/pdf') {
                     // Show container, hide canvas first
                     container.style.display = 'block';
@@ -720,6 +767,87 @@ $msg = $_GET['msg'] ?? '';
                 }
             } else {
                 container.style.display = 'none';
+            }
+        }
+
+        function compressEvaluationPhoto(event) {
+            const input = event.target;
+            if (input.files && input.files[0]) {
+                const file = input.files[0];
+                const originalSizeKB = Math.round(file.size / 1024);
+                
+                // Show toast compression start
+                const toast = document.getElementById('compressToast');
+                if (toast) {
+                    toast.style.display = 'flex';
+                    setTimeout(() => {
+                        toast.style.opacity = '1';
+                        toast.style.transform = 'translateY(0)';
+                    }, 50);
+                    toast.innerHTML = `<i class="fas fa-spinner animate-spin text-emerald-400"></i> <span>Mengompresi gambar bukti...</span>`;
+                }
+
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    const imgElement = new Image();
+                    imgElement.src = e.target.result;
+                    imgElement.onload = function () {
+                        const MAX_WIDTH = 1200;
+                        const MAX_HEIGHT = 1200;
+                        let width = imgElement.width;
+                        let height = imgElement.height;
+
+                        if (width > height) {
+                            if (width > MAX_WIDTH) {
+                                height *= MAX_WIDTH / width;
+                                width = MAX_WIDTH;
+                            }
+                        } else {
+                            if (height > MAX_HEIGHT) {
+                                width *= MAX_HEIGHT / height;
+                                height = MAX_HEIGHT;
+                            }
+                        }
+
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(imgElement, 0, 0, width, height);
+
+                        const compressedBase64 = canvas.toDataURL('image/jpeg', 0.75);
+                        
+                        // Calculate compressed size in KB
+                        const head = 'data:image/jpeg;base64,';
+                        const compressedSizeKB = Math.round((compressedBase64.length - head.length) * 3 / 4 / 1024);
+
+                        const previewImg = document.getElementById('evaluation_preview');
+                        const previewContainer = document.getElementById('evaluation_preview_container');
+                        if (previewImg && previewContainer) {
+                            previewImg.src = compressedBase64;
+                            previewContainer.style.display = 'block';
+                        }
+
+                        const hiddenInput = document.getElementById('evaluation_base64');
+                        if (hiddenInput) {
+                            hiddenInput.value = compressedBase64;
+                        }
+
+                        // Update toast on success
+                        if (toast) {
+                            toast.innerHTML = `<i class="fas fa-check-circle text-emerald-400"></i> <span>Gambar berhasil dikompresi (${originalSizeKB} KB &rarr; ${compressedSizeKB} KB)</span>`;
+                            setTimeout(() => {
+                                toast.style.opacity = '0';
+                                toast.style.transform = 'translateY(10px)';
+                                setTimeout(() => { toast.style.display = 'none'; }, 200);
+                            }, 3500);
+                        }
+
+                        input.value = '';
+                    }
+                }
+                reader.readAsDataURL(file);
             }
         }
     </script>
@@ -917,6 +1045,14 @@ $msg = $_GET['msg'] ?? '';
             if (event.target == document.getElementById('pdfModal')) closePdfModal();
         }
     </script>
+    <!-- Toast Notification for Image Compression -->
+    <div id="compressToast" class="no-print" style="position: fixed; bottom: 2rem; right: 2rem; background: #0f172a; color: white; padding: 0.875rem 1.25rem; border-radius: 0.75rem; box-shadow: 0 10px 25px -5px rgba(0,0,0,0.3); display: none; align-items: center; gap: 0.75rem; font-size: 0.813rem; z-index: 99999; border: 1px solid rgba(255,255,255,0.1); opacity: 0; transition: opacity 0.2s ease, transform 0.2s ease; transform: translateY(10px);">
+        <!-- Filled dynamically by JavaScript -->
+    </div>
 </body>
 
 </html>
+<?php ob_end_flush(); ?>
+
+
+

@@ -10,7 +10,10 @@ function isLoggedIn()
 function checkLogin()
 {
     if (!isLoggedIn()) {
-        header("Location: login.php");
+        if (function_exists('redirect_login')) {
+            redirect_login('session');
+        }
+        header("Location: ../login.php");
         exit();
     }
 }
@@ -22,26 +25,44 @@ function sanitizeInput($data)
 
 function checkRole($required_role)
 {
+    if (!isset($_SESSION['user_id']) || !isset($_SESSION['role'])) {
+        if (function_exists('redirect_login')) {
+            redirect_login('session');
+        }
+        header("Location: ../login.php");
+        exit();
+    }
     if ($_SESSION['role'] !== $required_role) {
         // Allow guru to access admin pages
         if ($required_role === 'admin' && $_SESSION['role'] === 'guru') {
             return;
         }
-        header("Location: login.php");
+        if (function_exists('redirect_login')) {
+            redirect_login('denied');
+        }
+        header("Location: ../login.php");
         exit();
     }
 }
 
-// New function: Ensure session exists for linum (no login required)
-function ensureSession()
+// Enforce authenticated session for linum/siswa endpoints
+function ensureSession(bool $json = false)
 {
     if (!isset($_SESSION['user_id'])) {
-        // Set default session values for direct access
-        $_SESSION['user_id'] = 1; // Default to first siswa
-        $_SESSION['role'] = 'siswa';
-        $_SESSION['full_name'] = 'Siswa';
-        $_SESSION['photo'] = '';
-        $_SESSION['assigned_class'] = '';
+        $isAjax = $json
+            || (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest')
+            || str_contains($_SERVER['HTTP_ACCEPT'] ?? '', 'application/json');
+        if ($isAjax) {
+            http_response_code(401);
+            header('Content-Type: application/json');
+            echo json_encode(['success' => false, 'message' => 'Sesi telah berakhir. Silakan login kembali.']);
+            exit();
+        }
+        if (function_exists('redirect_login')) {
+            redirect_login('session');
+        }
+        header("Location: ../login.php");
+        exit();
     }
 }
 
@@ -85,16 +106,35 @@ function uploadImage($file)
 
 function getGuruClass($userId)
 {
-    // Only applies if role is 'guru' (checked via session in caller usually, but explicit check here is good)
+    // Only applies if role is 'guru'
     if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'guru')
         return null;
 
+    if (!empty($_SESSION['assigned_class'])) {
+        return $_SESSION['assigned_class'];
+    }
+
+    global $laporanPdo;
+    if (isset($laporanPdo) && $laporanPdo instanceof PDO) {
+        try {
+            $stmt = $laporanPdo->prepare("SELECT assigned_class FROM users WHERE id = ?");
+            $stmt->execute([$userId]);
+            $res = $stmt->fetch(PDO::FETCH_ASSOC);
+            if ($res && !empty($res['assigned_class'])) {
+                $_SESSION['assigned_class'] = $res['assigned_class'];
+                return $res['assigned_class'];
+            }
+        } catch (Exception $e) {
+        }
+    }
+
     try {
-        // Connect to laporan.db
-        // Assumes directory structure: 
-        // /c:/xampp/htdocs/linum/functions.php
-        // /c:/xampp/htdocs/laporan_harian/database/laporan.db
-        $dbPath = __DIR__ . '/../laporan_harian/database/laporan.db';
+        $school_id = $_SESSION['school_id'] ?? null;
+        if ($school_id && preg_match('/^school_\d{3,6}$/', $school_id)) {
+            $dbPath = __DIR__ . '/../saas_data/' . $school_id . '/laporan.db';
+        } else {
+            $dbPath = __DIR__ . '/../laporan_harian/database/laporan.db';
+        }
 
         if (!file_exists($dbPath))
             return null;

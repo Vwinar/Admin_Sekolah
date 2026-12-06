@@ -53,35 +53,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // Handling file upload if provided
     if (!empty($_FILES['pdf']['name'])) {
-        if ($_FILES['pdf']['error'] === UPLOAD_ERR_OK) {
+        $check = validate_uploaded_document($_FILES['pdf'], 20 * 1024 * 1024, ['pdf']);
+        if (!$check['ok']) {
+            $errors[] = $check['error'];
+        }
+        if (empty($errors)) {
             $fileTmpPath = $_FILES['pdf']['tmp_name'];
-            $fileName = $_FILES['pdf']['name'];
-            $fileExtension = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+            $newFileName = uniqid('book_', true) . '.pdf';
+            $destination = __DIR__ . '/../uploads/books/' . $newFileName;
 
-            // Validate PDF file
-            if ($fileExtension !== 'pdf') {
-                $errors[] = "Hanya file PDF yang diperbolehkan.";
-            }
-
-            if (empty($errors)) {
-                $newFileName = uniqid('book_', true) . '.pdf';
-                $destination = __DIR__ . '/../uploads/books/' . $newFileName;
-
-                if (!move_uploaded_file($fileTmpPath, $destination)) {
-                    $errors[] = "Gagal mengunggah file PDF.";
-                } else {
-                    // Delete old PDF file if exists
-                    if (!empty($pdfPath)) {
-                        $oldFile = __DIR__ . '/../' . $pdfPath;
-                        if (file_exists($oldFile)) {
-                            unlink($oldFile);
-                        }
+            if (!move_uploaded_file($fileTmpPath, $destination)) {
+                $errors[] = "Gagal mengunggah file PDF.";
+            } else {
+                // Delete old PDF file if exists
+                if (!empty($pdfPath)) {
+                    $oldFile = __DIR__ . '/../' . $pdfPath;
+                    if (file_exists($oldFile)) {
+                        unlink($oldFile);
                     }
-                    $pdfPath = 'uploads/books/' . $newFileName; // store relative path
                 }
+                $pdfPath = 'uploads/books/' . $newFileName; // store relative path
             }
-        } else {
-            $errors[] = "Terjadi kesalahan saat mengunggah file PDF.";
         }
     }
 

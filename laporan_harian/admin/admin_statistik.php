@@ -1,10 +1,12 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once '../config/db_connect.php';
 
 // Auth Check
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -79,6 +81,15 @@ try {
     }
 } catch (PDOException $e) {
     // If query fails, keep default values
+}
+
+// Persiapkan data per kelas untuk stacked bar chart
+$classLabels = !empty($dataPerKelas) ? array_column($dataPerKelas, 'class_name') : array_keys($dataPerKelasGender);
+$lakiLakiData = [];
+$perempuanData = [];
+foreach ($classLabels as $className) {
+    $lakiLakiData[] = (int)($dataPerKelasGender[$className]['Laki-laki'] ?? 0);
+    $perempuanData[] = (int)($dataPerKelasGender[$className]['Perempuan'] ?? 0);
 }
 
 // Data akademik
@@ -228,8 +239,8 @@ try {
         }
 
         .stat-card {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+            background: #ffffff; color: #131416; border: 1px solid #e4e7e9; box-shadow: none;
+            color: #131416;
             padding: 1.5rem;
             border-radius: 12px;
             box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
@@ -241,15 +252,15 @@ try {
         }
 
         .stat-card.green {
-            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            background: #ffffff;
         }
 
         .stat-card.orange {
-            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            background: #ffffff;
         }
 
         .stat-card.blue {
-            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            background: #ffffff;
         }
 
         .stat-card h3 {
@@ -801,393 +812,49 @@ try {
                 tab.classList.remove('active');
             });
             // Show selected tab content
-            document.getElementById('tab-' + tabName).classList.add('active');
-            // Activate selected tab
-            event.target.classList.add('active');
-        }
-
-        // Sidebar Toggle - Enhanced for Mobile
-        const sidebar = document.getElementById('sidebar');
-        const sidebarToggle = document.getElementById('sidebarToggle');
-        const dashboardLayout = document.querySelector('.dashboard-layout');
-
-        // Check if mobile
-        const isMobile = () => window.innerWidth <= 768;
-
-        // Initialize sidebar state
-        function initSidebar() {
-            if (isMobile()) {
-                // On mobile, start collapsed
-                dashboardLayout.classList.add('sidebar-collapsed');
-                sidebarToggle.classList.remove('active');
+            const targetContent = document.getElementById('tab-' + tabName);
+            if (targetContent) {
+                targetContent.classList.add('active');
+            }
+            // Activate selected tab button
+            if (window.event && window.event.target) {
+                const btn = window.event.target.closest('.tab');
+                if (btn) btn.classList.add('active');
             } else {
-                // On desktop, use saved state
-                const sidebarState = localStorage.getItem('sidebarCollapsed');
-                if (sidebarState === 'true') {
-                    dashboardLayout.classList.add('sidebar-collapsed');
-                    sidebarToggle.classList.add('active');
-                } else {
-                    dashboardLayout.classList.remove('sidebar-collapsed');
-                    sidebarToggle.classList.remove('active');
-                }
+                document.querySelectorAll('.tab').forEach(tab => {
+                    const onclickAttr = tab.getAttribute('onclick') || '';
+                    if (onclickAttr.includes("'" + tabName + "'")) {
+                        tab.classList.add('active');
+                    }
+                });
             }
         }
-
-        // Toggle sidebar
-        function toggleSidebar() {
-            dashboardLayout.classList.toggle('sidebar-collapsed');
-            sidebarToggle.classList.toggle('active');
-
-            // Only save state on desktop
-            if (!isMobile()) {
-                localStorage.setItem('sidebarCollapsed', dashboardLayout.classList.contains('sidebar-collapsed'));
-            }
-        }
-
-        // Add click listeners
-        sidebarToggle.addEventListener('click', toggleSidebar);
-
-        // Close sidebar when clicking overlay (mobile only)
-        dashboardLayout.addEventListener('click', function (e) {
-            if (isMobile() && !dashboardLayout.classList.contains('sidebar-collapsed')) {
-                if (e.target === dashboardLayout) {
-                    toggleSidebar();
-                }
-            }
-        });
-
-        // Initialize and handle resize
-        initSidebar();
-        window.addEventListener('resize', initSidebar);
-
-        // Chart Colors
-        const colors = {
-            primary: ['#667eea', '#764ba2', '#f093fb', '#f5576c', '#4facfe', '#00f2fe', '#11998e', '#38ef7d'],
-            success: ['#11998e', '#38ef7d'],
-            warning: ['#f093fb', '#f5576c'],
-            info: ['#4facfe', '#00f2fe']
+        window.adminStatistikData = {
+            perKelasLabels: <?= json_encode($classLabels) ?>,
+            lakiLakiData: <?= json_encode($lakiLakiData) ?>,
+            perempuanData: <?= json_encode($perempuanData) ?>,
+            genderLabels: <?= json_encode(array_keys($dataGender)) ?>,
+            genderValues: <?= json_encode(array_values($dataGender)) ?>,
+            nilaiRataSubjects: <?= json_encode(array_column($dataNilaiRata, 'subject')) ?>,
+            nilaiRataValues: <?= json_encode(array_column($dataNilaiRata, 'rata_rata')) ?>,
+            kehadiranLabels: <?= json_encode(array_column($dataKehadiran, 'status')) ?>,
+            kehadiranValues: <?= json_encode(array_column($dataKehadiran, 'jumlah')) ?>,
+            ekstraLabels: <?= json_encode(array_column($dataEkstra, 'activity_name')) ?>,
+            ekstraValues: <?= json_encode(array_column($dataEkstra, 'jumlah_peserta')) ?>,
+            prestasiLabels: <?= json_encode(array_column($dataPrestasi, 'category')) ?>,
+            prestasiValues: <?= json_encode(array_column($dataPrestasi, 'jumlah')) ?>,
+            pelanggaranLabels: <?= json_encode(array_column($dataPelanggaran, 'category')) ?>,
+            pelanggaranValues: <?= json_encode(array_column($dataPelanggaran, 'jumlah')) ?>,
+            bkTypeLabels: <?= json_encode(array_column($dataBkType, 'type')) ?>,
+            bkTypeValues: <?= json_encode(array_column($dataBkType, 'jumlah')) ?>,
+            bkTrendLabels: <?= json_encode(array_column($dataBkTrend, 'bulan')) ?>,
+            bkTrendValues: <?= json_encode(array_column($dataBkTrend, 'jumlah')) ?>,
+            mutasiLabels: <?= json_encode(array_column($dataMutasi, 'type')) ?>,
+            mutasiValues: <?= json_encode(array_column($dataMutasi, 'jumlah')) ?>
         };
-
-        // Chart Per Kelas (Stacked Bar Chart - by Gender)
-        <?php if (count($dataPerKelas) > 0): ?>
-            <?php
-            // Prepare data for stacked chart
-            $classLabels = array_column($dataPerKelas, 'class_name');
-            $lakiLakiData = [];
-            $perempuanData = [];
-
-            foreach ($classLabels as $className) {
-                if (isset($dataPerKelasGender[$className])) {
-                    $lakiLakiData[] = $dataPerKelasGender[$className]['Laki-laki'];
-                    $perempuanData[] = $dataPerKelasGender[$className]['Perempuan'];
-                } else {
-                    $lakiLakiData[] = 0;
-                    $perempuanData[] = 0;
-                }
-            }
-            ?>
-
-            new Chart(document.getElementById('chartPerKelas'), {
-                type: 'bar',
-                data: {
-                    labels: <?= json_encode($classLabels) ?>,
-                    datasets: [
-                        {
-                            label: 'Laki-laki',
-                            data: <?= json_encode($lakiLakiData) ?>,
-                            backgroundColor: '#667eea',
-                            borderRadius: 8,
-                            barThickness: 40
-                        },
-                        {
-                            label: 'Perempuan',
-                            data: <?= json_encode($perempuanData) ?>,
-                            backgroundColor: '#f5576c',
-                            borderRadius: 8,
-                            barThickness: 40
-                        }
-                    ]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            display: true,
-                            position: 'top',
-                            labels: {
-                                padding: 15,
-                                font: { size: 14 }
-                            }
-                        },
-                        tooltip: {
-                            backgroundColor: 'rgba(0,0,0,0.8)',
-                            padding: 12,
-                            borderRadius: 8,
-                            callbacks: {
-                                footer: function (tooltipItems) {
-                                    let total = 0;
-                                    tooltipItems.forEach(function (tooltipItem) {
-                                        total += tooltipItem.parsed.y;
-                                    });
-                                    return 'Total: ' + total;
-                                }
-                            }
-                        }
-                    },
-                    scales: {
-                        x: {
-                            stacked: true
-                        },
-                        y: {
-                            stacked: true,
-                            beginAtZero: true,
-                            ticks: { stepSize: 5 }
-                        }
-                    }
-                }
-            });
-        <?php endif; ?>
-
-        // Chart Gender (Pie Chart)
-        new Chart(document.getElementById('chartGender'), {
-            type: 'doughnut',
-            data: {
-                labels: <?= json_encode(array_keys($dataGender)) ?>,
-                datasets: [{
-                    data: <?= json_encode(array_values($dataGender)) ?>,
-                    backgroundColor: ['#667eea', '#f5576c'],
-                    borderWidth: 0
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: 'bottom',
-                        labels: { padding: 20, font: { size: 14 } }
-                    }
-                }
-            }
-        });
-
-        // Chart Nilai Rata-rata (Bar Chart)
-        <?php if (count($dataNilaiRata) > 0): ?>
-            new Chart(document.getElementById('chartNilaiRata'), {
-                type: 'bar',
-                data: {
-                    labels: <?= json_encode(array_column($dataNilaiRata, 'subject')) ?>,
-                    datasets: [{
-                        label: 'Nilai Rata-rata',
-                        data: <?= json_encode(array_column($dataNilaiRata, 'rata_rata')) ?>,
-                        backgroundColor: colors.primary,
-                        borderRadius: 8
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            max: 100,
-                            ticks: { stepSize: 10 }
-                        }
-                    }
-                }
-            });
-        <?php endif; ?>
-
-        // Chart Kehadiran (Pie Chart)
-        <?php if (count($dataKehadiran) > 0): ?>
-            new Chart(document.getElementById('chartKehadiran'), {
-                type: 'pie',
-                data: {
-                    labels: <?= json_encode(array_column($dataKehadiran, 'status')) ?>,
-                    datasets: [{
-                        data: <?= json_encode(array_column($dataKehadiran, 'jumlah')) ?>,
-                        backgroundColor: ['#38ef7d', '#f5576c', '#00f2fe', '#764ba2'],
-                        borderWidth: 0
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            position: 'bottom',
-                            labels: { padding: 20 }
-                        }
-                    }
-                }
-            });
-        <?php endif; ?>
-
-        // Chart Ekstrakurikuler (Horizontal Bar)
-        <?php if (count($dataEkstra) > 0): ?>
-            new Chart(document.getElementById('chartEkstra'), {
-                type: 'bar',
-                data: {
-                    labels: <?= json_encode(array_column($dataEkstra, 'activity_name')) ?>,
-                    datasets: [{
-                        label: 'Jumlah Peserta',
-                        data: <?= json_encode(array_column($dataEkstra, 'jumlah_peserta')) ?>,
-                        backgroundColor: colors.info,
-                        borderRadius: 8
-                    }]
-                },
-                options: {
-                    indexAxis: 'y',
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false }
-                    },
-                    scales: {
-                        x: {
-                            beginAtZero: true
-                        }
-                    }
-                }
-            });
-        <?php endif; ?>
-
-        // Chart Prestasi (Doughnut)
-        <?php if (count($dataPrestasi) > 0): ?>
-            new Chart(document.getElementById('chartPrestasi'), {
-                type: 'doughnut',
-                data: {
-                    labels: <?= json_encode(array_column($dataPrestasi, 'category')) ?>,
-                    datasets: [{
-                        data: <?= json_encode(array_column($dataPrestasi, 'jumlah')) ?>,
-                        backgroundColor: colors.primary,
-                        borderWidth: 0
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            position: 'bottom',
-                            labels: { padding: 20 }
-                        }
-                    }
-                }
-            });
-        <?php endif; ?>
-
-        // Chart Pelanggaran (Bar)
-        <?php if (count($dataPelanggaran) > 0): ?>
-            new Chart(document.getElementById('chartPelanggaran'), {
-                type: 'bar',
-                data: {
-                    labels: <?= json_encode(array_column($dataPelanggaran, 'category')) ?>,
-                    datasets: [{
-                        label: 'Jumlah Pelanggaran',
-                        data: <?= json_encode(array_column($dataPelanggaran, 'jumlah')) ?>,
-                        backgroundColor: colors.warning,
-                        borderRadius: 8
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: { display: false }
-                    },
-                    scales: {
-                        y: {
-                            beginAtZero: true
-                        }
-                    }
-                }
-            });
-        <?php endif; ?>
-
-        // Chart Bimbingan Konseling (Pie & Line)
-        <?php if (count($dataBkType) > 0 || count($dataBkTrend) > 0): ?>
-            // Jenis Masalah (Pie)
-            <?php if (count($dataBkType) > 0): ?>
-                new Chart(document.getElementById('chartBkType'), {
-                    type: 'pie',
-                    data: {
-                        labels: <?= json_encode(array_column($dataBkType, 'type')) ?>,
-                        datasets: [{
-                            data: <?= json_encode(array_column($dataBkType, 'jumlah')) ?>,
-                            backgroundColor: colors.info,
-                            borderWidth: 0
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: { position: 'bottom', labels: { padding: 20 } }
-                        }
-                    }
-                });
-            <?php endif; ?>
-
-            // Tren Bulanan (Line)
-            <?php if (count($dataBkTrend) > 0): ?>
-                new Chart(document.getElementById('chartBkTrend'), {
-                    type: 'line',
-                    data: {
-                        labels: <?= json_encode(array_column($dataBkTrend, 'bulan')) ?>,
-                        datasets: [{
-                            label: 'Jumlah Konsultasi',
-                            data: <?= json_encode(array_column($dataBkTrend, 'jumlah')) ?>,
-                            borderColor: '#764ba2',
-                            backgroundColor: 'rgba(118, 75, 162, 0.1)',
-                            borderWidth: 3,
-                            tension: 0.4,
-                            fill: true
-                        }]
-                    },
-                    options: {
-                        responsive: true,
-                        maintainAspectRatio: false,
-                        plugins: {
-                            legend: { display: false }
-                        },
-                        scales: {
-                            y: { beginAtZero: true, ticks: { stepSize: 1 } }
-                        }
-                    }
-                });
-            <?php endif; ?>
-        <?php endif; ?>
-
-        // Chart Mutasi/Alumni (Doughnut)
-        <?php if (count($dataMutasi) > 0): ?>
-            new Chart(document.getElementById('chartMutasi'), {
-                type: 'doughnut',
-                data: {
-                    labels: <?= json_encode(array_column($dataMutasi, 'type')) ?>,
-                    datasets: [{
-                        data: <?= json_encode(array_column($dataMutasi, 'jumlah')) ?>,
-                        backgroundColor: colors.primary,
-                        borderWidth: 0
-                    }]
-                },
-                options: {
-                    responsive: true,
-                    maintainAspectRatio: false,
-                    plugins: {
-                        legend: {
-                            position: 'bottom',
-                            labels: { padding: 20 }
-                        }
-                    }
-                }
-            });
-        <?php endif; ?>
     </script>
+    <script src="js/admin_sidebar.js"></script>
+    <script src="js/admin_statistik.js"></script>
 </body>
 
 </html>

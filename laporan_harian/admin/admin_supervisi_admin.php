@@ -4,7 +4,7 @@ require_once '../config/db_connect.php';
 
 // Auth Check
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -89,30 +89,40 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($post_action === 'upload_doc') {
         $id = $_POST['id'];
         if (isset($_FILES['document']) && $_FILES['document']['error'] == 0) {
-            $target_dir = "../uploads/supervisi/";
-            if (!file_exists($target_dir)) {
-                mkdir($target_dir, 0777, true);
-            }
-
-            $file_extension = pathinfo($_FILES["document"]["name"], PATHINFO_EXTENSION);
-            $new_filename = "supervisi_" . $id . "_" . date("YmdHis") . "." . $file_extension;
-            $target_file = $target_dir . $new_filename;
-
-            // Get old file to delete if exists
-            $stmt_old = $db->prepare("SELECT document_path FROM school_supervisi_admin WHERE id = ?");
-            $stmt_old->execute([$id]);
-            $old_file = $stmt_old->fetchColumn();
-
-            if (move_uploaded_file($_FILES["document"]["tmp_name"], $target_file)) {
-                if ($old_file && file_exists($old_file)) {
-                    unlink($old_file);
-                }
-                $stmt = $db->prepare("UPDATE school_supervisi_admin SET document_path = ? WHERE id = ?");
-                $stmt->execute([$target_file, $id]);
-                $msg = "Dokumen berhasil diupload.";
+            if ($_FILES['document']['size'] > 1.5 * 1024 * 1024) {
+                $msg = "Gagal: Ukuran file maksimal adalah 1.5 MB.";
             } else {
-                $msg = "Gagal upload file.";
+                $file_extension = strtolower(pathinfo($_FILES["document"]["name"], PATHINFO_EXTENSION));
+                if ($file_extension !== 'pdf') {
+                    $msg = "Gagal: File harus berformat PDF.";
+                } else {
+                    $target_dir = "../uploads/supervisi/";
+                    if (!file_exists($target_dir)) {
+                        mkdir($target_dir, 0777, true);
+                    }
+
+                    $new_filename = "supervisi_" . $id . "_" . date("YmdHis") . "." . $file_extension;
+                    $target_file = $target_dir . $new_filename;
+
+                    // Get old file to delete if exists
+                    $stmt_old = $db->prepare("SELECT document_path FROM school_supervisi_admin WHERE id = ?");
+                    $stmt_old->execute([$id]);
+                    $old_file = $stmt_old->fetchColumn();
+
+                    if (move_uploaded_file($_FILES["document"]["tmp_name"], $target_file)) {
+                        if ($old_file && file_exists($old_file)) {
+                            unlink($old_file);
+                        }
+                        $stmt = $db->prepare("UPDATE school_supervisi_admin SET document_path = ? WHERE id = ?");
+                        $stmt->execute([$target_file, $id]);
+                        $msg = "Dokumen berhasil diupload.";
+                    } else {
+                        $msg = "Gagal: Gagal mengunggah file.";
+                    }
+                }
             }
+        } else {
+            $msg = "Gagal: Silakan pilih file.";
         }
         header("Location: admin_supervisi_admin.php?msg=" . urlencode($msg));
         exit;
@@ -637,8 +647,12 @@ $components = [
                     </div>
                 </header>
 
-                <?php if ($msg): ?>
-                    <div class="card" style="margin-bottom: 1rem; background: #d1fae5; color: #065f46; padding: 1rem;">
+                <?php if ($msg): 
+                    $isError = (strpos($msg, 'Gagal') !== false || strpos($msg, 'gagal') !== false || strpos($msg, 'error') !== false);
+                    $bgColor = $isError ? '#fee2e2' : '#d1fae5';
+                    $textColor = $isError ? '#991b1b' : '#065f46';
+                ?>
+                    <div class="card" style="margin-bottom: 1rem; background: <?= $bgColor ?>; color: <?= $textColor ?>; padding: 1rem;">
                         <?= htmlspecialchars($msg) ?>
                     </div>
                 <?php endif; ?>
@@ -731,8 +745,12 @@ $components = [
                     </div>
                 </header>
 
-                <?php if ($msg): ?>
-                    <div class="card" style="margin-bottom: 1rem; background: #d1fae5; color: #065f46; padding: 1rem;">
+                <?php if ($msg): 
+                    $isError = (strpos($msg, 'Gagal') !== false || strpos($msg, 'gagal') !== false || strpos($msg, 'error') !== false);
+                    $bgColor = $isError ? '#fee2e2' : '#d1fae5';
+                    $textColor = $isError ? '#991b1b' : '#065f46';
+                ?>
+                    <div class="card" style="margin-bottom: 1rem; background: <?= $bgColor ?>; color: <?= $textColor ?>; padding: 1rem;">
                         <?= htmlspecialchars($msg) ?>
                     </div>
                 <?php endif; ?>
@@ -952,254 +970,14 @@ $components = [
         </div>
     </div>
 
+    <!-- Sidebar & Supervisi Admin Scripts -->
     <script>
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
-        // Sidebar Toggle - Enhanced for Mobile
-        const sidebar = document.getElementById('sidebar');
-        const sidebarToggle = document.getElementById('sidebarToggle');
-        const dashboardLayout = document.querySelector('.dashboard-layout');
-
-        // Check if mobile
-        const isMobile = () => window.innerWidth <= 768;
-
-        // Initialize sidebar state
-        function initSidebar() {
-            if (isMobile()) {
-                // On mobile, start collapsed
-                dashboardLayout.classList.add('sidebar-collapsed');
-                if (sidebarToggle) sidebarToggle.classList.remove('active');
-            } else {
-                // On desktop, use saved state
-                const sidebarState = localStorage.getItem('sidebarCollapsed');
-                if (sidebarState === 'true') {
-                    dashboardLayout.classList.add('sidebar-collapsed');
-                    if (sidebarToggle) sidebarToggle.classList.add('active');
-                } else {
-                    dashboardLayout.classList.remove('sidebar-collapsed');
-                    if (sidebarToggle) sidebarToggle.classList.remove('active');
-                }
-            }
-        }
-
-        // Toggle sidebar
-        function toggleSidebar() {
-            dashboardLayout.classList.toggle('sidebar-collapsed');
-            if (sidebarToggle) sidebarToggle.classList.toggle('active');
-
-            // Only save state on desktop
-            if (!isMobile()) {
-                localStorage.setItem('sidebarCollapsed', dashboardLayout.classList.contains('sidebar-collapsed'));
-            }
-        }
-
-        // Add click listeners
-        if (sidebarToggle) {
-            sidebarToggle.addEventListener('click', toggleSidebar);
-        }
-
-        // Close sidebar when clicking overlay (mobile only)
-        if (dashboardLayout) {
-            dashboardLayout.addEventListener('click', function (e) {
-                if (isMobile() && !dashboardLayout.classList.contains('sidebar-collapsed')) {
-                    if (e.target === dashboardLayout) {
-                        toggleSidebar();
-                    }
-                }
-            });
-        }
-
-        // Initialize and handle resize
-        initSidebar();
-        window.addEventListener('resize', initSidebar);
-
-        // Auto-fill teacher information when selecting teacher
-        function updateTeacherInfo(select) {
-            const selectedOption = select.options[select.selectedIndex];
-            
-            // Get data from selected option
-            const nip = selectedOption.getAttribute('data-nip') || '';
-            const subject = selectedOption.getAttribute('data-subject') || '';
-            const classValue = selectedOption.getAttribute('data-class') || '';
-            
-            // Fill NIP field
-            const nipField = document.getElementById('nuptk');
-            if (nipField) {
-                nipField.value = nip;
-            }
-            
-            // Fill Subject field
-            const subjectField = document.getElementById('subject');
-            if (subjectField && subject) {
-                // Find and select the matching option
-                for (let i = 0; i < subjectField.options.length; i++) {
-                    if (subjectField.options[i].value === subject) {
-                        subjectField.selectedIndex = i;
-                        break;
-                    }
-                }
-            }
-            
-            // Fill Class field
-            const classField = document.getElementById('class');
-            if (classField && classValue) {
-                // Find and select the matching option
-                for (let i = 0; i < classField.options.length; i++) {
-                    if (classField.options[i].value === classValue) {
-                        classField.selectedIndex = i;
-                        break;
-                    }
-                }
-            }
-        }
-
-        function confirmDelete(id) {
-            document.getElementById('deleteId').value = id;
-            document.getElementById('deleteModal').style.display = 'block';
-        }
-
-        function openUploadModal(id) {
-            document.getElementById('uploadId').value = id;
-            document.getElementById('uploadModal').style.display = 'block';
-        }
-
-        // PDF Logic (Matching admin_supervisi_akademik)
-        let pdfDoc = null;
-        let pageNum = 1;
-        let pageRendering = false;
-        let pageNumPending = null;
-        const scale = 1.5;
-        const canvas = document.getElementById('pdf-canvas');
-        const ctx = canvas.getContext('2d');
-        const loading = document.getElementById('loading');
-
-        function renderPage(num) {
-            pageRendering = true;
-            pdfDoc.getPage(num).then(function (page) {
-                const viewport = page.getViewport({ scale: scale });
-                canvas.height = viewport.height;
-                canvas.width = viewport.width;
-                const renderContext = { canvasContext: ctx, viewport: viewport };
-                const renderTask = page.render(renderContext);
-                renderTask.promise.then(function () {
-                    pageRendering = false;
-                    if (pageNumPending !== null) { renderPage(pageNumPending); pageNumPending = null; }
-                });
-            });
-            document.getElementById('page_num').textContent = num;
-        }
-
-        function queueRenderPage(num) {
-            if (pageRendering) pageNumPending = num;
-            else renderPage(num);
-        }
-
-        function onPrevPage() { if (pageNum <= 1) return; pageNum--; queueRenderPage(pageNum); }
-        function onNextPage() { if (pageNum >= pdfDoc.numPages) return; pageNum++; queueRenderPage(pageNum); }
-
-        async function viewPdf(filename) {
-            document.getElementById('pdfModal').style.display = 'block';
-            loading.style.display = 'block';
-            document.getElementById('pdf-controls').style.display = 'none';
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            try {
-                const response = await fetch('../utils/get_pdf_content.php?file=' + encodeURIComponent(filename));
-                if (!response.ok) throw new Error('Gagal menghubungi server');
-                const json = await response.json();
-                if (json.error) throw new Error(json.error);
-
-                const binaryString = atob(json.content);
-                const len = binaryString.length;
-                const bytes = new Uint8Array(len);
-                for (let i = 0; i < len; i++) bytes[i] = binaryString.charCodeAt(i);
-
-                const loadingTask = pdfjsLib.getDocument({ data: bytes });
-                pdfDoc = await loadingTask.promise;
-                document.getElementById('page_count').textContent = pdfDoc.numPages;
-                document.getElementById('pdf-controls').style.display = 'block';
-                loading.style.display = 'none';
-                document.getElementById('prevBtn').onclick = onPrevPage;
-                document.getElementById('nextBtn').onclick = onNextPage;
-                pageNum = 1;
-                renderPage(pageNum);
-            } catch (err) {
-                console.error("PDF Load Error:", err);
-                loading.innerText = 'Gagal memuat PDF: ' + err.message;
-            }
-        }
-
-        function closePdfModal() {
-            document.getElementById('pdfModal').style.display = 'none';
-            if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-            pdfDoc = null;
-            pageNum = 1;
-        }
-
-        function printData(data) {
-            // Simple Print Logic reusing Admin Data
-            const printWindow = window.open('', '', 'width=800,height=600');
-            let scores = {};
-            try { scores = JSON.parse(data.item_scores); } catch (e) { }
-
-            // Reconstruct table rows
-            const components = <?= json_encode($components) ?>;
-            let scoresHtml = '';
-            let total = 0;
-
-            for (let i = 1; i <= 12; i++) {
-                let s = scores[i] || 0;
-                total += parseInt(s);
-                let comp = components[i];
-                scoresHtml += `<tr>
-                     <td style="border:1px solid #000; padding:5px; text-align:center;">${i}</td>
-                     <td style="border:1px solid #000; padding:5px;"><b>${comp.title}</b><br><small>${comp.crit}</small></td>
-                     <td style="border:1px solid #000; padding:5px; text-align:center;"><b>${s}</b></td>
-                  </tr>`;
-            }
-
-            printWindow.document.write(`
-                 <html><head><title>Supervisi ${data.teacher_name}</title>
-                 <style>
-                    body { font-family: 'Times New Roman', serif; padding: 20px; }
-                    table { width: 100%; border-collapse: collapse; }
-                    td, th { border: 1px solid #000; padding: 5px; }
-                    h2, p { text-align: center; margin: 5px 0; }
-                 </style></head><body>
-                     <h2>INSTRUMEN SUPERVISI ADMINISTRASI GURU</h2>
-                     <p>Tahun Pelajaran ${data.academic_year}</p>
-                     <br>
-                     <table>
-                         <tr><td>Nama: ${data.teacher_name}</td><td>NIP: ${data.nuptk}</td></tr>
-                         <tr><td>Mapel: ${data.subject}</td><td>Kelas: ${data.class}</td></tr>
-                         <tr><td>Tanggal: ${data.supervision_date}</td><td>Supervisor: ${data.supervisor_name}</td></tr>
-                     </table>
-                     <br>
-                     <h3>HASIL PENILAIAN</h3>
-                     <table>
-                         <thead><tr><th width="5%">No</th><th>Komponen & Kriteria</th><th width="10%">Skor</th></tr></thead>
-                         <tbody>${scoresHtml}</tbody>
-                         <tfoot>
-                             <tr><td colspan="2" align="right"><b>Total Skor</b></td><td align="center"><b>${total}</b></td></tr>
-                             <tr><td colspan="2" align="right"><b>Nilai Akhir</b></td><td align="center"><b>${data.final_score.toFixed(1)}</b></td></tr>
-                             <tr><td colspan="2" align="right"><b>Predikat</b></td><td align="center"><b>${data.predicate}</b></td></tr>
-                         </tfoot>
-                     </table>
-                     <br>
-                     <p><b>Catatan:</b><br>${data.strengths || '-'}<br>${data.weaknesses || '-'}<br>${data.recommendations || '-'}</p>
-                     <script>window.print();<\/script>
-                 </body></html>
-             `);
-            printWindow.document.close();
-        }
-
-        // Close modal if user clicks outside
-        window.onclick = function (event) {
-            if (event.target == document.getElementById('deleteModal')) document.getElementById('deleteModal').style.display = 'none';
-            if (event.target == document.getElementById('uploadModal')) document.getElementById('uploadModal').style.display = 'none';
-            if (event.target == document.getElementById('pdfModal')) closePdfModal();
-        }
+        window.supervisiAdminComponents = <?= json_encode($components) ?>;
     </script>
+    <script src="js/admin_sidebar.js"></script>
+    <script src="js/admin_supervisi_admin.js"></script>
 </body>
 
 </html>
+
+

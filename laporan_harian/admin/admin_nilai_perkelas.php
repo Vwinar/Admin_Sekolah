@@ -4,7 +4,7 @@ require_once '../config/db_connect.php';
 
 // Auth Check - Only admin/kepala sekolah
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -183,14 +183,14 @@ if (!empty($grades)) {
         }
 
         .btn-print-special {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 0.625rem 1.25rem;
-            border: none;
-            border-radius: 8px;
-            font-weight: 600;
+            background: #131416;
+            color: #ffffff;
+            padding: 0.55rem 1.15rem;
+            border: 1px solid #131416;
+            border-radius: 6px;
+            font-weight: 500;
             cursor: pointer;
-            transition: all 0.3s;
+            transition: background-color 0.15s ease;
             display: inline-flex;
             align-items: center;
             gap: 0.5rem;
@@ -432,35 +432,32 @@ if (!empty($grades)) {
         }
 
         .stat-card {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
+            background: #ffffff;
+            color: #131416;
             padding: 1.25rem;
-            border-radius: 12px;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            border: 1px solid #e4e7e9;
+            border-radius: 8px;
+            box-shadow: none;
         }
 
-        .stat-card.green {
-            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
-        }
-
-        .stat-card.orange {
-            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-        }
-
+        .stat-card.green,
+        .stat-card.orange,
         .stat-card.blue {
-            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            background: #ffffff;
         }
 
         .stat-card h4 {
             font-size: 0.8rem;
-            opacity: 0.9;
+            color: #595d60;
             margin-bottom: 0.5rem;
-            font-weight: 600;
+            font-weight: 500;
         }
 
         .stat-card .value {
-            font-size: 2rem;
-            font-weight: 800;
+            font-size: 1.75rem;
+            font-weight: 500;
+            color: #131416;
+            font-variant-numeric: tabular-nums;
             margin-bottom: 0.25rem;
         }
 
@@ -561,8 +558,8 @@ if (!empty($grades)) {
         }
 
         .badge-semester {
-            background: #f3e8ff;
-            color: #7c3aed;
+            background: #e6f1f4;
+            color: #1b6c80;
         }
 
         .nilai-cell {
@@ -591,12 +588,14 @@ if (!empty($grades)) {
         }
 
         .class-group-header {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            color: white;
-            padding: 1rem 1.5rem;
+            background: #f4f6f8;
+            color: #131416;
+            border: 1px solid #e4e7e9;
+            border-bottom: none;
+            padding: 0.9rem 1.25rem;
             border-radius: 8px 8px 0 0;
-            font-weight: 700;
-            font-size: 1.1rem;
+            font-weight: 600;
+            font-size: 1rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -1117,39 +1116,10 @@ if (!empty($grades)) {
         </main>
     </div>
 
-    <script>
-        // Sidebar Toggle
-        const sidebar = document.getElementById('sidebar');
-        const sidebarToggle = document.getElementById('sidebarToggle');
-        const dashboardLayout = document.querySelector('.dashboard-layout');
-        const sidebarState = localStorage.getItem('sidebarCollapsed');
-
-        if (sidebarState === 'true') {
-            dashboardLayout.classList.add('sidebar-collapsed');
-            sidebarToggle.classList.add('active');
-        }
-
-        function toggleSidebar() {
-            dashboardLayout.classList.toggle('sidebar-collapsed');
-            sidebarToggle.classList.toggle('active');
-            localStorage.setItem('sidebarCollapsed', dashboardLayout.classList.contains('sidebar-collapsed'));
-        }
-
-        sidebarToggle.addEventListener('click', toggleSidebar);
-
-        // Close sidebar when clicking outside on mobile
-        document.addEventListener('click', function (event) {
-            if (window.innerWidth <= 768) {
-                if (!sidebar.contains(event.target) && !sidebarToggle.contains(event.target)) {
-                    if (!dashboardLayout.classList.contains('sidebar-collapsed')) {
-                        dashboardLayout.classList.add('sidebar-collapsed');
-                        sidebarToggle.classList.add('active');
-                        localStorage.setItem('sidebarCollapsed', 'true');
-                    }
-                }
-            }
-        });
-    </script>
+    <!-- Sidebar Toggle Script -->
+    <script src="js/admin_sidebar.js"></script>
 </body>
 
 </html>
+
+

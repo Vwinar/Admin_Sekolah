@@ -1,0 +1,362 @@
+/*
+ * Eduvay Admin Panel — Anti-Slop Institutional Framed-Sheet Layer
+ * Shared across all laporan_harian/admin/ pages via admin_sidebar.php.
+ * Palette: ground #f5f7f6 · surface #ffffff · ink #131416 · accent #1b6c80
+ * Rules: flat surfaces, 1px hairline borders, zero shadows at rest, zero gradients,
+ *        zero violet/indigo, sentence-case headers, tabular numerals.
+ */
+
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+:root {
+    --primary: #1b6c80 !important;
+    --primary-hover: #145363 !important;
+    --secondary: #595d60 !important;
+    --success: #1e7b4f !important;
+    --danger: #c4242a !important;
+    --warning: #92400e !important;
+    --background: #f5f7f6 !important;
+    --surface: #ffffff !important;
+    --raised: #f4f6f8;
+    --active: #e8eceb;
+    --text-main: #131416 !important;
+    --text-muted: #595d60 !important;
+    --border: #e4e7e9 !important;
+    --rule: #eff1f2;
+    --control: #cdced1;
+    --shadow-sm: none !important;
+    --shadow: none !important;
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.12) !important;
+}
+
+body {
+    font-family: 'IBM Plex Sans', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+    background-color: #f5f7f6 !important;
+    color: #131416 !important;
+}
+
+/* Framed-sheet main workspace */
+.dashboard-layout {
+    background: #f5f7f6 !important;
+}
+
+.main-content {
+    background: #ffffff;
+    border: 1px solid #e4e7e9;
+    border-radius: 16px;
+    margin: 8px 8px 8px 0;
+    padding: 24px 28px 32px !important;
+    min-height: calc(100vh - 16px);
+}
+
+@media (max-width: 768px) {
+    .main-content {
+        margin: 0;
+        border-radius: 0;
+        border-left: none;
+        border-right: none;
+        border-bottom: none;
+        padding: 16px !important;
+    }
+}
+
+/* Neutral light sidebar matching framed-sheet */
+.sidebar {
+    background: #f5f7f6 !important;
+    border-right: none !important;
+    box-shadow: none !important;
+    padding: 14px 12px 16px !important;
+}
+
+.sidebar-school-badge {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 14px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid #e4e7e9;
+    background: transparent !important;
+}
+
+.school-badge-icon {
+    width: 36px;
+    height: 36px;
+    background: #ffffff;
+    border: 1px solid #e4e7e9;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3px;
+    flex-shrink: 0;
+    overflow: hidden;
+}
+
+.school-badge-img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.school-badge-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.school-badge-name {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #131416;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.25;
+}
+
+.school-badge-level {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #595d60;
+    margin-top: 1px;
+}
+
+.sidebar-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 8px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid #e4e7e9;
+    background: transparent !important;
+}
+
+.sidebar-profile-img {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid #e4e7e9;
+    flex-shrink: 0;
+}
+
+.sidebar-profile-avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #e6f1f4;
+    color: #1b6c80;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 12.5px;
+    flex-shrink: 0;
+}
+
+.sidebar-profile-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.sidebar-profile-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #131416;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sidebar-profile-role {
+    font-size: 12px;
+    color: #595d60;
+}
+
+.sidebar-group-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: #595d60;
+    padding: 14px 10px 6px;
+}
+
+.sidebar-group-label:first-child {
+    padding-top: 2px;
+}
+
+.sidebar .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 34px;
+    padding: 7px 10px !important;
+    margin: 1px 0 !important;
+    border-radius: 6px !important;
+    border-left: none !important;
+    color: #595d60 !important;
+    font-size: 13.5px !important;
+    font-weight: 400 !important;
+    box-shadow: none !important;
+    background: transparent;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar .nav-link svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    color: #595d60;
+    opacity: 0.9;
+}
+
+.sidebar .nav-link:hover {
+    background: #e8eceb !important;
+    color: #131416 !important;
+}
+
+.sidebar .nav-link:hover svg {
+    color: #131416;
+    transform: none !important;
+}
+
+.sidebar .nav-link.active {
+    background: #e8eceb !important;
+    color: #131416 !important;
+    font-weight: 500 !important;
+}
+
+.sidebar .nav-link.active svg {
+    color: #1b6c80 !important;
+}
+
+.sidebar .nav-link-danger {
+    color: #595d60 !important;
+}
+
+.sidebar .nav-link-danger:hover {
+    background: #ffedea !important;
+    color: #831c1e !important;
+}
+
+.sidebar .nav-link-danger:hover svg {
+    color: #831c1e !important;
+}
+
+.sidebar .nav-divider {
+    height: 1px;
+    background: #e4e7e9;
+    margin: 10px 6px;
+}
+
+/* Flat cards, KPIs, tables, and buttons across all admin pages */
+.card,
+.stat-card,
+.dashboard-aside {
+    background: #ffffff !important;
+    border: 1px solid #e4e7e9 !important;
+    box-shadow: none !important;
+}
+
+/* Remove AI-slop tinted icon boxes on KPI cards */
+.stat-card .stat-icon,
+.stat-card .stat-icon-box,
+.kpi-card .kpi-icon {
+    display: none !important;
+}
+
+/* Remove button shadows & enforce >= 4.5:1 contrast on semantic pills/buttons */
+button,
+.btn,
+[class*="btn-"] {
+    box-shadow: none !important;
+}
+
+.badge-approved,
+.status-approved {
+    background: #dcfae5 !important;
+    color: #04250e !important;
+    border-color: #bbf7d0 !important;
+}
+
+.btn-delete,
+.btn-hapus,
+.btn-action-delete {
+    background: #ffedea !important;
+    color: #831c1e !important;
+    border-color: #fecaca !important;
+}
+
+.stat-value,
+.eco-num,
+td.num,
+th.num {
+    font-variant-numeric: tabular-nums;
+}
+
+.table-container table th,
+table thead th {
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    color: #595d60 !important;
+    background: transparent !important;
+    border-bottom: 1px solid #e4e7e9 !important;
+}
+
+table tbody td {
+    border-bottom: 1px solid #eff1f2 !important;
+}
+
+table tbody tr:hover td {
+    background: #f4f6f8 !important;
+}
+
+/* Unify primary & chip buttons (no purple/indigo/rainbow fills) */
+.btn-primary,
+.chip-btn-blue,
+.chip-btn-primary {
+    background: #131416 !important;
+    border-color: #131416 !important;
+    color: #ffffff !important;
+    box-shadow: none !important;
+}
+
+.btn-primary:hover,
+.chip-btn-blue:hover,
+.chip-btn-primary:hover {
+    background: #292c30 !important;
+    border-color: #292c30 !important;
+    transform: none !important;
+}
+
+.chip-btn-green,
+.chip-btn-purple,
+.chip-btn-neutral {
+    background: #ffffff !important;
+    border: 1px solid #cdced1 !important;
+    color: #131416 !important;
+    box-shadow: none !important;
+}
+
+.chip-btn-green:hover,
+.chip-btn-purple:hover,
+.chip-btn-neutral:hover {
+    background: #f4f6f8 !important;
+    border-color: #b4b7bc !important;
+    color: #131416 !important;
+    transform: none !important;
+}
+
+/* Sidebar collapsed support */
+.sidebar-collapsed .sidebar-profile-info,
+.sidebar-collapsed .school-badge-info,
+.sidebar-collapsed .sidebar-group-label,
+.sidebar-collapsed .nav-link span {
+    display: none;
+}
+
+.sidebar-collapsed .sidebar-school-badge,
+.sidebar-collapsed .sidebar-profile,
+.sidebar-collapsed .nav-link {
+    justify-content: center;
+}

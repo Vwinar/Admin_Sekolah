@@ -4,7 +4,7 @@ require_once '../config/db_connect.php';
 
 // Auth Check
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -99,34 +99,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $id = $_POST['id'];
 
         if (isset($_FILES['document']) && $_FILES['document']['error'] == 0) {
-            $target_dir = "../uploads/notulen/";
-            if (!file_exists($target_dir)) {
-                mkdir($target_dir, 0777, true);
-            }
-
-            $file_extension = pathinfo($_FILES["document"]["name"], PATHINFO_EXTENSION);
-            $new_filename = "notulen_" . $id . "_" . date("YmdHis") . "." . $file_extension;
-            $target_file = $target_dir . $new_filename;
-
-            // Get old file to delete if exists
-            $stmt_old = $db->prepare("SELECT document_path FROM school_logs WHERE id = ?");
-            $stmt_old->execute([$id]);
-            $old_file = $stmt_old->fetchColumn();
-
-            if (move_uploaded_file($_FILES["document"]["tmp_name"], $target_file)) {
-                // Delete old file if exists
-                if ($old_file && file_exists($old_file)) {
-                    unlink($old_file);
-                }
-
-                $stmt = $db->prepare("UPDATE school_logs SET document_path = ? WHERE id = ?");
-                $stmt->execute([$target_file, $id]);
-                $msg = "Dokumen berhasil diupload.";
+            if ($_FILES['document']['size'] > 1.5 * 1024 * 1024) {
+                $msg = "Gagal: Ukuran file maksimal adalah 1.5 MB.";
             } else {
-                $msg = "Maaf, terjadi kesalahan saat mengupload file.";
+                $file_extension = strtolower(pathinfo($_FILES["document"]["name"], PATHINFO_EXTENSION));
+                if ($file_extension !== 'pdf') {
+                    $msg = "Gagal: File harus berformat PDF.";
+                } else {
+                    $target_dir = "../uploads/notulen/";
+                    if (!file_exists($target_dir)) {
+                        mkdir($target_dir, 0777, true);
+                    }
+
+                    $new_filename = "notulen_" . $id . "_" . date("YmdHis") . "." . $file_extension;
+                    $target_file = $target_dir . $new_filename;
+
+                    // Get old file to delete if exists
+                    $stmt_old = $db->prepare("SELECT document_path FROM school_logs WHERE id = ?");
+                    $stmt_old->execute([$id]);
+                    $old_file = $stmt_old->fetchColumn();
+
+                    if (move_uploaded_file($_FILES["document"]["tmp_name"], $target_file)) {
+                        // Delete old file if exists
+                        if ($old_file && file_exists($old_file)) {
+                            unlink($old_file);
+                        }
+
+                        $stmt = $db->prepare("UPDATE school_logs SET document_path = ? WHERE id = ?");
+                        $stmt->execute([$target_file, $id]);
+                        $msg = "Dokumen berhasil diupload.";
+                    } else {
+                        $msg = "Gagal: Gagal mengunggah file.";
+                    }
+                }
             }
         } else {
-            $msg = "Pilih file terlebih dahulu.";
+            $msg = "Gagal: Pilih file terlebih dahulu.";
         }
 
     } elseif ($action === 'delete') {
@@ -246,6 +254,16 @@ foreach ($users as $u) {
                     <?php endif; ?>
                 </div>
             </header>
+
+            <?php if (!empty($msg)): 
+                $isError = (strpos($msg, 'Gagal') !== false || strpos($msg, 'gagal') !== false || strpos($msg, 'error') !== false);
+                $bgColor = $isError ? '#fee2e2' : '#d1fae5';
+                $textColor = $isError ? '#991b1b' : '#065f46';
+            ?>
+                <div class="card" style="margin-bottom: 1rem; background: <?= $bgColor ?>; color: <?= $textColor ?>; padding: 1rem;">
+                    <?= htmlspecialchars($msg) ?>
+                </div>
+            <?php endif; ?>
 
             <?php if ($view_action === 'list'): ?>
                     <div class="card">
@@ -679,225 +697,7 @@ foreach ($users as $u) {
             tbody.appendChild(tmpl);
         }
 
-        // Initialize Form Data
-        document.addEventListener('DOMContentLoaded', function () {
-            <?php if ($view_action === 'edit' && !empty($formData)): ?>
-                    const attData = <?= $formData['attendees_json'] ?? '[]' ?>;
-                    if (attData && attData.length > 0) {
-                        attData.forEach(d => addAttendee(d));
-                    } else {
-                        addAttendee();
-                    }
 
-                    const decData = <?= $formData['decisions_json'] ?? '[]' ?>;
-                    if (decData && decData.length > 0) {
-                        decData.forEach(d => addDecision(d));
-                    } else {
-                        addDecision();
-                    }
-            <?php elseif ($view_action === 'add'): ?>
-                    addAttendee();
-                    addDecision();
-            <?php endif; ?>
-        });
-
-        // MODAL LOGIC FOR DELETE ONLY
-        // const modal = document.getElementById('dataModal'); // Removed
-
-        // REMOVED MODAL FUNCTIONS
-        // function closeModal() { ... }
-
-
-        // Sidebar logic
-
-        // Sidebar logic initialization happens in external script
-        
-        // Form Logic
-        const notulenForm = document.getElementById('notulenForm');
-        if (notulenForm) {
-            notulenForm.addEventListener('submit', function (e) {
-                const lnSelect = document.getElementById('leader_name');
-                const lnManual = document.getElementById('leader_name_manual');
-
-                if (lnSelect.value === 'Manual') {
-                    lnSelect.removeAttribute('name');
-                    lnManual.setAttribute('name', 'leader_name');
-                } else {
-                    lnManual.removeAttribute('name');
-                    lnSelect.setAttribute('name', 'leader_name');
-                }
-            });
-        }
-
-        const leaderNameSelect = document.getElementById('leader_name');
-        if (leaderNameSelect) {
-            leaderNameSelect.addEventListener('change', function () {
-                const val = this.value;
-                const man = document.getElementById('leader_name_manual');
-                const nip = document.getElementById('leader_nip');
-
-                if (val === 'Manual') {
-                    man.style.display = 'block';
-                    man.value = '';
-                    nip.value = '';
-                } else {
-                    man.style.display = 'none';
-                    const selected = this.options[this.selectedIndex];
-                    if (selected) {
-                        nip.value = selected.getAttribute('data-nip') || '';
-                    }
-                }
-            });
-        }
-        // PDF.js Configuration
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
-        let pdfDoc = null;
-        let pageNum = 1;
-        let pageRendering = false;
-        let pageNumPending = null;
-        const scale = 1.5;
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-
-        function renderPage(num) {
-            pageRendering = true;
-            pdfDoc.getPage(num).then(function (page) {
-                const viewport = page.getViewport({ scale: scale });
-                canvas.height = viewport.height;
-                canvas.width = viewport.width;
-
-                const renderTask = page.render({
-                    canvasContext: ctx,
-                    viewport: viewport
-                });
-
-                renderTask.promise.then(function () {
-                    pageRendering = false;
-                    const numDisplay = document.getElementById('page_num_display');
-                    if (numDisplay) numDisplay.textContent = num;
-                    const infoDisplay = document.getElementById('page_info');
-                    if (infoDisplay) infoDisplay.textContent = `Halaman ${num} dari ${pdfDoc.numPages}`;
-
-                    if (pageNumPending !== null) {
-                        renderPage(pageNumPending);
-                        pageNumPending = null;
-                    }
-                });
-            });
-        }
-
-        function queueRenderPage(num) {
-            if (pageRendering) {
-                pageNumPending = num;
-            } else {
-                renderPage(num);
-            }
-        }
-
-        function onPrevPage() {
-            if (pageNum <= 1) return;
-            pageNum--;
-            queueRenderPage(pageNum);
-        }
-
-        function onNextPage() {
-            if (pageNum >= pdfDoc.numPages) return;
-            pageNum++;
-            queueRenderPage(pageNum);
-        }
-
-        async function viewDocument(filename) {
-            const modal = document.getElementById('pdfModal');
-            const container = document.getElementById('pdf-container');
-            const loading = document.getElementById('loading');
-
-            modal.style.display = 'block';
-            loading.style.display = 'block';
-            loading.innerText = 'Memuat Dokumen...';
-            container.innerHTML = '';
-
-            container.appendChild(canvas);
-
-            const controls = document.createElement('div');
-            controls.id = 'pdf-controls';
-            controls.style.marginTop = '15px';
-            controls.style.textAlign = 'center';
-            controls.style.display = 'none';
-            controls.innerHTML = `
-                <button id="prevBtn" type="button" style="margin-right: 15px; padding: 6px 15px; background: #4b5563; color: white; border: none; border-radius: 4px; cursor: pointer;">← Sebelumnya</button>
-                <span style="color:white;">Halaman <span id="page_num_display">1</span> / <span id="page_count">--</span></span>
-                <button id="nextBtn" type="button" style="margin-left: 15px; padding: 6px 15px; background: #4b5563; color: white; border: none; border-radius: 4px; cursor: pointer;">Berikutnya →</button>
-            `;
-            container.appendChild(controls);
-
-            try {
-                loading.innerText = 'Mengunduh data...';
-                const response = await fetch('../utils/get_pdf_content.php?file=' + encodeURIComponent(filename));
-                if (!response.ok) throw new Error('Gagal menghubungi server');
-
-                const json = await response.json();
-                if (json.error) throw new Error(json.error);
-
-                loading.innerText = 'Memproses data...';
-                const binaryString = atob(json.content);
-                const len = binaryString.length;
-                const bytes = new Uint8Array(len);
-                for (let i = 0; i < len; i++) {
-                    bytes[i] = binaryString.charCodeAt(i);
-                }
-
-                const loadingTask = pdfjsLib.getDocument({ data: bytes });
-                pdfDoc = await loadingTask.promise;
-
-                loading.style.display = 'none';
-                controls.style.display = 'block';
-
-                const countDisplay = document.getElementById('page_count');
-                if (countDisplay) countDisplay.textContent = pdfDoc.numPages;
-
-                pageNum = 1;
-                renderPage(pageNum);
-
-                document.getElementById('prevBtn').onclick = onPrevPage;
-                document.getElementById('nextBtn').onclick = onNextPage;
-            } catch (error) {
-                console.error('Error loading PDF:', error);
-                loading.style.color = '#ff6b6b';
-                loading.innerText = 'Gagal memuat PDF: ' + error.message;
-                loading.style.display = 'block';
-            }
-        }
-
-        function closePdfModal() {
-            const modal = document.getElementById('pdfModal');
-            modal.style.display = 'none';
-            const container = document.getElementById('pdf-container');
-            container.innerHTML = '';
-            pdfDoc = null;
-        }
-
-        // PDF View button event listener
-        document.addEventListener('click', function (e) {
-            if (e.target.closest('.btn-view-pdf')) {
-                const btn = e.target.closest('.btn-view-pdf');
-                const pdfPath = btn.getAttribute('data-pdf-path');
-                if (pdfPath) {
-                    viewDocument(pdfPath);
-                }
-            }
-        });
-
-        // Upload Modal Functions
-        function openUploadModal(id) {
-            document.getElementById('uploadId').value = id;
-            document.getElementById('uploadModal').style.display = 'block';
-        }
-
-        function closeUploadModal() {
-            document.getElementById('uploadModal').style.display = 'none';
-        }
-    </script>
 
     <!-- UPLOAD MODAL -->
     <div id="uploadModal" class="modal"
@@ -1198,7 +998,17 @@ foreach ($users as $u) {
             }
         }
     </style>
-    <script src="../assets/admin-sidebar.js"></script>
+    <!-- Sidebar & Notulen Scripts -->
+    <script>
+        window.initialNotulenData = {
+            attendees: <?= json_encode(json_decode($formData['attendees_json'] ?? '[]')) ?>,
+            decisions: <?= json_encode(json_decode($formData['decisions_json'] ?? '[]')) ?>
+        };
+    </script>
+    <script src="js/admin_sidebar.js"></script>
+    <script src="js/admin_administrasi_notulen.js"></script>
 </body>
 
 </html>
+
+

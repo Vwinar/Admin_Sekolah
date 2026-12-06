@@ -22,7 +22,7 @@ if (!$summary_id) {
 
 // Fetch summary details
 $stmt = $pdo->prepare("
-    SELECT s.*, sub.name as subject_name, u.full_name as student_name
+    SELECT s.*, sub.name as subject_name, u.full_name as student_name, u.assigned_class as student_class
     FROM summaries s 
     JOIN subjects sub ON s.subject_id = sub.id 
     JOIN users u ON s.user_id = u.id
@@ -34,6 +34,14 @@ $summary = $stmt->fetch();
 if (!$summary) {
     header("Location: dashboard.php");
     exit();
+}
+
+if ($_SESSION['role'] === 'guru') {
+    $guruClass = getGuruClass($_SESSION['user_id']);
+    if (!$guruClass || ($summary['student_class'] ?? '') !== $guruClass) {
+        header("Location: dashboard.php");
+        exit();
+    }
 }
 
 // Set page title

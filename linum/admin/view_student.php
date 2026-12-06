@@ -13,6 +13,10 @@ if ($_SESSION['role'] != 'admin' && $_SESSION['role'] != 'guru') {
     exit();
 }
 
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
 // Get student ID from URL
 $student_id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
 if (!$student_id) {
@@ -509,7 +513,18 @@ require_once 'include_header.php';
                 document.getElementById('modalMateri').textContent = this.getAttribute('data-materi');
                 document.getElementById('modalCreatedAt').textContent = this.getAttribute('data-created-at');
                 document.getElementById('modalUpdatedAt').textContent = this.getAttribute('data-updated-at');
-                document.getElementById('modalContent').innerHTML = this.getAttribute('data-content');
+                var rawHtml = this.getAttribute('data-content') || '';
+                var tmpDiv = document.createElement('div');
+                tmpDiv.innerHTML = rawHtml;
+                tmpDiv.querySelectorAll('script, iframe, object, embed').forEach(function (el) { el.remove(); });
+                tmpDiv.querySelectorAll('*').forEach(function (el) {
+                    Array.from(el.attributes).forEach(function (attr) {
+                        if (attr.name.toLowerCase().startsWith('on')) {
+                            el.removeAttribute(attr.name);
+                        }
+                    });
+                });
+                document.getElementById('modalContent').innerHTML = tmpDiv.innerHTML;
                 summaryModal.show();
             });
             // Also allow keyboard accessibility
@@ -524,9 +539,5 @@ require_once 'include_header.php';
 </script>
 
 <?php
-// Generate CSRF token if not set
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
 require_once 'footer.php';
 ?>

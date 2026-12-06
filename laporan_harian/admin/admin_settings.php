@@ -3,7 +3,7 @@ session_start();
 require_once '../config/db_connect.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -48,8 +48,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $school_name = $_POST['school_name'];
         $waktu_pulang_otomatis = $_POST['waktu_pulang_otomatis'];
 
-        $db->prepare("UPDATE settings SET waktu_masuk=?, waktu_pulang=?, radius=?, latitude=?, longitude=?, school_name=?, waktu_pulang_otomatis=? WHERE id=1")
-            ->execute([$waktu_masuk, $waktu_pulang, $radius, $latitude, $longitude, $school_name, $waktu_pulang_otomatis]);
+        $existsSettings = $db->query("SELECT COUNT(*) FROM settings WHERE id = 1")->fetchColumn();
+        if ($existsSettings > 0) {
+            $db->prepare("UPDATE settings SET waktu_masuk=?, waktu_pulang=?, radius=?, latitude=?, longitude=?, school_name=?, waktu_pulang_otomatis=? WHERE id=1")
+                ->execute([$waktu_masuk, $waktu_pulang, $radius, $latitude, $longitude, $school_name, $waktu_pulang_otomatis]);
+        } else {
+            $db->prepare("INSERT INTO settings (id, waktu_masuk, waktu_pulang, radius, latitude, longitude, school_name, waktu_pulang_otomatis) VALUES (1, ?, ?, ?, ?, ?, ?, ?)")
+                ->execute([$waktu_masuk, $waktu_pulang, $radius, $latitude, $longitude, $school_name, $waktu_pulang_otomatis]);
+        }
         $success = "Pengaturan Absensi berhasil disimpan.";
     }
 }
@@ -457,98 +463,11 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
         </main>
     </div>
 
-    <script>
-        // Sidebar Toggle Functionality
-        const sidebar = document.getElementById('sidebar');
-        const sidebarToggle = document.getElementById('sidebarToggle');
-        const dashboardLayout = document.querySelector('.dashboard-layout');
-
-        // Check localStorage for sidebar state
-        const sidebarState = localStorage.getItem('sidebarCollapsed');
-        if (sidebarState === 'true') {
-            dashboardLayout.classList.add('sidebar-collapsed');
-            sidebarToggle.classList.add('active');
-        }
-
-        // Toggle sidebar on button click
-        sidebarToggle.addEventListener('click', function () {
-            dashboardLayout.classList.toggle('sidebar-collapsed');
-            sidebarToggle.classList.toggle('active');
-
-            // Save state to localStorage
-            const isCollapsed = dashboardLayout.classList.contains('sidebar-collapsed');
-            localStorage.setItem('sidebarCollapsed', isCollapsed);
-        });
-
-        // Close sidebar when clicking outside on mobile
-        document.addEventListener('click', function (event) {
-            if (window.innerWidth <= 768) {
-                if (!sidebar.contains(event.target) && !sidebarToggle.contains(event.target)) {
-                    if (!dashboardLayout.classList.contains('sidebar-collapsed')) {
-                        dashboardLayout.classList.add('sidebar-collapsed');
-                        sidebarToggle.classList.add('active');
-                        localStorage.setItem('sidebarCollapsed', 'true');
-                    }
-                }
-            }
-        });
-    </script>
-    <script>
-        // Initialize Map
-        document.addEventListener('DOMContentLoaded', function () {
-            var latInput = document.getElementById('latitude');
-            var lngInput = document.getElementById('longitude');
-
-            // Default to Jakarta if no coordinates set
-            var initialLat = parseFloat(latInput.value) || -6.2088;
-            var initialLng = parseFloat(lngInput.value) || 106.8456;
-
-            var map = L.map('map').setView([initialLat, initialLng], 15);
-
-            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 19,
-                attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            }).addTo(map);
-
-            var marker = L.marker([initialLat, initialLng], {
-                draggable: true
-            }).addTo(map);
-
-            // Update inputs when marker is dragged
-            marker.on('dragend', function (event) {
-                var position = marker.getLatLng();
-                latInput.value = position.lat.toFixed(6);
-                lngInput.value = position.lng.toFixed(6);
-                map.panTo(position);
-            });
-
-            // Move marker and update inputs on map click
-            map.on('click', function (e) {
-                marker.setLatLng(e.latlng);
-                latInput.value = e.latlng.lat.toFixed(6);
-                lngInput.value = e.latlng.lng.toFixed(6);
-                map.panTo(e.latlng);
-            });
-
-            // Update marker if inputs are changed manually
-            function updateMarkerFromInputs() {
-                var lat = parseFloat(latInput.value);
-                var lng = parseFloat(lngInput.value);
-
-                if (!isNaN(lat) && !isNaN(lng)) {
-                    var newLatLng = new L.LatLng(lat, lng);
-                    marker.setLatLng(newLatLng);
-                    map.panTo(newLatLng);
-                }
-            }
-
-            latInput.addEventListener('change', updateMarkerFromInputs);
-            lngInput.addEventListener('change', updateMarkerFromInputs);
-
-            // Force map resize logic if sidebar toggles or tab changes (just effectively resizing on load)
-            setTimeout(function () { map.invalidateSize(); }, 300);
-        });
-    </script>
+    <!-- Sidebar & Settings Scripts -->
+    <script src="js/admin_sidebar.js"></script>
+    <script src="js/admin_settings_absensi.js"></script>
 </body>
 
 </html>
+
+

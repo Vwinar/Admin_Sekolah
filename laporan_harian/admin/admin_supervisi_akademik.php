@@ -3,7 +3,7 @@ session_start();
 require_once '../config/db_connect.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -50,6 +50,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $target_dir = "../uploads/supervision_docs/";
             if (!is_dir($target_dir))
                 mkdir($target_dir, 0777, true);
+
+            if ($_FILES['pdf_file']['size'] > 1.5 * 1024 * 1024) {
+                header("Location: admin_supervisi_akademik.php?msg=" . urlencode("Gagal: Ukuran file PDF maksimal adalah 1.5 MB"));
+                exit;
+            }
 
             $fileType = strtolower(pathinfo($_FILES['pdf_file']['name'], PATHINFO_EXTENSION));
             if ($fileType != 'pdf') {
@@ -132,10 +137,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // File Upload
         if (!empty($_FILES['photo_doc']['name'])) {
+            $check = validate_uploaded_image($_FILES['photo_doc'], (int)(1.5 * 1024 * 1024));
+            if (!$check['ok']) {
+                header("Location: admin_supervisi_akademik.php?msg=" . urlencode("Gagal: " . $check['error']));
+                exit;
+            }
             $target_dir = "../uploads/supervision/";
             if (!is_dir($target_dir))
                 mkdir($target_dir, 0777, true);
-            $filename = time() . "_" . basename($_FILES['photo_doc']['name']);
+            $filename = time() . "_" . uniqid() . "." . $check['ext'];
             move_uploaded_file($_FILES['photo_doc']['tmp_name'], $target_dir . $filename);
             $data['photo_path'] = $target_dir . $filename;
         } elseif ($id && isset($_POST['existing_photo_path'])) {
@@ -548,10 +558,15 @@ if (($action === 'edit' || $action === 'add') && isset($_GET['id'])) {
                 </div>
             </header>
 
-            <?php if ($msg): ?>
-                <div class="alert alert-success"
-                    style="background:#d1fae5; color:#065f46; padding:1rem; border-radius:8px; margin-bottom:1rem;">
-                    <?= htmlspecialchars(urldecode($msg)) ?>
+            <?php if ($msg): 
+                $decodedMsg = urldecode($msg);
+                $isError = (strpos($decodedMsg, 'Gagal') !== false || strpos($decodedMsg, 'gagal') !== false || strpos($decodedMsg, 'error') !== false);
+                $bgColor = $isError ? '#fee2e2' : '#d1fae5';
+                $textColor = $isError ? '#991b1b' : '#065f46';
+            ?>
+                <div class="alert alert-info"
+                    style="background:<?= $bgColor ?>; color:<?= $textColor ?>; padding:1rem; border-radius:8px; margin-bottom:1rem;">
+                    <?= htmlspecialchars($decodedMsg) ?>
                 </div>
             <?php endif; ?>
 
@@ -1096,56 +1111,7 @@ if (($action === 'edit' || $action === 'add') && isset($_GET['id'])) {
             <?php endif; ?>
         </main>
     </div>
-    <script>
-        function showTab(n) {
-            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-            document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
-            document.getElementById('tab' + n).classList.add('active');
-            document.querySelectorAll('.nav-tab')[n - 1].classList.add('active');
-        }
-        function calcScores() {
-            let total = 0;
-            document.querySelectorAll('.score-input').forEach(el => { total += parseInt(el.value || 0); });
-            let max = 80;
-            let pct = (total / max) * 100;
-            document.getElementById('display_total').innerText = total;
-            document.getElementById('input_total').value = total;
 
-            let finalPct = pct.toFixed(1);
-            document.getElementById('display_percentage').innerText = finalPct;
-            document.getElementById('input_percentage').value = finalPct;
-
-            // Auto Recommendation based on Percentage
-            // 91 - 100 : Sangat Baik
-            // 81 - 90  : Baik
-            // 71 - 80  : Cukup
-            // < 71     : Perlu Perbaikan
-
-            let recSelect = document.querySelector('select[name="recommendation"]');
-            let recVal = "";
-
-            if (finalPct >= 91) recVal = "Sangat Baik";
-            else if (finalPct >= 81) recVal = "Baik";
-            else if (finalPct >= 71) recVal = "Cukup";
-            else if (total > 0 && finalPct < 71) recVal = "Perlu Perbaikan";
-            else if (total === 0) recVal = "";
-
-            if (recVal) {
-                recSelect.value = recVal;
-            } else if (total === 0) {
-                recSelect.value = "";
-            }
-        }
-        document.querySelector('select[name="teacher_id"]')?.addEventListener('change', function () {
-            let opt = this.options[this.selectedIndex];
-            if (opt.value) {
-                document.querySelector('input[name="subject"]').value = opt.getAttribute('data-subject') || '';
-                document.querySelector('input[name="class_name"]').value = opt.getAttribute('data-class') || '';
-            }
-        });
-        if (document.querySelector('.score-input')) calcScores();
-        function printSupervision(id) { window.open('../print/get_supervisiakademik_print.php?id=' + id, '_blank'); }
-    </script>
     <!-- Upload Modal -->
     <div id="uploadModal" class="modal"
         style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; overflow:auto; background-color:rgba(0,0,0,0.4);">
@@ -1255,138 +1221,11 @@ if (($action === 'edit' || $action === 'add') && isset($_GET['id'])) {
         </div>
     </div>
 
-    <script>
-        // Upload Modal Logic
-        function openUploadModal(id) {
-            document.getElementById('upload_id').value = id;
-            document.getElementById('uploadModal').style.display = "block";
-        }
-
-        function closeUploadModal() {
-            document.getElementById('uploadModal').style.display = "none";
-        }
-
-        // PDF Viewer Logic
-        let pdfDoc = null;
-        let pageNum = 1;
-        let pageRendering = false;
-        let pageNumPending = null;
-        const scale = 1.5;
-        const canvas = document.getElementById('pdf-canvas');
-        const ctx = canvas.getContext('2d');
-        const loading = document.getElementById('loading');
-
-        function renderPage(num) {
-            pageRendering = true;
-            pdfDoc.getPage(num).then(function (page) {
-                const viewport = page.getViewport({
-                    scale: scale
-                });
-                canvas.height = viewport.height;
-                canvas.width = viewport.width;
-
-                const renderContext = {
-                    canvasContext: ctx,
-                    viewport: viewport
-                };
-                const renderTask = page.render(renderContext);
-
-                renderTask.promise.then(function () {
-                    pageRendering = false;
-                    if (pageNumPending !== null) {
-                        renderPage(pageNumPending);
-                        pageNumPending = null;
-                    }
-                });
-            });
-
-            document.getElementById('page_num').textContent = num;
-        }
-
-        function queueRenderPage(num) {
-            if (pageRendering) {
-                pageNumPending = num;
-            } else {
-                renderPage(num);
-            }
-        }
-
-        function onPrevPage() {
-            if (pageNum <= 1) return;
-            pageNum--;
-            queueRenderPage(pageNum);
-        }
-
-        function onNextPage() {
-            if (pageNum >= pdfDoc.numPages) return;
-            pageNum++;
-            queueRenderPage(pageNum);
-        }
-
-        async function viewPdf(filename) {
-            document.getElementById('pdfModal').style.display = 'block';
-            loading.style.display = 'block';
-            loading.innerText = 'Menyiapkan dokumen...';
-            document.getElementById('pdf-controls').style.display = 'none';
-
-            // Clear previous render
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-            try {
-                // Fetch using our utility script to handle paths and return base64
-                // match functionality of admin_administrasi_managedata.php
-                const response = await fetch('../utils/get_pdf_content.php?file=' + encodeURIComponent(filename));
-                if (!response.ok) throw new Error('Gagal menghubungi server');
-
-                const json = await response.json();
-                if (json.error) throw new Error(json.error);
-
-                const binaryString = atob(json.content);
-                const len = binaryString.length;
-                const bytes = new Uint8Array(len);
-                for (let i = 0; i < len; i++) {
-                    bytes[i] = binaryString.charCodeAt(i);
-                }
-
-                const loadingTask = pdfjsLib.getDocument({ data: bytes });
-                pdfDoc = await loadingTask.promise;
-
-                document.getElementById('page_count').textContent = pdfDoc.numPages;
-                document.getElementById('pdf-controls').style.display = 'block';
-                loading.style.display = 'none';
-
-                document.getElementById('prevBtn').onclick = onPrevPage;
-                document.getElementById('nextBtn').onclick = onNextPage;
-
-                pageNum = 1;
-                renderPage(pageNum);
-
-            } catch (err) {
-                console.error("PDF Load Error:", err);
-                loading.innerText = 'Gagal memuat PDF: ' + err.message;
-            }
-        }
-
-        function closePdfModal() {
-            document.getElementById('pdfModal').style.display = "none";
-            if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-            pdfDoc = null;
-            pageNum = 1;
-        }
-
-        // Close modal if user clicks outside
-        window.onclick = function (event) {
-            if (event.target == document.getElementById('uploadModal')) {
-                closeUploadModal();
-            }
-            if (event.target == document.getElementById('pdfModal')) {
-                closePdfModal();
-            }
-        }
-    </script>
-
-    <!-- Sidebar Toggle Script -->
-    <script src="../assets/admin-sidebar.js"></script>
+    <!-- Sidebar Toggle & Supervisi Scripts -->
+    <script src="js/admin_sidebar.js"></script>
+    <script src="js/admin_supervisi_akademik.js"></script>
 </body>
 
 </html>
+
+

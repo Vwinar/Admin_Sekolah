@@ -4,7 +4,7 @@ require_once '../config/db_connect.php';
 
 // Auth Check
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -130,29 +130,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $msg = "Gagal upload file.";
 
         if (isset($_FILES['document']) && $_FILES['document']['error'] == 0) {
-            $target_dir = "../uploads/diary_ks/";
-            if (!file_exists($target_dir)) {
-                mkdir($target_dir, 0777, true);
-            }
+            if ($_FILES['document']['size'] > 1.5 * 1024 * 1024) {
+                $msg = "Gagal: Ukuran file maksimal adalah 1.5 MB.";
+            } else {
+                $file_extension = strtolower(pathinfo($_FILES["document"]["name"], PATHINFO_EXTENSION));
+                if ($file_extension !== 'pdf') {
+                    $msg = "Gagal: File harus berformat PDF.";
+                } else {
+                    $target_dir = "../uploads/diary_ks/";
+                    if (!file_exists($target_dir)) {
+                        mkdir($target_dir, 0777, true);
+                    }
 
-            $file_extension = pathinfo($_FILES["document"]["name"], PATHINFO_EXTENSION);
-            $new_filename = "diary_ks_" . $id . "_" . date("YmdHis") . "." . $file_extension;
-            $target_file = $target_dir . $new_filename;
+                    $new_filename = "diary_ks_" . $id . "_" . date("YmdHis") . "." . $file_extension;
+                    $target_file = $target_dir . $new_filename;
 
-            // Get old file to delete if exists
-            $stmt_old = $db->prepare("SELECT document_path FROM school_logs WHERE id = ?");
-            $stmt_old->execute([$id]);
-            $old_file = $stmt_old->fetchColumn();
+                    // Get old file to delete if exists
+                    $stmt_old = $db->prepare("SELECT document_path FROM school_logs WHERE id = ?");
+                    $stmt_old->execute([$id]);
+                    $old_file = $stmt_old->fetchColumn();
 
-            if (move_uploaded_file($_FILES["document"]["tmp_name"], $target_file)) {
-                // Delete old file if exists
-                if ($old_file && file_exists($old_file)) {
-                    unlink($old_file);
+                    if (move_uploaded_file($_FILES["document"]["tmp_name"], $target_file)) {
+                        // Delete old file if exists
+                        if ($old_file && file_exists($old_file)) {
+                            unlink($old_file);
+                        }
+
+                        $stmt = $db->prepare("UPDATE school_logs SET document_path = ? WHERE id = ?");
+                        $stmt->execute([$target_file, $id]);
+                        $msg = "Dokumen berhasil diupload.";
+                    } else {
+                        $msg = "Gagal: Gagal mengunggah file.";
+                    }
                 }
-
-                $stmt = $db->prepare("UPDATE school_logs SET document_path = ? WHERE id = ?");
-                $stmt->execute([$target_file, $id]);
-                $msg = "Dokumen berhasil diupload.";
             }
         }
         header("Location: admin_diary_ks.php?msg=" . urlencode($msg));
@@ -700,8 +710,12 @@ $content = $d ? json_decode($d['diary_content'], true) : [];
                 <?php endif; ?>
             </header>
 
-            <?php if ($msg): ?>
-                <div class="card" style="margin-bottom: 1rem; background: #d1fae5; color: #065f46; padding: 1rem;">
+            <?php if ($msg): 
+                $isError = (strpos($msg, 'Gagal') !== false || strpos($msg, 'gagal') !== false || strpos($msg, 'error') !== false);
+                $bgColor = $isError ? '#fee2e2' : '#d1fae5';
+                $textColor = $isError ? '#991b1b' : '#065f46';
+            ?>
+                <div class="card" style="margin-bottom: 1rem; background: <?= $bgColor ?>; color: <?= $textColor ?>; padding: 1rem;">
                     <?= htmlspecialchars($msg) ?>
                 </div>
             <?php endif; ?>
@@ -1001,242 +1015,14 @@ $content = $d ? json_decode($d['diary_content'], true) : [];
         </div>
     </div>
 
+    <!-- Sidebar & Diary KS Scripts -->
     <script>
-        // Sidebar Toggle - Enhanced for Mobile
-        const sidebar = document.getElementById('sidebar');
-        const sidebarToggle = document.getElementById('sidebarToggle');
-        const dashboardLayout = document.querySelector('.dashboard-layout');
-
-        // Check if mobile
-        const isMobile = () => window.innerWidth <= 768;
-
-        // Initialize sidebar state
-        function initSidebar() {
-            if (isMobile()) {
-                // On mobile, start collapsed
-                dashboardLayout.classList.add('sidebar-collapsed');
-                if (sidebarToggle) sidebarToggle.classList.remove('active');
-            } else {
-                // On desktop, use saved state
-                const sidebarState = localStorage.getItem('sidebarCollapsed');
-                if (sidebarState === 'true') {
-                    dashboardLayout.classList.add('sidebar-collapsed');
-                    if (sidebarToggle) sidebarToggle.classList.add('active');
-                } else {
-                    dashboardLayout.classList.remove('sidebar-collapsed');
-                    if (sidebarToggle) sidebarToggle.classList.remove('active');
-                }
-            }
-        }
-
-        // Toggle sidebar
-        function toggleSidebar() {
-            dashboardLayout.classList.toggle('sidebar-collapsed');
-            if (sidebarToggle) sidebarToggle.classList.toggle('active');
-
-            // Only save state on desktop
-            if (!isMobile()) {
-                localStorage.setItem('sidebarCollapsed', dashboardLayout.classList.contains('sidebar-collapsed'));
-            }
-        }
-
-        // Add click listeners
-        if (sidebarToggle) {
-            sidebarToggle.addEventListener('click', toggleSidebar);
-        }
-
-        // Close sidebar when clicking overlay (mobile only)
-        if (dashboardLayout) {
-            dashboardLayout.addEventListener('click', function (e) {
-                if (isMobile() && !dashboardLayout.classList.contains('sidebar-collapsed')) {
-                    if (e.target === dashboardLayout) {
-                        toggleSidebar();
-                    }
-                }
-            });
-        }
-
-        // Initialize and handle resize
-        initSidebar();
-        window.addEventListener('resize', initSidebar);
-
-        // Tab Handling
-        function switchTab(tabId) {
-            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
-            document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
-            document.getElementById(tabId).classList.add('active');
-            event.target.classList.add('active');
-        }
-
-        // Dynamic Rows Logic
-        function addTodoRow(task = '', priority = 'medium', checked = false) {
-            const container = document.getElementById('todoContainer');
-            if (!container) return;
-            const div = document.createElement('div');
-            div.className = 'dynamic-row';
-            div.innerHTML = `
-                <input type="checkbox" name="todo_check[]" value="1" ${checked ? 'checked' : ''} style="margin-top:0.6rem;">
-                <input type="text" name="todo_task[]" class="form-control" placeholder="Tugas..." value="${task}">
-                <select name="todo_priority[]" class="form-control">
-                    <option value="high" ${priority === 'high' ? 'selected' : ''}>Penting</option>
-                    <option value="medium" ${priority === 'medium' ? 'selected' : ''}>Sedang</option>
-                    <option value="low" ${priority === 'low' ? 'selected' : ''}>Biasa</option>
-                    <option value="longterm" ${priority === 'longterm' ? 'selected' : ''}>Jangka Panjang</option>
-                </select>
-                <button type="button" class="btn btn-sm btn-danger" onclick="this.parentElement.remove()"><i class="bi bi-x-lg"></i></button>
-            `;
-            container.appendChild(div);
-        }
-
-        function addActivityRow(time = '', desc = '', loc = '', parties = '', notes = '') {
-            const tbody = document.getElementById('activityLogBody');
-            if (!tbody) return;
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td><input type="text" name="log_time[]" class="form-control" placeholder="07.00-08.00" value="${time}"></td>
-                <td><input type="text" name="log_desc[]" class="form-control" placeholder="Deskripsi..." value="${desc}"></td>
-                <td><input type="text" name="log_location[]" class="form-control" placeholder="Tempat" value="${loc}"></td>
-                <td><input type="text" name="log_parties[]" class="form-control" placeholder="Pihak Terlibat" value="${parties}"></td>
-                <td><input type="text" name="log_notes[]" class="form-control" placeholder="Ket." value="${notes}"></td>
-                <td class="text-center"><button type="button" class="btn btn-sm btn-danger" onclick="this.closest('tr').remove()"><i class="bi bi-x-lg"></i></button></td>
-            `;
-            tbody.appendChild(tr);
-        }
-
-        function addFollowUpRow(text = '') {
-            const container = document.getElementById('followUpContainer');
-            if (!container) return;
-            const div = document.createElement('div');
-            div.className = 'dynamic-row';
-            div.innerHTML = `
-                <span style="padding-top:0.5rem;">•</span>
-                <input type="text" name="follow_up_item[]" class="form-control" placeholder="Tindak lanjut..." value="${text}" style="width:100%;">
-                <button type="button" class="btn btn-sm btn-danger" onclick="this.parentElement.remove()"><i class="bi bi-x-lg"></i></button>
-            `;
-            container.appendChild(div);
-        }
-
-        // Initialize Data on Load (if in Edit/Add Mode)
-        <?php if ($view_action === 'add' || $view_action === 'edit'): ?>
-            document.addEventListener('DOMContentLoaded', function () {
-                const content = <?= json_encode($content) ?>;
-
-                // Init Todo
-                if (content.todo_list && content.todo_list.length > 0) {
-                    content.todo_list.forEach(item => addTodoRow(item.task, item.priority, item.status === 'done'));
-                } else {
-                    addTodoRow();
-                    addTodoRow();
-                }
-
-                // Init Activity
-                if (content.activity_log && content.activity_log.length > 0) {
-                    content.activity_log.forEach(item => addActivityRow(item.time, item.desc, item.location, item.parties, item.notes));
-                } else {
-                    addActivityRow();
-                    addActivityRow();
-                }
-
-                // Init Follow Up
-                if (content.follow_up && content.follow_up.length > 0) {
-                    content.follow_up.forEach(item => addFollowUpRow(item));
-                } else {
-                    addFollowUpRow();
-                }
-            });
-        <?php endif; ?>
-
-        // Setup Modals
-        function openUploadModal(id) {
-            document.getElementById('uploadId').value = id;
-            document.getElementById('uploadModal').style.display = 'block';
-        }
-
-        function openDeleteModal(id) {
-            document.getElementById('deleteId').value = id;
-            document.getElementById('deleteModal').style.display = 'block'; // Corrected flex to block for consistency or use class
-            document.getElementById('deleteModal').style.display = 'flex';
-        }
-
-        window.onclick = function (event) {
-            if (event.target == document.getElementById('uploadModal')) document.getElementById('uploadModal').style.display = 'none';
-            if (event.target == document.getElementById('deleteModal')) document.getElementById('deleteModal').style.display = 'none';
-            if (event.target == document.getElementById('pdfModal')) closePdfModal();
-        }
-
-        function printDiary(data) {
-            const printWindow = window.open('', '_blank');
-            if (!printWindow) return alert('Pop-up blocked');
-            printWindow.document.write('<html><body><center><h2>Preview Print</h2><p>Fitur cetak sedang dalam pengembangan lebih lanjut.</p><pre>' + JSON.stringify(data, null, 2) + '</pre></center></body></html>');
-        }
-
-        // PDF Logic
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        let pdfDoc = null, pageNum = 1, pageRendering = false, pageNumPending = null, scale = 1.5;
-        const canvas = document.getElementById('pdf-canvas');
-        const ctx = canvas.getContext('2d');
-        const loading = document.getElementById('loading');
-
-        function renderPage(num) {
-            pageRendering = true;
-            pdfDoc.getPage(num).then(function (page) {
-                const viewport = page.getViewport({ scale: scale });
-                canvas.height = viewport.height;
-                canvas.width = viewport.width;
-                const renderContext = { canvasContext: ctx, viewport: viewport };
-                const renderTask = page.render(renderContext);
-                renderTask.promise.then(function () {
-                    pageRendering = false;
-                    if (pageNumPending !== null) { renderPage(pageNumPending); pageNumPending = null; }
-                });
-            });
-            document.getElementById('page_num').textContent = num;
-        }
-
-        function queueRenderPage(num) { if (pageRendering) pageNumPending = num; else renderPage(num); }
-        function onPrevPage() { if (pageNum <= 1) return; pageNum--; queueRenderPage(pageNum); }
-        function onNextPage() { if (pageNum >= pdfDoc.numPages) return; pageNum++; queueRenderPage(pageNum); }
-
-        async function viewPdf(filename) {
-            document.getElementById('pdfModal').style.display = 'block';
-            loading.style.display = 'block';
-            document.getElementById('pdf-controls').style.display = 'none';
-            if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height); // Safe check
-
-            try {
-                const response = await fetch('../utils/get_pdf_content.php?file=' + encodeURIComponent(filename));
-                if (!response.ok) throw new Error('Gagal menghubungi server');
-                const json = await response.json();
-                if (json.error) throw new Error(json.error);
-
-                const binaryString = atob(json.content);
-                const len = binaryString.length;
-                const bytes = new Uint8Array(len);
-                for (let i = 0; i < len; i++) bytes[i] = binaryString.charCodeAt(i);
-
-                const loadingTask = pdfjsLib.getDocument({ data: bytes });
-                pdfDoc = await loadingTask.promise;
-                document.getElementById('page_count').textContent = pdfDoc.numPages;
-                document.getElementById('pdf-controls').style.display = 'block';
-                loading.style.display = 'none';
-                document.getElementById('prevBtn').onclick = onPrevPage;
-                document.getElementById('nextBtn').onclick = onNextPage;
-                pageNum = 1;
-                renderPage(pageNum);
-            } catch (err) {
-                console.error("PDF Load Error:", err);
-                loading.innerText = 'Gagal memuat PDF: ' + err.message;
-            }
-        }
-
-        function closePdfModal() {
-            document.getElementById('pdfModal').style.display = 'none';
-            if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-            pdfDoc = null;
-            pageNum = 1;
-        }
-
+        window.initialDiaryContent = <?= json_encode($content ?? null) ?>;
     </script>
+    <script src="js/admin_sidebar.js"></script>
+    <script src="js/admin_diary_ks.js"></script>
 </body>
 
 </html>
+
+

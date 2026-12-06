@@ -3,7 +3,7 @@ session_start();
 require_once '../config/db_connect.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -692,42 +692,10 @@ $total = ($stats['total'] ?? 0) > 0 ? $stats['total'] : 1;
         </main>
     </div>
 
-    <script>
-        // Sidebar Toggle Functionality
-        const sidebar = document.getElementById('sidebar');
-        const sidebarToggle = document.getElementById('sidebarToggle');
-        const dashboardLayout = document.querySelector('.dashboard-layout');
-
-        // Check localStorage for sidebar state
-        const sidebarState = localStorage.getItem('sidebarCollapsed');
-        if (sidebarState === 'true') {
-            dashboardLayout.classList.add('sidebar-collapsed');
-            sidebarToggle.classList.add('active');
-        }
-
-        // Toggle sidebar on button click
-        sidebarToggle.addEventListener('click', function () {
-            dashboardLayout.classList.toggle('sidebar-collapsed');
-            sidebarToggle.classList.toggle('active');
-
-            // Save state to localStorage
-            const isCollapsed = dashboardLayout.classList.contains('sidebar-collapsed');
-            localStorage.setItem('sidebarCollapsed', isCollapsed);
-        });
-
-        // Close sidebar when clicking outside on mobile
-        document.addEventListener('click', function (event) {
-            if (window.innerWidth <= 768) {
-                if (!sidebar.contains(event.target) && !sidebarToggle.contains(event.target)) {
-                    if (!dashboardLayout.classList.contains('sidebar-collapsed')) {
-                        dashboardLayout.classList.add('sidebar-collapsed');
-                        sidebarToggle.classList.add('active');
-                        localStorage.setItem('sidebarCollapsed', 'true');
-                    }
-                }
-            }
-        });
-    </script>
+    <!-- Sidebar Toggle Script -->
+    <script src="js/admin_sidebar.js"></script>
 </body>
 
 </html>
+
+

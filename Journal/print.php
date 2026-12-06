@@ -7,7 +7,7 @@ require_once '../laporan_harian/config/db_connect.php';
 
 // Authentication Check
 if (!isset($_SESSION['user_id'])) {
-    header('Location: ../laporan_harian/index.php');
+    header('Location: ../login.php');
     exit;
 }
 
@@ -26,9 +26,10 @@ $admin_user = $stmt_admin->fetch();
 $nama_kepala_sekolah = $admin_user ? $admin_user['full_name'] : '';
 $nip_kepala_sekolah = $admin_user ? $admin_user['nip'] : '';
 
+$assignedClass = $_SESSION['assigned_class'] ?? null;
 $startDate = date('Y-m-d', strtotime('monday this week'));
 $endDate = date('Y-m-d', strtotime('sunday this week 23:59:59'));
-$entries = getEntriesForWeek($startDate, $endDate);
+$entries = getEntriesForWeek($startDate, $endDate, $assignedClass);
 
 // Group entries logic
 $groupedEntries = [];
@@ -42,7 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['print_week'])) {
     $nama_kepala_sekolah = $_POST['nama_kepala_sekolah'] ?? '';
     $nip_kepala_sekolah = $_POST['nip_kepala_sekolah'] ?? '';
 
-    $entries = getEntriesForWeek($startDate, $endDate);
+    $entries = getEntriesForWeek($startDate, $endDate, $assignedClass);
 }
 
 // Process entries
@@ -54,13 +55,17 @@ foreach ($entries as $entry) {
     $groupedEntries[$date][] = $entry;
 }
 
-// Generate dates
+// Generate dates (bounded max 366 days)
 $currentDate = strtotime($startDate);
 $endDateTime = strtotime($endDate);
-while ($currentDate <= $endDateTime) {
-    $dateStr = date('Y-m-d', $currentDate);
-    $allDates[] = $dateStr;
-    $currentDate = strtotime('+1 day', $currentDate);
+if ($currentDate !== false && $endDateTime !== false) {
+    $dayCount = 0;
+    while ($currentDate <= $endDateTime && $dayCount < 366) {
+        $dateStr = date('Y-m-d', $currentDate);
+        $allDates[] = $dateStr;
+        $currentDate = strtotime('+1 day', $currentDate);
+        $dayCount++;
+    }
 }
 
 function formatIndonesianDate($date)

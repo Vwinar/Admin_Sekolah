@@ -30,28 +30,12 @@ $filename = basename($file);
 // We generally assume the structure: uploads/subdir/filename or ../uploads/subdir/filename
 // Let's strip any ".." components to be safe and reconstruct.
 
-// Simple approach:
-// 1. Remove "../" prefix if present
-$cleanRelativePath = preg_replace('/^(\.\.\/)+/', '', $file);
-// Now we expect "uploads/..."
+// Remove any leading "../" or "./" components
+$cleanRelativePath = preg_replace('/^(\.\.\/|\.\/)+/', '', $file);
 
+// If the path does not start with "uploads/", prepend it to enforce serving from the uploads directory
 if (strpos($cleanRelativePath, 'uploads/') !== 0) {
-    // If it doesn't start with uploads/, prepend it (assuming it's just a filename)
-    // But better to be strict.
-    // Let's assume the DB might just store "file.pdf" ? No, usually "uploads/..." or "../uploads/..."
-
-    // For safety, ensure we only serve from the uploads directory.
-    // If the path doesn't start with uploads/, reject or assume it's in root uploads?
-
-    // Let's look at the usage in existing code.
-    // "uploads/administrasi/..."
-
-    // If clean path doesn't start with uploads/, reject.
-    if (strpos($cleanRelativePath, 'uploads/') !== 0) {
-        header('Content-Type: application/json');
-        echo json_encode(['error' => 'Invalid file path format']);
-        exit;
-    }
+    $cleanRelativePath = 'uploads/' . $cleanRelativePath;
 }
 
 // Define the absolute path to the web root (parent of utils)
@@ -62,7 +46,13 @@ $fullPath = $rootPath . '/' . $cleanRelativePath;
 $realUploadsPath = realpath($rootPath . '/uploads');
 $realFullPath = realpath($fullPath);
 
-if ($realFullPath === false || strpos($realFullPath, $realUploadsPath) !== 0) {
+if (
+    $realFullPath === false ||
+    $realUploadsPath === false ||
+    !str_starts_with($realFullPath, $realUploadsPath . DIRECTORY_SEPARATOR) ||
+    !is_file($realFullPath) ||
+    strtolower(pathinfo($realFullPath, PATHINFO_EXTENSION)) !== 'pdf'
+) {
     header('Content-Type: application/json');
     echo json_encode(['error' => 'File not found or access denied']);
     exit;

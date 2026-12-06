@@ -1,9 +1,9 @@
-<?php
+﻿<?php
 session_start();
 require_once '../config/db_connect.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -604,3 +604,6 @@ if (!empty($record['student_name'])) {
 </body>
 
 </html>
+
+
+

@@ -4,7 +4,19 @@ date_default_timezone_set('Asia/Jakarta');
 
 // Database connection and functions for Journal App
 
-$dbFile = 'journal.db';
+// === MULTI-TENANT RESOLVER ===
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+$_tenant_school_id = $_SESSION['school_id'] ?? null;
+
+if ($_tenant_school_id && $_tenant_school_id !== 'default' && preg_match('/^school_\d{3,6}$/', $_tenant_school_id)) {
+    $dbFile = __DIR__ . '/../saas_data/' . $_tenant_school_id . '/journal.db';
+} else {
+    $dbFile = __DIR__ . '/journal.db'; // fallback instalasi lama
+}
+// === END TENANT RESOLVER ===
+
 
 try {
     $pdo = new PDO("sqlite:$dbFile");
@@ -200,6 +212,10 @@ function getEntriesForWeek($startDate, $endDate, $class_name = null)
 function getDistinctValues($field)
 {
     global $pdo;
+    $allowedFields = ['subject', 'capaian_pembelajaran', 'pencapaian', 'pokok_materi', 'permasalahan', 'solusi', 'catatan_pembelajaran', 'class_name'];
+    if (!in_array($field, $allowedFields, true)) {
+        return [];
+    }
     $user_id = isset($_SESSION['user_id']) ? $_SESSION['user_id'] : null;
     $stmt = $pdo->prepare("SELECT DISTINCT $field FROM journal_entries WHERE $field IS NOT NULL AND $field != '' AND user_id = ? ORDER BY $field");
     $stmt->execute([$user_id]);

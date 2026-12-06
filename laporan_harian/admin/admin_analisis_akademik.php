@@ -4,7 +4,7 @@ require_once '../config/db_connect.php';
 
 // Ensure user is logged in as admin/kepala sekolah
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -107,31 +107,31 @@ if ($total_records > 0) {
         }
 
         .stat-card {
-            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-            border-radius: 16px;
-            padding: 1.5rem;
-            color: white;
-            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
+            background: #ffffff;
+            border: 1px solid #e4e7e9;
+            border-radius: 8px;
+            padding: 1.25rem 1.5rem;
+            color: #131416;
+            box-shadow: none;
         }
 
-        .stat-card.secondary {
-            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
-        }
-
+        .stat-card.secondary,
         .stat-card.tertiary {
-            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+            background: #ffffff;
         }
 
         .stat-card h3 {
-            font-size: 0.9rem;
-            font-weight: 600;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #595d60;
             margin: 0 0 0.5rem 0;
-            opacity: 0.9;
         }
 
         .stat-card .value {
-            font-size: 2rem;
-            font-weight: 800;
+            font-size: 1.75rem;
+            font-weight: 500;
+            color: #131416;
+            font-variant-numeric: tabular-nums;
             margin: 0;
         }
 
@@ -214,16 +214,16 @@ if ($total_records > 0) {
 
         .progress-fill {
             height: 100%;
-            background: linear-gradient(90deg, #10b981, #059669);
+            background: #1b6c80;
             transition: width 0.3s ease;
         }
 
         .progress-fill.warning {
-            background: linear-gradient(90deg, #f59e0b, #d97706);
+            background: #a86f0c;
         }
 
         .progress-fill.danger {
-            background: linear-gradient(90deg, #ef4444, #dc2626);
+            background: #c4242a;
         }
 
         .empty-state {
@@ -837,42 +837,10 @@ if ($total_records > 0) {
         </main>
     </div>
 
-    <script>
-        // Sidebar Toggle Functionality
-        const sidebar = document.getElementById('sidebar');
-        const sidebarToggle = document.getElementById('sidebarToggle');
-        const dashboardLayout = document.querySelector('.dashboard-layout');
-
-        // Check localStorage for sidebar state
-        const sidebarState = localStorage.getItem('sidebarCollapsed');
-        if (sidebarState === 'true') {
-            dashboardLayout.classList.add('sidebar-collapsed');
-            sidebarToggle.classList.add('active');
-        }
-
-        toggleSidebar = () => {
-            dashboardLayout.classList.toggle('sidebar-collapsed');
-            sidebarToggle.classList.toggle('active');
-            const isCollapsed = dashboardLayout.classList.contains('sidebar-collapsed');
-            localStorage.setItem('sidebarCollapsed', isCollapsed);
-        }
-
-        // Toggle sidebar on button click
-        sidebarToggle.addEventListener('click', toggleSidebar);
-
-        // Close sidebar when clicking outside on mobile
-        document.addEventListener('click', function (event) {
-            if (window.innerWidth <= 768) {
-                if (!sidebar.contains(event.target) && !sidebarToggle.contains(event.target)) {
-                    if (!dashboardLayout.classList.contains('sidebar-collapsed')) {
-                        dashboardLayout.classList.add('sidebar-collapsed');
-                        sidebarToggle.classList.add('active');
-                        localStorage.setItem('sidebarCollapsed', 'true');
-                    }
-                }
-            }
-        });
-    </script>
+    <!-- Sidebar Toggle Script -->
+    <script src="js/admin_sidebar.js"></script>
 </body>
 
 </html>
+
+

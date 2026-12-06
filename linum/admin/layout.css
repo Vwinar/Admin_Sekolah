@@ -1,56 +1,74 @@
+/*
+ * Eduvay Linum Admin — Framed Sheet Institutional Design System
+ * Consistent with Superadmin & Laporan Harian Admin panels.
+ * Palette: ground #f5f7f6 · surface #ffffff · ink #131416 · accent #1b6c80
+ */
+
 :root {
-    --primary: #4f46e5;
-    --primary-hover: #4338ca;
-    --secondary: #64748b;
-    --success: #10b981;
-    --danger: #ef4444;
-    --warning: #f59e0b;
-    --background: #f8fafc;
+    --primary: #1b6c80;
+    --primary-hover: #145363;
+    --primary-btn: #131416;
+    --primary-btn-hover: #292c30;
+    --secondary: #595d60;
+    --success: #1e7b4f;
+    --danger: #c4242a;
+    --warning: #92400e;
+    --background: #f5f7f6;
     --surface: #ffffff;
-    --text-main: #1e293b;
-    --text-muted: #64748b;
-    --border: #e2e8f0;
-    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
-    --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
-    --radius: 0.75rem;
-    
-    /* Bootstrap Overrides map */
-    --bs-primary: var(--primary);
-    --bs-body-font-family: 'Plus Jakarta Sans', sans-serif;
+    --raised: #f4f6f8;
+    --active: #e8eceb;
+    --text-main: #131416;
+    --text-muted: #595d60;
+    --border: #e4e7e9;
+    --rule: #eff1f2;
+    --control: #cdced1;
+    --shadow-sm: none;
+    --shadow: none;
+    --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.12);
+    --radius: 8px;
+
+    /* Bootstrap Overrides */
+    --bs-primary: #1b6c80;
+    --bs-body-font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    --bs-body-bg: #f5f7f6;
+    --bs-body-color: #131416;
+    --bs-border-color: #e4e7e9;
 }
 
 body {
-    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
     background-color: var(--background);
     color: var(--text-main);
+    -webkit-font-smoothing: antialiased;
 }
 
-/* Dashboard Layout */
+/* Dashboard Layout — Tinted L-frame + White Inset Sheet */
 .dashboard-layout {
     display: grid;
-    grid-template-columns: 250px 1fr;
+    grid-template-columns: 236px minmax(0, 1fr);
     min-height: 100vh;
-    transition: grid-template-columns 0.3s ease;
+    background: var(--background);
+    transition: grid-template-columns 0.25s ease;
 }
 
 .dashboard-layout.sidebar-collapsed {
-    grid-template-columns: 0 1fr;
+    grid-template-columns: 0 minmax(0, 1fr);
 }
 
 /* Sidebar */
 .sidebar {
-    background: var(--surface);
-    border-right: 1px solid var(--border);
-    padding: 2rem 1.5rem;
+    background: var(--background);
+    padding: 16px 12px;
     position: sticky;
     top: 0;
     height: 100vh;
     overflow-x: hidden;
     overflow-y: auto;
-    transition: transform 0.3s ease, opacity 0.3s ease;
-    width: 250px;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+    width: 236px;
     z-index: 100;
+    display: flex;
+    flex-direction: column;
 }
 
 .dashboard-layout.sidebar-collapsed .sidebar {
@@ -61,47 +79,158 @@ body {
 }
 
 .sidebar-brand {
-    font-size: 1.5rem;
-    font-weight: 800;
-    color: var(--primary);
-    margin-bottom: 2rem;
-    display: block;
-    text-align: center;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 8px 14px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-main);
+    font-size: 14.5px;
+    font-weight: 600;
     text-decoration: none;
 }
 
 .sidebar-brand:hover {
-    color: var(--primary-hover);
+    color: var(--text-main);
+}
+
+.sidebar-brand-mark {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: 1.5px solid var(--primary);
+    color: var(--primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    flex-shrink: 0;
+}
+
+/* Profile Section */
+.sidebar-profile {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 14px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.profile-photo {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.profile-avatar-initial {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #e6f1f4;
+    color: var(--primary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12.5px;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.profile-meta {
+    min-width: 0;
+    flex: 1;
+}
+
+.profile-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.profile-role {
+    font-size: 12px;
+    color: var(--text-muted);
 }
 
 /* Navigation */
+.sidebar-group-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    padding: 12px 10px 6px;
+}
+
+.sidebar-group-label:first-child {
+    padding-top: 2px;
+}
+
 .nav-link {
     display: flex;
     align-items: center;
-    padding: 0.75rem 1rem;
-    margin-bottom: 0.5rem;
-    border-radius: 0.5rem;
+    gap: 10px;
+    height: 34px;
+    padding: 0 10px;
+    margin-bottom: 2px;
+    border-radius: 6px;
     color: var(--text-muted);
-    font-weight: 500;
+    font-size: 13.5px;
+    font-weight: 400;
     text-decoration: none;
-    transition: all 0.2s ease;
-    gap: 0.75rem;
-}
-
-.nav-link:hover, .nav-link.active {
-    background-color: #eff6ff;
-    color: var(--primary);
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .nav-link i {
-    width: 20px;
+    width: 16px;
+    font-size: 13.5px;
     text-align: center;
+    color: var(--text-muted);
 }
 
-/* Main Content */
+.nav-link:hover {
+    background-color: var(--active);
+    color: var(--text-main);
+}
+
+.nav-link:hover i {
+    color: var(--text-main);
+}
+
+.nav-link.active {
+    background-color: var(--active);
+    color: var(--text-main);
+    font-weight: 500;
+}
+
+.nav-link.active i {
+    color: var(--primary);
+}
+
+.nav-link-danger:hover {
+    background-color: #ffedea;
+    color: #831c1e;
+}
+
+.nav-link-danger:hover i {
+    color: #831c1e;
+}
+
+/* Main Content Sheet */
 .main-content {
-    padding: 2rem;
-    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    margin: 8px 8px 8px 0;
+    padding: 24px 28px 32px;
+    width: auto;
+    min-width: 0;
 }
 
 /* Header */
@@ -109,37 +238,42 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    margin-bottom: 2rem;
+    gap: 16px;
+    padding-bottom: 18px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--border);
 }
 
 .sidebar-toggle {
     display: flex;
     flex-direction: column;
-    justify-content: space-around;
-    width: 2.5rem;
-    height: 2.5rem;
-    background: transparent;
-    border: none;
+    justify-content: center;
+    gap: 4px;
+    width: 34px;
+    height: 34px;
+    background: var(--surface);
+    border: 1px solid var(--control);
     cursor: pointer;
-    padding: 0.5rem;
+    padding: 7px;
     z-index: 10;
-    border-radius: 0.5rem;
+    border-radius: 6px;
+    flex-shrink: 0;
 }
 
 .sidebar-toggle:hover {
-    background-color: #f1f5f9;
+    background-color: var(--raised);
 }
 
 .sidebar-toggle span {
     width: 100%;
-    height: 3px;
+    height: 1.5px;
     background-color: var(--text-main);
-    border-radius: 10px;
-    transition: all 0.3s ease;
+    border-radius: 2px;
+    transition: transform 0.2s ease, opacity 0.2s ease;
 }
 
 .sidebar-toggle.active span:nth-child(1) {
-    transform: translateY(8px) rotate(45deg);
+    transform: translateY(5.5px) rotate(45deg);
 }
 
 .sidebar-toggle.active span:nth-child(2) {
@@ -147,48 +281,141 @@ body {
 }
 
 .sidebar-toggle.active span:nth-child(3) {
-    transform: translateY(-8px) rotate(-45deg);
+    transform: translateY(-5.5px) rotate(-45deg);
 }
 
-/* Profile Section in Sidebar */
-.sidebar-profile {
-    text-align: center;
-    margin-bottom: 2rem;
-    padding-bottom: 1.5rem;
-    border-bottom: 1px solid var(--border);
+/* Flat cards, tables & bootstrap overrides */
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border) !important;
+    border-radius: var(--radius) !important;
+    box-shadow: none !important;
 }
 
-.profile-photo {
-    width: 80px;
-    height: 80px;
-    border-radius: 50%;
-    object-fit: cover;
-    border: 3px solid var(--primary);
-    margin-bottom: 0.75rem;
-}
-
-.profile-name {
-    font-weight: 600;
-    color: var(--text-main);
-    margin-bottom: 0.25rem;
-}
-
-.profile-role {
-    font-size: 0.875rem;
+.table thead th {
+    font-size: 12px;
+    font-weight: 500;
     color: var(--text-muted);
-    text-transform: capitalize;
+    text-transform: none;
+    letter-spacing: 0;
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+}
+
+.table tbody td {
+    border-bottom: 1px solid var(--rule);
+    font-variant-numeric: tabular-nums;
+}
+
+.btn-primary {
+    background-color: var(--primary-btn);
+    border-color: var(--primary-btn);
+    color: #ffffff;
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: var(--primary-btn-hover);
+    border-color: var(--primary-btn-hover);
+    color: #ffffff;
+}
+
+/* Chip Button Styles (Flat, No Shadows) */
+.chip-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-weight: 500;
+    font-size: 13px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    text-decoration: none;
+    line-height: 1.4;
+}
+
+.chip-btn-blue {
+    background-color: var(--primary-btn);
+    color: #ffffff;
+    border-color: var(--primary-btn);
+}
+
+.chip-btn-blue:hover {
+    background-color: var(--primary-btn-hover);
+    color: #ffffff;
+}
+
+.chip-btn-outline-blue {
+    background-color: var(--surface);
+    color: var(--text-main);
+    border-color: var(--control);
+}
+
+.chip-btn-outline-blue:hover {
+    background-color: var(--raised);
+    color: var(--text-main);
+}
+
+.chip-btn-red {
+    background-color: #ffedea;
+    color: #831c1e;
+    border-color: #ffedea;
+}
+
+.chip-btn-red:hover {
+    background-color: var(--danger);
+    color: #ffffff;
+}
+
+.chip-btn-yellow {
+    background-color: #fffbeb;
+    color: #92400e;
+    border-color: #fde68a;
+}
+
+.chip-btn-yellow:hover {
+    background-color: #fef3c7;
+    color: #92400e;
+}
+
+.chip-btn-green {
+    background-color: #dcfae5;
+    color: #04250e;
+    border-color: #dcfae5;
+}
+
+.chip-btn-green:hover {
+    background-color: #bbf7d0;
+    color: #04250e;
+}
+
+.chip-btn-gray {
+    background-color: var(--surface);
+    color: var(--text-main);
+    border-color: var(--control);
+}
+
+.chip-btn-gray:hover {
+    background-color: var(--raised);
+    color: var(--text-main);
+}
+
+.chip-btn-sm {
+    padding: 4px 10px;
+    font-size: 12px;
 }
 
 /* Mobile Responsive */
 @media (max-width: 768px) {
-    /* Force block layout on mobile to prevent grid squashing */
     .dashboard-layout,
     .dashboard-layout.sidebar-collapsed {
         display: block !important;
         grid-template-columns: none !important;
     }
 
-    /* Fixed sidebar for mobile */
     .sidebar {
         position: fixed;
         left: 0;
@@ -196,17 +423,16 @@ body {
         height: 100vh;
         width: 250px;
         transform: translateX(0);
+        border-right: 1px solid var(--border);
         box-shadow: var(--shadow-lg);
-        z-index: 1000; /* High z-index to be on top */
-        transition: transform 0.3s ease;
+        z-index: 1000;
+        transition: transform 0.25s ease;
     }
 
-    /* Collapsed state simply moves it off-screen */
     .dashboard-layout.sidebar-collapsed .sidebar {
         transform: translateX(-100%);
     }
-    
-    /* Overlay background when sidebar is OPEN (not collapsed) */
+
     .dashboard-layout:not(.sidebar-collapsed)::before {
         content: '';
         position: fixed;
@@ -214,109 +440,15 @@ body {
         left: 0;
         width: 100%;
         height: 100%;
-        background-color: rgba(0, 0, 0, 0.5);
-        z-index: 900; /* Below sidebar, above content */
-        backdrop-filter: blur(2px);
+        background-color: rgba(19, 20, 22, 0.45);
+        z-index: 900;
     }
-    
-    /* Ensure content takes full width */
+
     .main-content {
+        margin: 0;
+        border-radius: 0;
+        border: none;
         width: 100%;
-        padding: 1rem; /* Smaller padding on mobile */
+        padding: 16px;
     }
 }
-
-/* Chip Button Styles */
-.chip-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-    border-radius: 0.375rem;
-    font-weight: 500;
-    font-size: 0.875rem;
-    border: 1px solid transparent;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    text-decoration: none;
-    line-height: 1.5;
-}
-
-.chip-btn-blue {
-    background-color: var(--primary);
-    color: white;
-    border-color: var(--primary);
-}
-
-.chip-btn-blue:hover {
-    background-color: var(--primary-hover);
-    border-color: var(--primary-hover);
-    color: white;
-    box-shadow: 0 4px 6px -1px rgba(79, 70, 229, 0.2);
-}
-
-.chip-btn-outline-blue {
-    background-color: transparent;
-    color: var(--primary);
-    border-color: var(--primary);
-}
-
-.chip-btn-outline-blue:hover {
-    background-color: var(--primary);
-    color: white;
-}
-
-.chip-btn-red {
-    background-color: var(--danger);
-    color: white;
-    border-color: var(--danger);
-}
-
-.chip-btn-red:hover {
-    background-color: #dc2626;
-    border-color: #dc2626;
-    color: white;
-    box-shadow: 0 4px 6px -1px rgba(239, 68, 68, 0.2);
-}
-
-.chip-btn-yellow {
-    background-color: var(--warning);
-    color: white;
-    border-color: var(--warning);
-}
-
-.chip-btn-yellow:hover {
-    background-color: #d97706;
-    border-color: #d97706;
-    color: white;
-}
-
-.chip-btn-green {
-    background-color: var(--success);
-    color: white;
-    border-color: var(--success);
-}
-
-.chip-btn-green:hover {
-    background-color: #059669;
-    border-color: #059669;
-    color: white;
-}
-
-.chip-btn-gray {
-    background-color: #f3f4f6;
-    color: #4b5563;
-    border-color: #e5e7eb;
-}
-
-.chip-btn-gray:hover {
-    background-color: #e5e7eb;
-    color: #374151;
-}
-
-.chip-btn-sm {
-    padding: 0.25rem 0.75rem;
-    font-size: 0.75rem;
-}
-

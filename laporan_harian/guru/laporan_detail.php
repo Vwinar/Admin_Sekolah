@@ -1,9 +1,11 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once '../config/db_connect.php';
 
 if (!isset($_SESSION['user_id'])) {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -16,8 +18,24 @@ if (!$report) {
     die("Laporan tidak ditemukan.");
 }
 
-if ($_SESSION['role'] === 'guru' && $report['user_id'] != $_SESSION['user_id']) {
+if (($_SESSION['role'] ?? '') !== 'admin' && (int)$report['user_id'] !== (int)$_SESSION['user_id']) {
+    http_response_code(403);
     die("Akses ditolak.");
+}
+
+// Fetch any sibling rows for this teacher on this date to consolidate admin comment & status
+$display_admin_comment = $report['admin_comment'] ?? '';
+$display_status = $report['status'] ?? 'pending';
+if (empty($display_admin_comment) && !empty($report['user_id']) && !empty($report['report_date'])) {
+    $stmt_all = $db->prepare("SELECT status, admin_comment FROM reports WHERE user_id = ? AND report_date = ?");
+    $stmt_all->execute([$report['user_id'], $report['report_date']]);
+    while ($sibling = $stmt_all->fetch()) {
+        if (!empty($sibling['admin_comment'])) {
+            $display_admin_comment = $sibling['admin_comment'];
+            $display_status = $sibling['status'];
+            break;
+        }
+    }
 }
 
 // DELETE LOGIC
@@ -48,6 +66,7 @@ if (isset($_POST['delete_report'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Detail Laporan</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
@@ -313,6 +332,36 @@ if (isset($_POST['delete_report'])) {
                 <?= ucfirst($report['status']) ?>
             </span>
         </header>
+
+        <?php if (!empty($display_admin_comment)): 
+            $st = $display_status;
+            $isRev = ($st === 'revision');
+            $isAppr = ($st === 'approved');
+            $cardBg = $isRev ? '#fffbeb' : ($isAppr ? '#f0fdf4' : '#fef2f2');
+            $cardBorder = $isRev ? '#fde68a' : ($isAppr ? '#bbf7d0' : '#fecaca');
+            $cardText = $isRev ? '#92400e' : ($isAppr ? '#166534' : '#991b1b');
+            $badgeBg = $isRev ? '#fef3c7' : ($isAppr ? '#dcfce7' : '#fee2e2');
+            $badgeColor = $isRev ? '#b45309' : ($isAppr ? '#15803d' : '#b91c1c');
+            $iconClass = $isRev ? 'fa-triangle-exclamation' : ($isAppr ? 'fa-circle-check' : 'fa-circle-xmark');
+            $titleLabel = $isRev ? 'Catatan Revisi dari Kepala Sekolah / Admin' : ($isAppr ? 'Catatan Persetujuan dari Kepala Sekolah / Admin' : 'Catatan Evaluasi dari Kepala Sekolah / Admin');
+            $statusText = ($st === 'approved') ? 'Disetujui' : (($st === 'revision') ? 'Perlu Revisi' : 'Ditolak');
+        ?>
+            <!-- Admin Review Feedback Card -->
+            <div class="admin-feedback-card" style="margin-bottom: 1.5rem; padding: 1.15rem 1.35rem; background: <?= $cardBg ?>; border: 1px solid <?= $cardBorder ?>; border-radius: var(--radius-lg, 0.75rem); box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.65rem; flex-wrap: wrap; gap: 0.5rem;">
+                    <div style="display: flex; align-items: center; gap: 0.5rem; color: <?= $cardText ?>; font-weight: 700; font-size: 0.938rem;">
+                        <i class="fas <?= $iconClass ?>" style="font-size: 1.1rem;"></i>
+                        <span><?= $titleLabel ?></span>
+                    </div>
+                    <span style="font-size: 0.75rem; font-weight: 700; padding: 0.25rem 0.65rem; border-radius: var(--radius-lg, 0.75rem); background: <?= $badgeBg ?>; color: <?= $badgeColor ?>; text-transform: uppercase; letter-spacing: 0.03em;">
+                        <?= $statusText ?>
+                    </span>
+                </div>
+                <div style="color: #334155; font-size: 0.875rem; line-height: 1.6; background: #ffffff; padding: 0.85rem 1.1rem; border-radius: var(--radius-lg, 0.75rem); border: 1px solid <?= $cardBorder ?>;">
+                    <?= nl2br(htmlspecialchars($display_admin_comment)) ?>
+                </div>
+            </div>
+        <?php endif; ?>
 
         <?php
         // Determine available data for tabs
@@ -743,3 +792,6 @@ if (isset($_POST['delete_report'])) {
 </body>
 
 </html>
+
+
+

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 session_start();
 // Include Journal DB handles $pdo
 require_once 'db.php';
@@ -7,7 +7,7 @@ require_once '../laporan_harian/config/db_connect.php';
 
 // Authentication Check
 if (!isset($_SESSION['user_id'])) {
-    header('Location: ../laporan_harian/index.php');
+    header('Location: ../login.php');
     exit;
 }
 
@@ -1145,3 +1145,4 @@ function getLabel($type)
     </script>
 </body>
 </html>
+

@@ -4,7 +4,7 @@ require_once '../config/db_connect.php';
 
 // Ensure user is logged in as admin/kepala sekolah
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -452,8 +452,9 @@ $admin_menu = [
     </div>
 
     <!-- Sidebar Toggle Script -->
-    <script src="../assets/admin-sidebar.js"></script>
-
+    <script src="js/admin_sidebar.js"></script>
 </body>
 
 </html>
+
+

@@ -4,7 +4,7 @@ require_once '../config/db_connect.php';
 
 // Auth Check
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -829,205 +829,19 @@ if ($view_action === 'edit' && $edit_id) {
         </div>
     </div>
 
+    <!-- Sidebar & Pembinaan Scripts -->
     <script>
-    // JS Logic - Sidebar handled by external script
-
-    function printRecord(id) {
-        const printWindow = window.open(`../print/get_pembinaan_print.php?id=${id}`, '_blank');
-        if (printWindow) {
-            printWindow.onload = function () { printWindow.focus(); printWindow.print(); };
-        }
-    }
-
-    function openDeleteModal(id, name) {
-        document.getElementById('deleteId').value = id;
-        document.getElementById('deleteTeacherName').innerText = name;
-        document.getElementById('deleteModal').style.display = 'flex';
-    }
-
-    // Form Logic
-    <?php if ($view_action === 'add' || $view_action === 'edit'): ?>
-
-        // Teacher Auto-Fill
-        function updateTeacherInfo() {
-            const select = document.getElementById('teacher_id');
-            const selectedOption = select.options[select.selectedIndex];
-            if (select.value) {
-                document.getElementById('teacher_nip').value = selectedOption.getAttribute('data-nip') || '';
-                const subject = selectedOption.getAttribute('data-subject') || '';
-                const kelas = selectedOption.getAttribute('data-class') || '';
-
-                // Set Subject
-                const subjSelect = document.getElementById('teacher_subject');
-                for(let i=0; i<subjSelect.options.length; i++) {
-                    if(subjSelect.options[i].value === subject) { subjSelect.selectedIndex = i; break; }
-                }
-                // Set Class
-                const clsSelect = document.getElementById('teacher_class');
-                for(let i=0; i<clsSelect.options.length; i++) {
-                     if(clsSelect.options[i].value === kelas) { clsSelect.selectedIndex = i; break; }
-                }
-            } else {
-                document.getElementById('teacher_nip').value = '';
-            }
-        }
-
-        // Competency Checkboxes
-        document.querySelectorAll('.competency-check').forEach(cb => {
-            cb.addEventListener('change', function() {
-                const checked = Array.from(document.querySelectorAll('.competency-check:checked')).map(c => c.value);
-                document.getElementById('competency_focus').value = checked.join(', ');
-            });
-        });
-
-        // Dynamic Tables
-        function addProgramRow(activity='', topic='', indicator='', schedule='', pic='') {
-            const tbody = document.getElementById('programTableBody');
-            const row = tbody.insertRow();
-            row.innerHTML = `
-                <td><input type="text" class="prog-activity" value="${activity}" placeholder="Lokus"></td>
-                <td><input type="text" class="prog-topic" value="${topic}" placeholder="Materi"></td>
-                <td><input type="text" class="prog-indicator" value="${indicator}" placeholder="Indikator"></td>
-                <td><input type="text" class="prog-schedule" value="${schedule}" placeholder="Jadwal"></td>
-                <td><input type="text" class="prog-pic" value="${pic}" placeholder="PIC"></td>
-                <td><button type="button" class="btn btn-sm btn-danger" onclick="this.closest('tr').remove()"><i class="bi bi-trash"></i></button></td>
-            `;
-        }
-
-        function addProgressRow(date='', activity='', process='', progress='', obstacles='') {
-            const tbody = document.getElementById('progressTableBody');
-            const row = tbody.insertRow();
-            row.innerHTML = `
-                <td><input type="date" class="prog-date" value="${date}"></td>
-                <td><input type="text" class="prog-activity-name" value="${activity}" placeholder="Kegiatan"></td>
-                <td><textarea class="prog-process" rows="1">${process}</textarea></td>
-                <td><textarea class="prog-progress" rows="1">${progress}</textarea></td>
-                <td><textarea class="prog-obstacles" rows="1">${obstacles}</textarea></td>
-                <td><button type="button" class="btn btn-sm btn-danger" onclick="this.closest('tr').remove()"><i class="bi bi-trash"></i></button></td>
-            `;
-        }
-
-        function collectProgramData() {
-            const rows = document.querySelectorAll('#programTableBody tr');
-            const data = [];
-            rows.forEach(row => {
-                data.push({
-                    activity: row.querySelector('.prog-activity').value,
-                    topic: row.querySelector('.prog-topic').value,
-                    indicator: row.querySelector('.prog-indicator').value,
-                    schedule: row.querySelector('.prog-schedule').value,
-                    pic: row.querySelector('.prog-pic').value
-                });
-            });
-            return JSON.stringify(data);
-        }
-
-        function collectProgressData() {
-            const rows = document.querySelectorAll('#progressTableBody tr');
-            const data = [];
-            rows.forEach(row => {
-                data.push({
-                    date: row.querySelector('.prog-date').value,
-                    activity: row.querySelector('.prog-activity-name').value,
-                    process: row.querySelector('.prog-process').value,
-                    progress: row.querySelector('.prog-progress').value,
-                    obstacles: row.querySelector('.prog-obstacles').value
-                });
-            });
-            return JSON.stringify(data);
-        }
-
-        document.getElementById('coachingForm').addEventListener('submit', function (e) {
-            document.getElementById('program_data').value = collectProgramData();
-            document.getElementById('progress_data').value = collectProgressData();
-        });
-
-        // Initialize Existing Data
-        document.addEventListener('DOMContentLoaded', function() {
-            // Update Teacher UI first time (if edit)
-            <?php if (!$edit_data): ?>
-                updateTeacherInfo(); // Clean state
-            <?php endif; ?>
-
-            // Init Program Table
-            const programData = <?= $edit_data['program_data'] ?? '[]' ?>;
-            if(programData.length > 0) {
-                programData.forEach(p => addProgramRow(p.activity, p.topic, p.indicator, p.schedule, p.pic));
-            } else {
-                addProgramRow();
-            }
-
-            // Init Progress Table
-            const progressData = <?= $edit_data['progress_data'] ?? '[]' ?>;
-            if(progressData.length > 0) {
-                progressData.forEach(p => addProgressRow(p.date, p.activity, p.process, p.progress, p.obstacles));
-            } else {
-                addProgressRow();
-            }
-        });
-
-    <?php endif; ?>
+        window.initialCoachingIsEdit = <?= $edit_data ? 'true' : 'false' ?>;
+        window.initialCoachingData = {
+            program_data: <?= json_encode(json_decode($edit_data['program_data'] ?? '[]')) ?>,
+            progress_data: <?= json_encode(json_decode($edit_data['progress_data'] ?? '[]')) ?>
+        };
     </script>
-
-    <!-- Sidebar Toggle Script - Separate from form logic -->
-    <script>
-        // Sidebar Toggle - Enhanced for Mobile
-        const sidebar = document.getElementById('sidebar');
-        const sidebarToggle = document.getElementById('sidebarToggle');
-        const dashboardLayout = document.querySelector('.dashboard-layout');
-        
-        // Check if mobile
-        const isMobile = () => window.innerWidth <= 768;
-        
-        // Initialize sidebar state
-        function initSidebar() {
-            if (isMobile()) {
-                // On mobile, start collapsed
-                dashboardLayout.classList.add('sidebar-collapsed');
-                if (sidebarToggle) sidebarToggle.classList.remove('active');
-            } else {
-                // On desktop, use saved state
-                const sidebarState = localStorage.getItem('sidebarCollapsed');
-                if (sidebarState === 'true') {
-                    dashboardLayout.classList.add('sidebar-collapsed');
-                    if (sidebarToggle) sidebarToggle.classList.add('active');
-                } else {
-                    dashboardLayout.classList.remove('sidebar-collapsed');
-                    if (sidebarToggle) sidebarToggle.classList.remove('active');
-                }
-            }
-        }
-        
-        // Toggle sidebar
-        function toggleSidebar() {
-            dashboardLayout.classList.toggle('sidebar-collapsed');
-            if (sidebarToggle) sidebarToggle.classList.toggle('active');
-            
-            // Only save state on desktop
-            if (!isMobile()) {
-                localStorage.setItem('sidebarCollapsed', dashboardLayout.classList.contains('sidebar-collapsed'));
-            }
-        }
-        
-        // Add click listeners
-        if (sidebarToggle) {
-            sidebarToggle.addEventListener('click', toggleSidebar);
-        }
-        
-        // Close sidebar when clicking overlay (mobile only)
-        if (dashboardLayout) {
-            dashboardLayout.addEventListener('click', function(e) {
-                if (isMobile() && !dashboardLayout.classList.contains('sidebar-collapsed')) {
-                    if (e.target === dashboardLayout) {
-                        toggleSidebar();
-                    }
-                }
-            });
-        }
-        
-        // Initialize and handle resize
-        initSidebar();
-        window.addEventListener('resize', initSidebar);
-    </script>
+    <script src="js/admin_sidebar.js"></script>
+    <script src="js/admin_pembinaan_guru.js"></script>
 </body>
+
 </html>
+
+
+

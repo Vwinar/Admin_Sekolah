@@ -1,9 +1,11 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once '../config/db_connect.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -11,8 +13,8 @@ $success = '';
 $error = '';
 
 // Handle Delete User (with cascade delete)
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete') {
-    $user_id_to_delete = $_POST['user_id'];
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete') {
+    $user_id_to_delete = $_POST['user_id'] ?? 0;
     if ($user_id_to_delete) {
         try {
             // Start transaction for cascade delete
@@ -80,7 +82,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     $journalPdo->commit();
                 }
             } catch (Exception $e) {
-                // Journal DB might not exist, ignore
                 if (isset($journalPdo) && $journalPdo->inTransaction()) {
                     $journalPdo->rollBack();
                 }
@@ -111,7 +112,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     $linumPdo->commit();
                 }
             } catch (Exception $e) {
-                // Linum DB might not exist, ignore
                 if (isset($linumPdo) && $linumPdo->inTransaction()) {
                     $linumPdo->rollBack();
                 }
@@ -119,15 +119,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
             // 5. Delete from students table and all related student data if applicable
             if ($user && $user['role'] == 'siswa') {
-                // Get student_id first
                 $stmtGetStudent = $db->prepare("SELECT id FROM students WHERE name = ? AND class_name = ?");
                 $stmtGetStudent->execute([$user['full_name'], $user['assigned_class'] ?? '']);
                 $student = $stmtGetStudent->fetch();
 
                 if ($student) {
                     $studentId = $student['id'];
-
-                    // Delete from all related student tables
                     $studentTables = [
                         'student_attendance' => 'absensi siswa',
                         'student_notes' => 'catatan siswa',
@@ -140,15 +137,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     ];
 
                     foreach ($studentTables as $table => $label) {
-                        $stmtDelRelated = $db->prepare("DELETE FROM {$table} WHERE student_id = ?");
-                        $stmtDelRelated->execute([$studentId]);
-                        $deletedCount = $stmtDelRelated->rowCount();
-                        if ($deletedCount > 0) {
-                            $deletedInfo[] = "$deletedCount data $label";
-                        }
+                        try {
+                            $stmtDelRelated = $db->prepare("DELETE FROM {$table} WHERE student_id = ?");
+                            $stmtDelRelated->execute([$studentId]);
+                            $deletedCount = $stmtDelRelated->rowCount();
+                            if ($deletedCount > 0) {
+                                $deletedInfo[] = "$deletedCount data $label";
+                            }
+                        } catch (Exception $e) {}
                     }
 
-                    // Finally delete from students table
                     $stmtDelStudent = $db->prepare("DELETE FROM students WHERE id = ?");
                     $stmtDelStudent->execute([$studentId]);
                     $deletedStudents = $stmtDelStudent->rowCount();
@@ -164,7 +162,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             // Commit transaction
             $db->commit();
 
-            // Add remaining deletion info
             if ($deletedReports > 0)
                 $deletedInfo[] = "$deletedReports laporan";
             if ($deletedAttendance > 0)
@@ -178,7 +175,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             }
 
         } catch (Exception $e) {
-            // Rollback on error
             $db->rollBack();
             if (isset($journalPdo) && $journalPdo->inTransaction()) {
                 $journalPdo->rollBack();
@@ -192,43 +188,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 }
 
 // Handle Edit/Update User
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'edit') {
-    $user_id_to_edit = $_POST['user_id'];
-    $username = trim($_POST['username']);
-    $full_name = trim($_POST['full_name']);
-    $subject = trim($_POST['subject']);
-    $assigned_class = trim($_POST['assigned_class']);
-    $role = trim($_POST['role']);
-    $nip = trim($_POST['nip']);
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && $_POST['action'] === 'edit') {
+    $user_id_to_edit = $_POST['user_id'] ?? 0;
+    $username = trim($_POST['username'] ?? '');
+    $full_name = trim($_POST['full_name'] ?? '');
+    $subject = trim($_POST['subject'] ?? '');
+    $assigned_class = trim($_POST['assigned_class'] ?? '');
+    $role = trim($_POST['role'] ?? '');
+    $nip = trim($_POST['nip'] ?? '');
     $new_password = $_POST['password'] ?? '';
     $gender = $_POST['gender'] ?? '';
     $ekstrakurikuler = $_POST['ekstrakurikuler'] ?? [];
 
     if ($user_id_to_edit) {
         try {
-            // Check if username is taken by another user
-            $check = $db->prepare("SELECT COUNT(*) FROM users WHERE username = ? AND id != ?");
-            $check->execute([$username, $user_id_to_edit]);
-            if ($check->fetchColumn() > 0) {
-                $error = "Username sudah digunakan oleh user lain!";
+            $current_school = $_SESSION['school_id'] ?? null;
+            if (is_username_exists_globally($username, $current_school, (int)$user_id_to_edit)) {
+                $error = "Username '$username' sudah digunakan di sistem (oleh sekolah lain atau superadmin)!";
             } else {
                 $db->beginTransaction();
 
-                // Prepare update query
                 if (!empty($new_password)) {
-                    // Update with new password
                     $hashed = password_hash($new_password, PASSWORD_DEFAULT);
                     $stmt = $db->prepare("UPDATE users SET username = ?, password = ?, role = ?, full_name = ?, subject = ?, assigned_class = ?, nip = ? WHERE id = ?");
                     $stmt->execute([$username, $hashed, $role, $full_name, $subject, $assigned_class, $nip, $user_id_to_edit]);
                 } else {
-                    // Update without changing password
                     $stmt = $db->prepare("UPDATE users SET username = ?, role = ?, full_name = ?, subject = ?, assigned_class = ?, nip = ? WHERE id = ?");
                     $stmt->execute([$username, $role, $full_name, $subject, $assigned_class, $nip, $user_id_to_edit]);
                 }
 
                 // Jika role siswa, update student_details dan activities
                 if ($role === 'siswa') {
-                    // Dapatkan student_id dari nama dan kelas
                     $stmtGetStudent = $db->prepare("SELECT id FROM students WHERE name = ? AND class_name = ?");
                     $stmtGetStudent->execute([$full_name, $assigned_class]);
                     $student = $stmtGetStudent->fetch();
@@ -236,7 +226,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     if ($student) {
                         $studentId = $student['id'];
 
-                        // Update gender di student_details
                         if (!empty($gender)) {
                             $checkDetail = $db->prepare("SELECT COUNT(*) FROM student_details WHERE student_id = ?");
                             $checkDetail->execute([$studentId]);
@@ -249,7 +238,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                             }
                         }
 
-                        // Update ekstrakurikuler - hapus yang lama, tambah yang baru
                         $stmtDelActivity = $db->prepare("DELETE FROM student_activities WHERE student_id = ?");
                         $stmtDelActivity->execute([$studentId]);
 
@@ -275,22 +263,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 }
 
 // Handle Add User
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'add') {
-    $username = trim($_POST['username']);
-    $password = $_POST['password'];
-    $full_name = trim($_POST['full_name']);
-    $subject = trim($_POST['subject']);
-    $assigned_class = trim($_POST['assigned_class']);
-    $role = trim($_POST['role']);
-    $nip = trim($_POST['nip']);
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && $_POST['action'] === 'add') {
+    $username = trim($_POST['username'] ?? '');
+    $password = $_POST['password'] ?? '';
+    $full_name = trim($_POST['full_name'] ?? '');
+    $subject = trim($_POST['subject'] ?? '');
+    $assigned_class = trim($_POST['assigned_class'] ?? '');
+    $role = trim($_POST['role'] ?? '');
+    $nip = trim($_POST['nip'] ?? '');
     $gender = $_POST['gender'] ?? '';
     $ekstrakurikuler = $_POST['ekstrakurikuler'] ?? [];
 
-    // Check if username exists
-    $check = $db->prepare("SELECT COUNT(*) FROM users WHERE username = ?");
-    $check->execute([$username]);
-    if ($check->fetchColumn() > 0) {
-        $error = "Username sudah digunakan!";
+    $current_school = $_SESSION['school_id'] ?? null;
+    if (is_username_exists_globally($username, $current_school)) {
+        $error = "Username '$username' sudah digunakan di sistem (oleh sekolah lain atau superadmin)!";
     } else {
         try {
             $db->beginTransaction();
@@ -300,20 +286,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt->execute([$username, $hashed, $role, $full_name, $subject, $assigned_class, $nip]);
             $userId = $db->lastInsertId();
 
-            // Jika role siswa, tambahkan ke tabel students dan student_details
             if ($role === 'siswa') {
-                // Insert ke students table
                 $stmtStudent = $db->prepare("INSERT INTO students (name, class_name) VALUES (?, ?)");
                 $stmtStudent->execute([$full_name, $assigned_class]);
                 $studentId = $db->lastInsertId();
 
-                // Insert ke student_details dengan gender
                 if (!empty($gender)) {
                     $stmtDetail = $db->prepare("INSERT INTO student_details (student_id, gender) VALUES (?, ?)");
                     $stmtDetail->execute([$studentId, $gender]);
                 }
 
-                // Insert ekstrakurikuler
                 if (!empty($ekstrakurikuler)) {
                     $stmtActivity = $db->prepare("INSERT INTO student_activities (student_id, activity_name, role) VALUES (?, ?, ?)");
                     foreach ($ekstrakurikuler as $activity) {
@@ -347,9 +329,52 @@ $usersQuery = "
     ORDER BY u.role ASC, u.full_name ASC
 ";
 $users = $db->query($usersQuery)->fetchAll();
+
 // Fetch Master Data
 $subjects = $db->query("SELECT * FROM subjects ORDER BY name")->fetchAll();
 $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
+
+// Calculate User KPI Summary
+$kpi_total = count($users);
+$kpi_guru = 0;
+$kpi_siswa = 0;
+$kpi_admin = 0;
+
+foreach ($users as $u) {
+    $r = strtolower($u['role'] ?? '');
+    if ($r === 'guru') $kpi_guru++;
+    elseif ($r === 'siswa') $kpi_siswa++;
+    elseif ($r === 'admin') $kpi_admin++;
+}
+
+// Helper: Initials Avatar
+if (!function_exists('get_initials')) {
+    function get_initials($name) {
+        $clean = preg_replace('/[^a-zA-Z0-9\s]/', '', $name);
+        $words = preg_split('/\s+/', trim($clean));
+        $initials = '';
+        foreach ($words as $w) {
+            if (!empty($w)) {
+                $initials .= mb_substr($w, 0, 1);
+            }
+            if (strlen($initials) >= 2) break;
+        }
+        return strtoupper($initials ?: 'US');
+    }
+}
+
+// Helper: Indonesian Date
+if (!function_exists('tgl_indo')) {
+    function tgl_indo($tanggal) {
+        if (!$tanggal || $tanggal === '0000-00-00') return '-';
+        $bulan = [
+            1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+        ];
+        $pecahkan = explode('-', date('Y-m-d', strtotime($tanggal)));
+        return (int)$pecahkan[2] . ' ' . $bulan[(int)$pecahkan[1]] . ' ' . $pecahkan[0];
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -357,271 +382,592 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Manajemen User</title>
-    <link rel="stylesheet" href="../assets/style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-        rel="stylesheet">
+    <title>Manajemen Pengguna</title>
+    <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        /* Modal Styles */
+        :root {
+            --radius-lg: 0.75rem;
+            --brand-green-deep: #131416;
+            --brand-green-medium: #1b6c80;
+            --brand-green-soft: #e6f1f4;
+            --brand-green-border: #b8d8e0;
+            --border-color: #e4e7e9;
+            --surface-color: #ffffff;
+            --bg-muted: #f5f7f6;
+            --text-heading: #131416;
+            --text-body: #131416;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: #f8fafc;
+            color: var(--text-body);
+        }
+
+        /* Enforce Radius LG everywhere */
+        .card,
+        .btn,
+        .badge,
+        .chip-btn,
+        .btn-action,
+        .kpi-card,
+        .filter-tab,
+        .search-input,
+        .form-control,
+        .modal-box,
+        .modal-content,
+        .alert,
+        .tag-chip {
+            border-radius: var(--radius-lg) !important;
+        }
+
+        /* ── Header Styling ── */
+        .users-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .users-header-left {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .header-title-box h1 {
+            font-size: 1.375rem;
+            font-weight: 800;
+            color: var(--text-heading);
+            margin: 0;
+            letter-spacing: -0.02em;
+        }
+
+        .header-title-box p {
+            font-size: 0.813rem;
+            color: var(--text-muted);
+            margin: 0.2rem 0 0 0;
+        }
+
+        .date-pill-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            color: var(--text-body);
+            font-size: 0.813rem;
+            font-weight: 600;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+
+        /* ── KPI Summary Cards ── */
+        .kpi-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .kpi-card {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            padding: 1rem 1.15rem;
+            display: flex;
+            align-items: center;
+            gap: 0.875rem;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
+        }
+
+        .kpi-icon-wrapper {
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.15rem;
+            border-radius: var(--radius-lg);
+            flex-shrink: 0;
+        }
+
+        .icon-total { background: #f1f5f9; color: #475569; }
+        .icon-guru { background: #ecfdf5; color: #059669; }
+        .icon-siswa { background: #eff6ff; color: #2563eb; }
+        .icon-admin { background: #faf5ff; color: #7e22ce; }
+
+        .kpi-content {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .kpi-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            line-height: 1.2;
+        }
+
+        .kpi-number {
+            font-size: 1.4rem;
+            font-weight: 800;
+            color: var(--text-heading);
+            line-height: 1.2;
+            margin-top: 0.2rem;
+        }
+
+        /* ── Two Column Layout (Table & Add Form) ── */
+        .users-main-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 2.3fr) minmax(320px, 1fr);
+            gap: 1.5rem;
+            align-items: start;
+            margin-bottom: 2rem;
+        }
+
+        /* ── Toolbar: Filter & Search ── */
+        .users-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 0.75rem;
+            margin-bottom: 1rem;
+        }
+
+        .filter-tabs-group {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            flex-wrap: wrap;
+        }
+
+        .filter-tab {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            color: var(--text-muted);
+            font-size: 0.813rem;
+            font-weight: 600;
+            padding: 0.45rem 0.85rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+        }
+
+        .filter-tab:hover {
+            border-color: #cbd5e1;
+            color: var(--text-body);
+        }
+
+        .filter-tab.active {
+            background: var(--brand-green-deep);
+            border-color: var(--brand-green-deep);
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(13, 69, 20, 0.25);
+        }
+
+        .search-box-wrapper {
+            position: relative;
+            min-width: 240px;
+        }
+
+        .search-box-wrapper i {
+            position: absolute;
+            left: 0.85rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            font-size: 0.85rem;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 0.5rem 0.85rem 0.5rem 2.25rem;
+            border: 1px solid var(--border-color);
+            background: #ffffff;
+            font-size: 0.813rem;
+            color: var(--text-heading);
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .search-input:focus {
+            border-color: var(--brand-green-medium);
+            box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.12);
+        }
+
+        /* ── Users Data Table Card ── */
+        .table-card {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+            box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.05);
+        }
+
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        table.users-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0;
+            text-align: left;
+        }
+
+        table.users-table thead th {
+            background: #f8fafc;
+            color: #475569;
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            padding: 0.875rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            white-space: nowrap;
+        }
+
+        table.users-table tbody tr {
+            border-bottom: 1px solid #f1f5f9;
+            transition: background-color 0.15s ease;
+        }
+
+        table.users-table tbody tr:hover {
+            background-color: #f8fafc;
+        }
+
+        table.users-table tbody td {
+            padding: 0.875rem 1rem;
+            vertical-align: middle;
+            font-size: 0.813rem;
+            color: var(--text-body);
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        table.users-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* ── Table Cells Components ── */
+        .user-cell {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .user-avatar {
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: var(--radius-lg);
+            font-weight: 800;
+            font-size: 0.813rem;
+            flex-shrink: 0;
+        }
+
+        .avatar-guru { background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; }
+        .avatar-siswa { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; }
+        .avatar-admin { background: #faf5ff; border: 1px solid #e9d5ff; color: #7e22ce; }
+
+        .user-name-box {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .user-name {
+            font-weight: 700;
+            color: var(--text-heading);
+            line-height: 1.3;
+        }
+
+        .user-username {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            font-family: monospace;
+        }
+
+        /* ── Role & Gender Badges ── */
+        .role-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.35rem;
+            padding: 0.25rem 0.65rem;
+            font-size: 0.72rem;
+            font-weight: 700;
+            line-height: 1.2;
+            white-space: nowrap;
+        }
+
+        .role-badge-guru { background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #059669; }
+        .role-badge-siswa { background-color: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; }
+        .role-badge-admin { background-color: #faf5ff; border: 1px solid #e9d5ff; color: #7e22ce; }
+
+        .gender-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.2rem 0.55rem;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .gender-l { background-color: #eff6ff; border: 1px solid #bfdbfe; color: #2563eb; }
+        .gender-p { background-color: #fff1f2; border: 1px solid #fecdd3; color: #be123c; }
+
+        .ekstra-chip {
+            display: inline-block;
+            background: #f1f5f9;
+            color: #334155;
+            border: 1px solid #e2e8f0;
+            font-size: 0.6875rem;
+            font-weight: 600;
+            padding: 0.15rem 0.45rem;
+            border-radius: var(--radius-lg);
+            margin: 0.1rem;
+        }
+
+        /* ── Action Buttons ── */
+        .action-cell {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .btn-action {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+            padding: 0.35rem 0.7rem;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            outline: none;
+            border: 1px solid transparent;
+        }
+
+        .btn-edit-action {
+            background-color: #f1f5f9;
+            color: #334155;
+            border-color: #cbd5e1;
+        }
+
+        .btn-edit-action:hover {
+            background-color: #e2e8f0;
+            color: #0f172a;
+            transform: translateY(-1px);
+        }
+
+        .btn-delete-action {
+            background-color: #fef2f2;
+            color: #dc2626;
+            border-color: #fecaca;
+        }
+
+        .btn-delete-action:hover {
+            background-color: #fee2e2;
+            border-color: #fca5a5;
+            color: #991b1b;
+            transform: translateY(-1px);
+        }
+
+        /* ── Add User Card ── */
+        .add-user-card {
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 1.5rem;
+            box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.05);
+            position: sticky;
+            top: 1.5rem;
+        }
+
+        .add-user-header {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+            padding-bottom: 1rem;
+            margin-bottom: 1.25rem;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .add-user-header i {
+            color: var(--brand-green-medium);
+            font-size: 1.15rem;
+        }
+
+        .add-user-header h3 {
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--text-heading);
+            margin: 0;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #334155;
+            margin-bottom: 0.35rem;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 0.55rem 0.85rem;
+            border: 1px solid var(--border-color);
+            background: #ffffff;
+            font-size: 0.813rem;
+            color: var(--text-heading);
+            outline: none;
+            transition: border-color 0.15s, box-shadow 0.15s;
+        }
+
+        .form-control:focus {
+            border-color: var(--brand-green-medium);
+            box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.12);
+        }
+
+        .btn-submit-brand {
+            width: 100%;
+            background-color: var(--brand-green-deep);
+            color: #ffffff;
+            border: 1px solid var(--brand-green-deep);
+            font-weight: 700;
+            font-size: 0.875rem;
+            padding: 0.65rem 1rem;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            box-shadow: 0 2px 6px rgba(13, 69, 20, 0.25);
+            margin-top: 0.5rem;
+        }
+
+        .btn-submit-brand:hover {
+            background-color: var(--brand-green-medium);
+            border-color: var(--brand-green-medium);
+            transform: translateY(-1px);
+        }
+
+        /* ── Modal Dialogs ── */
         .modal {
             display: none;
             position: fixed;
-            z-index: 1000;
-            left: 0;
-            top: 0;
-            width: 100%;
-            height: 100%;
-            overflow: auto;
-            background-color: rgba(0, 0, 0, 0.5);
-            justify-content: center;
+            inset: 0;
+            background: rgba(19, 20, 22, 0.45);
             align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            z-index: 9999;
         }
 
         .modal-content {
-            background-color: #fefefe;
-            margin: auto;
-            padding: 20px;
-            border: 1px solid #888;
-            border-radius: 12px;
-            width: 90%;
-            max-width: 400px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
-            text-align: center;
+            background: #ffffff;
+            border-radius: var(--radius-lg);
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            width: 100%;
+            max-width: 480px;
+            padding: 1.75rem;
+            border: 1px solid var(--border-color);
+            position: relative;
+            max-height: 90vh;
+            overflow-y: auto;
         }
 
         .modal-buttons {
             display: flex;
-            justify-content: center;
-            gap: 10px;
-            margin-top: 20px;
+            justify-content: flex-end;
+            gap: 0.75rem;
+            margin-top: 1.5rem;
         }
 
         .btn-cancel {
-            background-color: #f3f4f6;
-            color: #4b5563;
-            border: 1px solid #e5e7eb;
-            padding: 0.5rem 1rem;
-            border-radius: 0.375rem;
-            cursor: pointer;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            color: #475569;
             font-weight: 600;
-            font-size: 0.875rem;
-            transition: all 0.2s ease;
+            font-size: 0.813rem;
+            cursor: pointer;
+            padding: 0.5rem 1.25rem;
+            border-radius: var(--radius-lg);
+            transition: all 0.15s ease;
         }
 
         .btn-cancel:hover {
-            background-color: #e5e7eb;
-            transform: translateY(-1px);
+            background: #f1f5f9;
         }
 
         .btn-confirm {
-            background-color: #fee2e2;
-            color: #b91c1c;
-            border: 1px solid #fca5a5;
-            padding: 0.5rem 1rem;
-            border-radius: 0.375rem;
-            cursor: pointer;
+            background-color: #dc2626;
+            border: 1px solid #dc2626;
+            color: white;
             font-weight: 600;
-            font-size: 0.875rem;
-            transition: all 0.2s ease;
+            font-size: 0.813rem;
+            cursor: pointer;
+            padding: 0.5rem 1.25rem;
+            border-radius: var(--radius-lg);
+            box-shadow: 0 4px 6px -1px rgba(220, 38, 38, 0.2);
+            transition: all 0.15s ease;
         }
 
         .btn-confirm:hover {
-            background-color: #fecaca;
-            transform: translateY(-1px);
+            background-color: #b91c1c;
         }
 
-        .btn-delete {
-            background-color: #fee2e2;
-            color: #b91c1c;
-            border: 1px solid #fca5a5;
-            padding: 0.35rem 0.75rem;
-            border-radius: 0.375rem;
-            cursor: pointer;
-            font-size: 0.75rem;
-            font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s ease;
-        }
-
-        .btn-delete:hover {
-            background-color: #fecaca;
-            transform: translateY(-1px);
-        }
-
-        .btn-edit {
-            background-color: #eff5ff;
-            color: #2e5192;
-            border: 1px solid #b8d4ff;
-            padding: 0.35rem 0.75rem;
-            border-radius: 0.375rem;
-            cursor: pointer;
-            font-size: 0.75rem;
-            font-weight: 600;
-            margin-right: 4px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.2s ease;
-        }
-
-        .btn-edit:hover {
-            background-color: #dbeafe;
-            transform: translateY(-1px);
-        }
-
-        /* Desktop: Proper button sizing */
-        @media (min-width: 769px) {
-            .header {
-                display: flex !important;
-                justify-content: space-between !important;
-                align-items: center !important;
-                flex-direction: row !important;
+        /* ── Responsive Adaptations ── */
+        @media (max-width: 1100px) {
+            .users-main-layout {
+                grid-template-columns: 1fr;
+            }
+            .add-user-card {
+                position: static;
+            }
+            .kpi-summary-grid {
+                grid-template-columns: repeat(2, 1fr);
             }
         }
 
-        /* Mobile Responsive Styles */
         @media (max-width: 768px) {
-
-            /* Main content */
-            .main-content {
-                padding: 1rem !important;
+            .users-header {
+                flex-direction: column;
+                align-items: flex-start;
             }
-
-            /* Overall text smaller on mobile */
-            body {
-                font-size: 0.8rem !important;
+            .date-pill-badge {
+                width: 100%;
+                justify-content: center;
             }
-
-            /* Strict Horizontal Header for Mobile */
-            .header {
-                display: flex !important;
-                flex-direction: row !important;
-                justify-content: space-between !important;
-                align-items: center !important;
-                gap: 0.5rem !important;
-                margin-bottom: 1rem !important;
-                width: 100% !important;
-                padding: 0 !important;
-                min-height: 4rem !important;
-                flex-wrap: wrap !important;
+            .users-toolbar {
+                flex-direction: column;
+                align-items: stretch;
             }
-
-            .header-left {
-                display: flex !important;
-                flex-direction: row !important;
-                align-items: center !important;
-                gap: 0.6rem !important;
-                flex: 1 !important;
-                min-width: 0 !important;
+            .search-box-wrapper {
+                width: 100%;
             }
-
-            .header-title {
-                display: flex !important;
-                flex-direction: column !important;
-                min-width: 0 !important;
-                justify-content: center !important;
-            }
-
-            .header h1 {
-                font-size: 1rem !important;
-                font-weight: 700 !important;
-                margin: 0 !important;
-                line-height: 1.2 !important;
-                white-space: nowrap !important;
-                overflow: hidden !important;
-                text-overflow: ellipsis !important;
-            }
-
-            .header-actions {
-                flex-shrink: 0 !important;
-            }
-
-            /* Sidebar toggle adjustments */
-            .sidebar-toggle {
-                width: 2rem !important;
-                height: 2rem !important;
-                padding: 0.4rem !important;
-                flex-shrink: 0 !important;
-                display: flex !important;
-                flex-direction: column !important;
-                justify-content: space-around !important;
-                margin: 0 !important;
-            }
-
-            .sidebar-toggle span {
-                height: 2px !important;
-            }
-
-            /* Grid layout responsive */
-            div[style*="grid-template-columns: 2fr 1fr"] {
-                display: block !important;
-            }
-
-            .card {
-                margin-bottom: 1rem !important;
-            }
-
-            /* Table responsive */
-            .table-container {
-                overflow-x: auto !important;
-                -webkit-overflow-scrolling: touch !important;
-            }
-
-            table {
-                font-size: 0.7rem !important;
-                min-width: 900px !important;
-            }
-
-            table th,
-            table td {
-                padding: 0.5rem 0.3rem !important;
-            }
-
-            .badge {
-                font-size: 0.65rem !important;
-                padding: 0.2rem 0.4rem !important;
-            }
-
-            .btn-edit,
-            .btn-delete {
-                font-size: 0.7rem !important;
-                padding: 0.3rem 0.5rem !important;
-            }
-
-            .form-group {
-                margin-bottom: 0.75rem !important;
-            }
-
-            .form-label {
-                font-size: 0.8rem !important;
-            }
-
-            .form-control {
-                font-size: 0.8rem !important;
-                padding: 0.5rem !important;
-            }
-
-            .btn {
-                font-size: 0.75rem !important;
-                padding: 0.5rem 0.75rem !important;
-            }
-
-            /* Header button icon only on mobile */
-            .header-actions .btn {
-                padding: 0.4rem !important;
-                height: 2.25rem !important;
-                width: 2.25rem !important;
-                min-width: 2.25rem !important;
-                display: inline-flex !important;
-                align-items: center !important;
-                justify-content: center !important;
-                border-radius: 0.5rem !important;
-            }
-
-            .header-actions .btn .btn-text {
-                display: none !important;
+            .kpi-summary-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 0.75rem;
             }
         }
     </style>
@@ -629,186 +975,286 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
 
 <body>
     <div class="dashboard-layout">
+        <!-- Render Shared Admin Sidebar with Dynamic Logo -->
         <?php include '../layout/admin_sidebar.php'; ?>
+
         <main class="main-content">
-            <header class="header">
-                <div class="header-left">
+            <!-- Header Title -->
+            <header class="users-header no-print">
+                <div class="users-header-left">
                     <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle Sidebar">
                         <span></span>
                         <span></span>
                         <span></span>
                     </button>
-                    <div class="header-title">
+                    <div class="header-title-box">
                         <h1>Manajemen Pengguna</h1>
+                        <p>Kelola data akun akses guru, siswa, dan staf administrasi sekolah</p>
                     </div>
                 </div>
                 <div class="header-actions">
-                    <a href="check_students_sync.php" class="chip-btn chip-btn-orange" title="Cek Sinkronisasi Data Siswa">
-                        🔄 <span class="btn-text" style="margin-left: 0.25rem;">Cek Sinkronisasi Data Siswa</span>
-                    </a>
+                    <div class="date-pill-badge">
+                        <i class="far fa-calendar-alt text-muted"></i>
+                        <span><?= tgl_indo(date('Y-m-d')) ?></span>
+                    </div>
                 </div>
             </header>
 
-            <?php if ($success): ?>
-                <div
-                    style="background: #d1fae5; color: #065f46; padding: 1rem; border-radius: 0.5rem; margin-bottom: 1rem;">
-                    <?= $success ?>
-                </div>
-            <?php endif; ?>
-            <?php if ($error): ?>
-                <div
-                    style="background: #fee2e2; color: #b91c1c; padding: 1rem; border-radius: 0.5rem; margin-bottom: 1rem;">
-                    <?= $error ?>
+            <!-- Alert Notification Toast Banner -->
+            <?php if (!empty($success)): ?>
+                <div class="alert alert-success no-print" style="margin-bottom: 1.5rem; padding: 0.875rem 1.15rem; background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; font-size: 0.813rem; display: flex; align-items: center; gap: 0.6rem;">
+                    <i class="fas fa-check-circle" style="font-size: 1rem;"></i> <span><?= $success ?></span>
                 </div>
             <?php endif; ?>
 
-            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 2rem;">
-                <div class="card">
-                    <h3 class="mb-2">Daftar Pengguna</h3>
-                    <div class="table-container">
-                        <table>
-                            <thead>
-                                <tr>
-                                    <th>Nama</th>
-                                    <th>NIP</th>
-                                    <th>Username</th>
-                                    <th>Role</th>
-                                    <th>Mapel</th>
-                                    <th>Kelas</th>
-                                    <th>Gender</th>
-                                    <th>Ekstrakurikuler</th>
-                                    <th>Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($users as $u): ?>
+            <?php if (!empty($error)): ?>
+                <div class="alert alert-danger no-print" style="margin-bottom: 1.5rem; padding: 0.875rem 1.15rem; background-color: #fef2f2; border: 1px solid #fca5a5; color: #991b1b; font-size: 0.813rem; display: flex; align-items: center; gap: 0.6rem;">
+                    <i class="fas fa-exclamation-circle" style="font-size: 1rem;"></i> <span><?= htmlspecialchars($error) ?></span>
+                </div>
+            <?php endif; ?>
+
+            <!-- KPI Summary Cards -->
+            <div class="kpi-summary-grid no-print">
+                <div class="kpi-card">
+                    <div class="kpi-icon-wrapper icon-total">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <div class="kpi-content">
+                        <span class="kpi-label">Total Pengguna</span>
+                        <span class="kpi-number"><?= $kpi_total ?></span>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon-wrapper icon-guru">
+                        <i class="fas fa-chalkboard-user"></i>
+                    </div>
+                    <div class="kpi-content">
+                        <span class="kpi-label">Guru Pengajar</span>
+                        <span class="kpi-number" style="color: #059669;"><?= $kpi_guru ?></span>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon-wrapper icon-siswa">
+                        <i class="fas fa-graduation-cap"></i>
+                    </div>
+                    <div class="kpi-content">
+                        <span class="kpi-label">Siswa Terdaftar</span>
+                        <span class="kpi-number" style="color: #2563eb;"><?= $kpi_siswa ?></span>
+                    </div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-icon-wrapper icon-admin">
+                        <i class="fas fa-user-shield"></i>
+                    </div>
+                    <div class="kpi-content">
+                        <span class="kpi-label">Administrator</span>
+                        <span class="kpi-number" style="color: #7e22ce;"><?= $kpi_admin ?></span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Two Column Main Area: Data Table & Add User Form -->
+            <div class="users-main-layout">
+                <!-- Column 1: Users Table Area -->
+                <div>
+                    <!-- Toolbar: Filter Tabs & Realtime Search -->
+                    <div class="users-toolbar no-print">
+                        <div class="filter-tabs-group">
+                            <button type="button" class="filter-tab active" data-filter="all">Semua (<?= $kpi_total ?>)</button>
+                            <button type="button" class="filter-tab" data-filter="guru">Guru (<?= $kpi_guru ?>)</button>
+                            <button type="button" class="filter-tab" data-filter="siswa">Siswa (<?= $kpi_siswa ?>)</button>
+                            <button type="button" class="filter-tab" data-filter="admin">Admin (<?= $kpi_admin ?>)</button>
+                        </div>
+                        <div class="search-box-wrapper">
+                            <i class="fas fa-search"></i>
+                            <input type="text" id="usersSearch" placeholder="Cari nama, username, NIP..." class="search-input" />
+                        </div>
+                    </div>
+
+                    <!-- Table Container Card -->
+                    <div class="table-card">
+                        <div class="table-responsive">
+                            <table class="users-table" id="usersTable">
+                                <thead>
                                     <tr>
-                                        <td><?= htmlspecialchars($u['full_name']) ?></td>
-                                        <td><?= htmlspecialchars($u['nip'] ?? '-') ?></td>
-                                        <td><?= htmlspecialchars($u['username']) ?></td>
-                                        <td><span class="badge"><?= ucfirst($u['role']) ?></span></td>
-                                        <td><?= htmlspecialchars($u['subject'] ?? '-') ?></td>
-                                        <td><?= htmlspecialchars($u['assigned_class'] ?? '-') ?></td>
-                                        <td>
-                                            <?php if ($u['role'] === 'siswa' && !empty($u['gender'])): ?>
-                                                <span style="font-size: 0.85rem;">
-                                                    <?= $u['gender'] === 'Laki-laki' ? '👦 L' : '👧 P' ?>
-                                                </span>
-                                            <?php else: ?>
-                                                <span style="color: #9ca3af;">-</span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td style="max-width: 200px; font-size: 0.85rem;">
-                                            <?php if ($u['role'] === 'siswa' && !empty($u['ekstrakurikuler'])): ?>
-                                                <span style="color: #4f46e5;">
-                                                    <?= htmlspecialchars(str_replace(',', ', ', $u['ekstrakurikuler'])) ?>
-                                                </span>
-                                            <?php else: ?>
-                                                <span style="color: #9ca3af;">-</span>
-                                            <?php endif; ?>
-                                        </td>
-                                        <td>
-                                            <button class="btn-edit"
-                                                onclick="openEditModal(<?= $u['id'] ?>, '<?= addslashes($u['username']) ?>', '<?= addslashes($u['full_name']) ?>', '<?= addslashes($u['role']) ?>', '<?= addslashes($u['subject'] ?? '') ?>', '<?= addslashes($u['assigned_class'] ?? '') ?>', '<?= addslashes($u['nip'] ?? '') ?>')">Edit</button>
-                                            <button class="btn-delete"
-                                                onclick="confirmDelete(<?= $u['id'] ?>, '<?= addslashes($u['full_name']) ?>')">Hapus</button>
-                                        </td>
+                                        <th style="width: 48px; text-align: center;">No</th>
+                                        <th>Pengguna</th>
+                                        <th>NIP</th>
+                                        <th>Role</th>
+                                        <th>Mapel</th>
+                                        <th>Kelas</th>
+                                        <th>Gender</th>
+                                        <th>Ekstrakurikuler</th>
+                                        <th style="width: 140px; text-align: center;">Aksi</th>
                                     </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    <?php if (empty($users)): ?>
+                                        <tr id="initialEmptyRow">
+                                            <td colspan="9" style="text-align: center; color: #64748b; padding: 2.5rem;">
+                                                Belum ada pengguna terdaftar.
+                                            </td>
+                                        </tr>
+                                    <?php else: 
+                                        $no = 1;
+                                        foreach ($users as $u): 
+                                            $role_clean = strtolower($u['role'] ?? 'guru');
+                                            $avatar_class = match($role_clean) {
+                                                'guru' => 'avatar-guru',
+                                                'siswa' => 'avatar-siswa',
+                                                'admin' => 'avatar-admin',
+                                                default => 'avatar-guru'
+                                            };
+                                            $role_icon = match($role_clean) {
+                                                'guru' => 'fa-chalkboard-user',
+                                                'siswa' => 'fa-graduation-cap',
+                                                'admin' => 'fa-user-shield',
+                                                default => 'fa-user'
+                                            };
+                                        ?>
+                                            <tr class="user-row" 
+                                                data-role="<?= $role_clean ?>" 
+                                                data-name="<?= htmlspecialchars(strtolower($u['full_name'])) ?>"
+                                                data-username="<?= htmlspecialchars(strtolower($u['username'])) ?>"
+                                                data-nip="<?= htmlspecialchars(strtolower($u['nip'] ?? '')) ?>"
+                                                data-class="<?= htmlspecialchars(strtolower($u['assigned_class'] ?? '')) ?>">
+                                                <td style="text-align: center; color: #94a3b8; font-weight: 600;"><?= $no++ ?></td>
+                                                <td>
+                                                    <div class="user-cell">
+                                                        <div class="user-avatar <?= $avatar_class ?>">
+                                                            <?= get_initials($u['full_name']) ?>
+                                                        </div>
+                                                        <div class="user-name-box">
+                                                            <span class="user-name"><?= htmlspecialchars($u['full_name']) ?></span>
+                                                            <span class="user-username">@<?= htmlspecialchars($u['username']) ?></span>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td style="font-weight: 600; color: #475569; font-size: 0.78rem;">
+                                                    <?= htmlspecialchars($u['nip'] ?: '-') ?>
+                                                </td>
+                                                <td>
+                                                    <span class="role-badge role-badge-<?= $role_clean ?>">
+                                                        <i class="fas <?= $role_icon ?>"></i> <?= ucfirst($u['role']) ?>
+                                                    </span>
+                                                </td>
+                                                <td style="font-size: 0.78rem;"><?= htmlspecialchars($u['subject'] ?: '-') ?></td>
+                                                <td style="font-weight: 600; font-size: 0.78rem;"><?= htmlspecialchars($u['assigned_class'] ?: '-') ?></td>
+                                                <td>
+                                                    <?php if ($u['role'] === 'siswa' && !empty($u['gender'])): ?>
+                                                        <?php if ($u['gender'] === 'Laki-laki'): ?>
+                                                            <span class="gender-badge gender-l"><i class="fas fa-mars"></i> L</span>
+                                                        <?php else: ?>
+                                                            <span class="gender-badge gender-p"><i class="fas fa-venus"></i> P</span>
+                                                        <?php endif; ?>
+                                                    <?php else: ?>
+                                                        <span style="color: #cbd5e1;">-</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td style="max-width: 180px;">
+                                                    <?php if ($u['role'] === 'siswa' && !empty($u['ekstrakurikuler'])): ?>
+                                                        <?php 
+                                                            $ekstra_list = explode(',', $u['ekstrakurikuler']);
+                                                            foreach ($ekstra_list as $ek): 
+                                                        ?>
+                                                            <span class="ekstra-chip"><?= htmlspecialchars(trim($ek)) ?></span>
+                                                        <?php endforeach; ?>
+                                                    <?php else: ?>
+                                                        <span style="color: #cbd5e1;">-</span>
+                                                    <?php endif; ?>
+                                                </td>
+                                                <td>
+                                                    <div class="action-cell">
+                                                        <button type="button" class="btn-action btn-edit-action"
+                                                            onclick="openEditModal(<?= $u['id'] ?>, '<?= addslashes($u['username']) ?>', '<?= addslashes($u['full_name']) ?>', '<?= addslashes($u['role']) ?>', '<?= addslashes($u['subject'] ?? '') ?>', '<?= addslashes($u['assigned_class'] ?? '') ?>', '<?= addslashes($u['nip'] ?? '') ?>')">
+                                                            <i class="fas fa-pen-to-square"></i> Edit
+                                                        </button>
+                                                        <button type="button" class="btn-action btn-delete-action"
+                                                            onclick="confirmDelete(<?= $u['id'] ?>, '<?= addslashes($u['full_name']) ?>')">
+                                                            <i class="fas fa-trash-can"></i> Hapus
+                                                        </button>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                        <tr id="noResultsRow" style="display: none;">
+                                            <td colspan="9" style="text-align: center; color: #64748b; padding: 2.5rem;">
+                                                <i class="fas fa-search" style="font-size: 1.5rem; color: #cbd5e1; margin-bottom: 0.5rem; display: block;"></i>
+                                                Pengguna tidak ditemukan sesuai kriteria filter atau pencarian.
+                                            </td>
+                                        </tr>
+                                    <?php endif; ?>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 </div>
 
-                <div class="card" style="height: fit-content;">
-                    <h3 class="mb-2">Tambah User Baru</h3>
+                <!-- Column 2: Add User Card -->
+                <div class="add-user-card no-print">
+                    <div class="add-user-header">
+                        <i class="fas fa-user-plus"></i>
+                        <h3>Tambah User Baru</h3>
+                    </div>
                     <form method="POST" id="addUserForm">
                         <input type="hidden" name="action" value="add">
+                        
                         <div class="form-group">
                             <label class="form-label">Nama Lengkap</label>
-                            <input type="text" name="full_name" class="form-control" required>
+                            <input type="text" name="full_name" class="form-control" placeholder="Nama lengkap pengguna" required>
                         </div>
+                        
                         <div class="form-group">
                             <label class="form-label">NIP (Khusus Guru/Admin)</label>
-                            <input type="text" name="nip" class="form-control">
+                            <input type="text" name="nip" class="form-control" placeholder="Nomor Induk Pegawai">
                         </div>
+                        
                         <div class="form-group">
                             <label class="form-label">Username</label>
-                            <input type="text" name="username" class="form-control" required>
+                            <input type="text" name="username" class="form-control" placeholder="Username untuk login" required>
                         </div>
+                        
                         <div class="form-group">
                             <label class="form-label">Password</label>
-                            <input type="password" name="password" class="form-control" required>
+                            <input type="password" name="password" class="form-control" placeholder="Kata sandi akun" required>
                         </div>
+                        
                         <div class="form-group">
-                            <label class="form-label">Role</label>
-                            <select name="role" id="addRoleSelect" class="form-control" required
-                                onchange="toggleSiswaFields('add')">
+                            <label class="form-label">Peran (Role)</label>
+                            <select name="role" id="addRoleSelect" class="form-control" required onchange="toggleSiswaFields('add')">
                                 <option value="guru">Guru</option>
                                 <option value="siswa">Siswa</option>
+                                <option value="admin">Admin</option>
                             </select>
                         </div>
 
                         <!-- Siswa specific fields -->
-                        <div id="addSiswaFields" style="display: none;">
+                        <div id="addSiswaFields" style="display: none; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 0.85rem; margin-bottom: 1rem;">
                             <div class="form-group">
-                                <label class="form-label">Jenis Kelamin (L/P)</label>
-                                <div style="display: flex; gap: 1rem; margin-top: 0.5rem;">
-                                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                                <label class="form-label">Jenis Kelamin</label>
+                                <div style="display: flex; gap: 1rem; margin-top: 0.35rem;">
+                                    <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.813rem;">
                                         <input type="radio" name="gender" value="Laki-laki">
                                         <span>Laki-laki</span>
                                     </label>
-                                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                                    <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.813rem;">
                                         <input type="radio" name="gender" value="Perempuan">
                                         <span>Perempuan</span>
                                     </label>
                                 </div>
                             </div>
 
-                            <div class="form-group">
-                                <label class="form-label">Ekstrakurikuler (Pilih yang diikuti)</label>
-                                <div
-                                    style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.5rem;">
-                                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                        <input type="checkbox" name="ekstrakurikuler[]" value="Pramuka">
-                                        <span>Pramuka</span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                        <input type="checkbox" name="ekstrakurikuler[]" value="Paskibra">
-                                        <span>Paskibra</span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                        <input type="checkbox" name="ekstrakurikuler[]" value="PMR">
-                                        <span>PMR</span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                        <input type="checkbox" name="ekstrakurikuler[]" value="Basket">
-                                        <span>Basket</span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                        <input type="checkbox" name="ekstrakurikuler[]" value="Futsal">
-                                        <span>Futsal</span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                        <input type="checkbox" name="ekstrakurikuler[]" value="Tari">
-                                        <span>Tari</span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                        <input type="checkbox" name="ekstrakurikuler[]" value="Musik">
-                                        <span>Musik</span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                        <input type="checkbox" name="ekstrakurikuler[]" value="Robotik">
-                                        <span>Robotik</span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                        <input type="checkbox" name="ekstrakurikuler[]" value="Bahasa Inggris">
-                                        <span>Bahasa Inggris</span>
-                                    </label>
-                                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                        <input type="checkbox" name="ekstrakurikuler[]" value="Seni Lukis">
-                                        <span>Seni Lukis</span>
-                                    </label>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Ekstrakurikuler</label>
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-top: 0.35rem;">
+                                    <?php 
+                                    $ekstra_options = ['Pramuka', 'Paskibra', 'PMR', 'Basket', 'Futsal', 'Tari', 'Musik', 'Robotik', 'Bahasa Inggris', 'Seni Lukis'];
+                                    foreach ($ekstra_options as $ek_opt): ?>
+                                        <label style="display: flex; align-items: center; gap: 0.35rem; cursor: pointer; font-size: 0.75rem;">
+                                            <input type="checkbox" name="ekstrakurikuler[]" value="<?= $ek_opt ?>">
+                                            <span><?= $ek_opt ?></span>
+                                        </label>
+                                    <?php endforeach; ?>
                                 </div>
                             </div>
                         </div>
@@ -818,69 +1264,57 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
                             <select name="subject" class="form-control">
                                 <option value="">- Pilih Mapel -</option>
                                 <?php foreach ($subjects as $s): ?>
-                                    <option value="<?= htmlspecialchars($s['name']) ?>"><?= htmlspecialchars($s['name']) ?>
-                                    </option>
+                                    <option value="<?= htmlspecialchars($s['name']) ?>"><?= htmlspecialchars($s['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
+
                         <div class="form-group">
                             <label class="form-label">Kelas (Wali/Siswa)</label>
                             <select name="assigned_class" class="form-control">
                                 <option value="">- Pilih Kelas -</option>
                                 <?php foreach ($classes as $c): ?>
-                                    <option value="<?= htmlspecialchars($c['name']) ?>"><?= htmlspecialchars($c['name']) ?>
-                                    </option>
+                                    <option value="<?= htmlspecialchars($c['name']) ?>"><?= htmlspecialchars($c['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
                         </div>
-                        <button type="submit" class="btn chip-btn chip-btn-blue">Tambah User</button>
+
+                        <button type="submit" class="btn-submit-brand">
+                            <i class="fas fa-plus-circle"></i> Tambah Pengguna
+                        </button>
                     </form>
                 </div>
             </div>
         </main>
     </div>
 
-    <!-- Confirm Delete Modal -->
+    <!-- Confirm Delete Modal (Cascade) -->
     <div id="deleteModal" class="modal">
         <div class="modal-content">
-            <h3 style="margin-bottom: 1rem; color: #1f2937; font-size: 1.25rem; font-weight: 700;">⚠️ Konfirmasi Hapus
-            </h3>
-            <p style="color: #4b5563; margin-bottom: 0.5rem;">Apakah Anda yakin ingin menghapus user:</p>
-            <p id="deleteUserName" style="font-weight: 600; color: #111827; margin-bottom: 0.5rem;"></p>
+            <div style="display: flex; flex-direction: column; align-items: center; text-align: center;">
+                <div style="width: 3.5rem; height: 3.5rem; border-radius: var(--radius-lg); background-color: #fef2f2; color: #ef4444; border: 1px solid #fecaca; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
+                    <i class="fas fa-triangle-exclamation"></i>
+                </div>
+                <h3 style="font-size: 1.125rem; font-weight: 800; color: #0f172a; margin-bottom: 0.35rem;">Konfirmasi Hapus Pengguna</h3>
+                <p style="font-size: 0.813rem; color: #64748b; line-height: 1.5; margin: 0;">Apakah Anda yakin ingin menghapus akun:</p>
+                <p id="deleteUserName" style="font-weight: 700; color: #0f172a; font-size: 0.95rem; margin: 0.25rem 0 0.75rem 0;"></p>
 
-            <div
-                style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 0.75rem; margin: 1rem 0; border-radius: 4px; text-align: left;">
-                <p style="color: #92400e; font-size: 0.875rem; margin: 0; font-weight: 600;">
-                    ⚠️ Peringatan: Semua data terkait akan dihapus!
-                </p>
-                <p style="color: #92400e; font-size: 0.8rem; margin: 0.5rem 0 0 0; line-height: 1.4;">
-                    • Semua laporan harian<br>
-                    • Semua data absensi guru<br>
-                    • Semua data izin/sakit<br>
-                    • Rekaman absensi siswa yang di-input<br>
-                    • Semua data literasi & numerasi<br>
-                    • Semua rangkuman harian<br>
-                    • Semua jurnal pembelajaran<br>
-                    • Semua template & jadwal<br>
-                    <strong>• Khusus untuk Siswa:</strong><br>
-                    &nbsp;&nbsp;- Data absensi siswa<br>
-                    &nbsp;&nbsp;- Catatan prestasi & pelanggaran<br>
-                    &nbsp;&nbsp;- Data kesehatan<br>
-                    &nbsp;&nbsp;- Riwayat konsultasi<br>
-                    &nbsp;&nbsp;- Kegiatan ekstrakurikuler<br>
-                    &nbsp;&nbsp;- Detail profil siswa<br>
-                    &nbsp;&nbsp;- Nilai & ranking<br>
-                    &nbsp;&nbsp;- Data mutasi<br>
-                    &nbsp;&nbsp;- Data dari tabel students
-                </p>
+                <div style="background: #fffbeb; border: 1px solid #fde68a; padding: 0.85rem; border-radius: var(--radius-lg); text-align: left; width: 100%; box-sizing: border-box;">
+                    <p style="color: #b45309; font-size: 0.78rem; margin: 0 0 0.35rem 0; font-weight: 700;">
+                        <i class="fas fa-circle-exclamation mr-1"></i> Perhatian: Cascade Delete Aktif!
+                    </p>
+                    <p style="color: #92400e; font-size: 0.72rem; margin: 0; line-height: 1.45;">
+                        Menghapus pengguna ini akan menghapus seluruh rekaman data terkait secara otomatis: laporan harian, riwayat presensi, izin, jurnal pembelajaran, dan seluruh detail portofolio siswa yang bersangkutan.
+                    </p>
+                </div>
             </div>
 
             <div class="modal-buttons">
-                <button class="btn-cancel" onclick="closeModal()">Batal</button>
-                <form method="POST" style="margin:0;">
+                <button type="button" class="btn-cancel" onclick="closeModal()">Batal</button>
+                <form method="POST" style="margin: 0;">
                     <input type="hidden" name="action" value="delete">
                     <input type="hidden" name="user_id" id="deleteUserId">
-                    <button type="submit" class="btn-confirm">Ya, Hapus Semua</button>
+                    <button type="submit" class="btn-confirm">Ya, Hapus Pengguna</button>
                 </form>
             </div>
         </div>
@@ -888,8 +1322,12 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
 
     <!-- Edit User Modal -->
     <div id="editModal" class="modal">
-        <div class="modal-content" style="max-width: 500px;">
-            <h3 style="margin-bottom: 1rem; color: #1f2937; font-size: 1.25rem; font-weight: 700;">Edit User</h3>
+        <div class="modal-content" style="max-width: 520px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.75rem; margin-bottom: 1.25rem;">
+                <h3 style="color: #0f172a; font-size: 1.125rem; font-weight: 800; margin: 0;">Edit Data Pengguna</h3>
+                <button type="button" onclick="closeEditModal()" style="background: none; border: none; font-size: 1.25rem; color: #94a3b8; cursor: pointer;">&times;</button>
+            </div>
+
             <form method="POST" id="editForm">
                 <input type="hidden" name="action" value="edit">
                 <input type="hidden" name="user_id" id="editUserId">
@@ -910,81 +1348,44 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">Password (Biarkan kosong jika tidak ingin mengubah)</label>
-                    <input type="password" name="password" id="editPassword" class="form-control"
-                        placeholder="Masukkan password baru (opsional)">
+                    <label class="form-label">Password Baru (Opsional)</label>
+                    <input type="password" name="password" id="editPassword" class="form-control" placeholder="Biarkan kosong jika tidak ingin mengubah">
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">Role</label>
-                    <select name="role" id="editRole" class="form-control" required
-                        onchange="toggleSiswaFields('edit')">
+                    <label class="form-label">Peran (Role)</label>
+                    <select name="role" id="editRole" class="form-control" required onchange="toggleSiswaFields('edit')">
                         <option value="guru">Guru</option>
                         <option value="siswa">Siswa</option>
                         <option value="admin">Admin</option>
                     </select>
                 </div>
 
-                <!-- Siswa specific fields for Edit  -->
-                <div id="editSiswaFields" style="display: none;">
+                <!-- Siswa specific fields for Edit -->
+                <div id="editSiswaFields" style="display: none; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 0.85rem; margin-bottom: 1rem;">
                     <div class="form-group">
-                        <label class="form-label">Jenis Kelamin (L/P)</label>
-                        <div style="display: flex; gap: 1rem; margin-top: 0.5rem;">
-                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                        <label class="form-label">Jenis Kelamin</label>
+                        <div style="display: flex; gap: 1rem; margin-top: 0.35rem;">
+                            <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.813rem;">
                                 <input type="radio" name="gender" id="editGenderL" value="Laki-laki">
                                 <span>Laki-laki</span>
                             </label>
-                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                            <label style="display: flex; align-items: center; gap: 0.4rem; cursor: pointer; font-size: 0.813rem;">
                                 <input type="radio" name="gender" id="editGenderP" value="Perempuan">
                                 <span>Perempuan</span>
                             </label>
                         </div>
                     </div>
 
-                    <div class="form-group">
-                        <label class="form-label">Ekstrakurikuler (Pilih yang diikuti)</label>
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 0.5rem;">
-                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                <input type="checkbox" name="ekstrakurikuler[]" class="edit-ekstra" value="Pramuka">
-                                <span>Pramuka</span>
-                            </label>
-                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                <input type="checkbox" name="ekstrakurikuler[]" class="edit-ekstra" value="Paskibra">
-                                <span>Paskibra</span>
-                            </label>
-                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                <input type="checkbox" name="ekstrakurikuler[]" class="edit-ekstra" value="PMR">
-                                <span>PMR</span>
-                            </label>
-                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                <input type="checkbox" name="ekstrakurikuler[]" class="edit-ekstra" value="Basket">
-                                <span>Basket</span>
-                            </label>
-                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                <input type="checkbox" name="ekstrakurikuler[]" class="edit-ekstra" value="Futsal">
-                                <span>Futsal</span>
-                            </label>
-                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                <input type="checkbox" name="ekstrakurikuler[]" class="edit-ekstra" value="Tari">
-                                <span>Tari</span>
-                            </label>
-                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                <input type="checkbox" name="ekstrakurikuler[]" class="edit-ekstra" value="Musik">
-                                <span>Musik</span>
-                            </label>
-                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                <input type="checkbox" name="ekstrakurikuler[]" class="edit-ekstra" value="Robotik">
-                                <span>Robotik</span>
-                            </label>
-                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                <input type="checkbox" name="ekstrakurikuler[]" class="edit-ekstra"
-                                    value="Bahasa Inggris">
-                                <span>Bahasa Inggris</span>
-                            </label>
-                            <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
-                                <input type="checkbox" name="ekstrakurikuler[]" class="edit-ekstra" value="Seni Lukis">
-                                <span>Seni Lukis</span>
-                            </label>
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label class="form-label">Ekstrakurikuler</label>
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem; margin-top: 0.35rem;">
+                            <?php foreach ($ekstra_options as $ek_opt): ?>
+                                <label style="display: flex; align-items: center; gap: 0.35rem; cursor: pointer; font-size: 0.75rem;">
+                                    <input type="checkbox" name="ekstrakurikuler[]" class="edit-ekstra" value="<?= $ek_opt ?>">
+                                    <span><?= $ek_opt ?></span>
+                                </label>
+                            <?php endforeach; ?>
                         </div>
                     </div>
                 </div>
@@ -1011,148 +1412,82 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
 
                 <div class="modal-buttons">
                     <button type="button" class="btn-cancel" onclick="closeEditModal()">Batal</button>
-                    <button type="submit" class="btn chip-btn chip-btn-blue">Simpan Perubahan</button>
+                    <button type="submit" class="btn-submit-brand" style="width: auto; padding: 0.5rem 1.25rem; margin-top: 0;">
+                        Simpan Perubahan
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 
+    <!-- Scripts -->
+    <script src="js/admin_sidebar.js"></script>
+    <script src="js/admin_users.js"></script>
     <script>
-        // Modal Logic
-        const modal = document.getElementById('deleteModal');
-        const deleteUserIdInput = document.getElementById('deleteUserId');
-        const deleteUserNameDisplay = document.getElementById('deleteUserName');
+        // Interactive Client-Side Filter & Search for Data-Grid Craft
+        document.addEventListener('DOMContentLoaded', function () {
+            const tabs = document.querySelectorAll('.filter-tab');
+            const searchInput = document.getElementById('usersSearch');
+            const rows = document.querySelectorAll('.user-row');
+            const noResultsRow = document.getElementById('noResultsRow');
 
-        function confirmDelete(id, name) {
-            deleteUserIdInput.value = id;
-            deleteUserNameDisplay.textContent = name;
-            modal.style.display = 'flex';
-        }
+            let currentFilter = 'all';
 
-        function closeModal() {
-            modal.style.display = 'none';
-        }
+            function filterRows() {
+                const query = (searchInput ? searchInput.value : '').toLowerCase().trim();
+                let visibleCount = 0;
 
-        // Close modal when clicking outside
-        window.onclick = function (event) {
-            if (event.target == modal) {
-                closeModal();
-            }
-        }
+                rows.forEach(row => {
+                    const rowRole = row.getAttribute('data-role');
+                    const name = row.getAttribute('data-name') || '';
+                    const username = row.getAttribute('data-username') || '';
+                    const nip = row.getAttribute('data-nip') || '';
+                    const className = row.getAttribute('data-class') || '';
 
-        // Sidebar Toggle Functionality
-        const sidebar = document.getElementById('sidebar');
-        const sidebarToggle = document.getElementById('sidebarToggle');
-        const dashboardLayout = document.querySelector('.dashboard-layout');
+                    // Check role tab match
+                    let roleMatch = false;
+                    if (currentFilter === 'all') {
+                        roleMatch = true;
+                    } else if (currentFilter === rowRole) {
+                        roleMatch = true;
+                    }
 
-        // Check localStorage for sidebar state
-        const sidebarState = localStorage.getItem('sidebarCollapsed');
-        if (sidebarState === 'true') {
-            dashboardLayout.classList.add('sidebar-collapsed');
-            sidebarToggle.classList.add('active');
-        }
+                    // Check search query match
+                    let searchMatch = true;
+                    if (query.length > 0) {
+                        searchMatch = name.includes(query) || username.includes(query) || nip.includes(query) || className.includes(query);
+                    }
 
-        // Toggle sidebar on button click
-        sidebarToggle.addEventListener('click', function () {
-            dashboardLayout.classList.toggle('sidebar-collapsed');
-            sidebarToggle.classList.toggle('active');
+                    if (roleMatch && searchMatch) {
+                        row.style.display = '';
+                        visibleCount++;
+                    } else {
+                        row.style.display = 'none';
+                    }
+                });
 
-            // Save state to localStorage
-            const isCollapsed = dashboardLayout.classList.contains('sidebar-collapsed');
-            localStorage.setItem('sidebarCollapsed', isCollapsed);
-        });
-
-        // Close sidebar when clicking outside on mobile
-        document.addEventListener('click', function (event) {
-            if (window.innerWidth <= 768) {
-                if (!sidebar.contains(event.target) && !sidebarToggle.contains(event.target)) {
-                    if (!dashboardLayout.classList.contains('sidebar-collapsed')) {
-                        dashboardLayout.classList.add('sidebar-collapsed');
-                        sidebarToggle.classList.add('active');
-                        localStorage.setItem('sidebarCollapsed', 'true');
+                if (noResultsRow) {
+                    if (visibleCount === 0 && rows.length > 0) {
+                        noResultsRow.style.display = '';
+                    } else {
+                        noResultsRow.style.display = 'none';
                     }
                 }
             }
+
+            tabs.forEach(tab => {
+                tab.addEventListener('click', function () {
+                    tabs.forEach(t => t.classList.remove('active'));
+                    this.classList.add('active');
+                    currentFilter = this.getAttribute('data-filter');
+                    filterRows();
+                });
+            });
+
+            if (searchInput) {
+                searchInput.addEventListener('input', filterRows);
+            }
         });
-
-        // Edit Modal Logic
-        const editModal = document.getElementById('editModal');
-
-        // Toggle Siswa Fields based on Role
-        function toggleSiswaFields(formType) {
-            const roleSelect = formType === 'add' ? document.getElementById('addRoleSelect') : document.getElementById('editRole');
-            const siswaFields = formType === 'add' ? document.getElementById('addSiswaFields') : document.getElementById('editSiswaFields');
-
-            if (roleSelect.value === 'siswa') {
-                siswaFields.style.display = 'block';
-            } else {
-                siswaFields.style.display = 'none';
-            }
-        }
-
-        function openEditModal(id, username, fullName, role, subject, assignedClass, nip) {
-            document.getElementById('editUserId').value = id;
-            document.getElementById('editUsername').value = username;
-            document.getElementById('editFullName').value = fullName;
-            document.getElementById('editRole').value = role;
-            document.getElementById('editSubject').value = subject || '';
-            document.getElementById('editAssignedClass').value = assignedClass || '';
-            document.getElementById('editNip').value = nip || '';
-            document.getElementById('editPassword').value = ''; // Clear password field
-
-            // Toggle siswa fields based on role
-            toggleSiswaFields('edit');
-
-            // If siswa, fetch student data (gender and activities)
-            if (role === 'siswa') {
-                // Clear previous selections
-                document.getElementById('editGenderL').checked = false;
-                document.getElementById('editGenderP').checked = false;
-                document.querySelectorAll('.edit-ekstra').forEach(cb => cb.checked = false);
-
-                // Fetch student data
-                fetch('../utils/get_student_data.php?name=' + encodeURIComponent(fullName) + '&class=' + encodeURIComponent(assignedClass))
-                    .then(response => response.json())
-                    .then(data => {
-                        if (data.success) {
-                            // Set gender
-                            if (data.gender === 'Laki-laki') {
-                                document.getElementById('editGenderL').checked = true;
-                            } else if (data.gender === 'Perempuan') {
-                                document.getElementById('editGenderP').checked = true;
-                            }
-
-                            // Set ekstrakurikuler
-                            if (data.activities && data.activities.length > 0) {
-                                data.activities.forEach(activity => {
-                                    document.querySelectorAll('.edit-ekstra').forEach(cb => {
-                                        if (cb.value === activity) {
-                                            cb.checked = true;
-                                        }
-                                    });
-                                });
-                            }
-                        }
-                    })
-                    .catch(error => console.error('Error fetching student data:', error));
-            }
-
-            editModal.style.display = 'flex';
-        }
-
-        function closeEditModal() {
-            editModal.style.display = 'none';
-        }
-
-        // Close modals when clicking outside
-        window.onclick = function (event) {
-            if (event.target == modal) {
-                closeModal();
-            }
-            if (event.target == editModal) {
-                closeEditModal();
-            }
-        }
     </script>
 </body>
 

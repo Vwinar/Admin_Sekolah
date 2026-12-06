@@ -10,13 +10,12 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-if (!isset($_GET['subject'])) {
+$subject = trim($_GET['subject'] ?? '');
+if ($subject === '') {
     http_response_code(400);
     echo json_encode(['error' => 'Subject is required']);
     exit;
 }
-
-$subject = $_GET['subject'];
 $fields = [
     'capaian_pembelajaran',
     'pokok_materi',

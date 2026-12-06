@@ -1,6 +1,10 @@
 <?php
-session_start();
 require_once '../config/db_connect.php';
+
+if (!isset($_SESSION['user_id'])) {
+    http_response_code(403);
+    die('Akses ditolak.');
+}
 
 if (!isset($_GET['id'])) {
     die('ID tidak valid');
@@ -20,6 +24,11 @@ $record = $stmt->fetch();
 
 if (!$record) {
     die('Data tidak ditemukan');
+}
+
+if (($_SESSION['role'] ?? '') !== 'admin' && (int)$record['teacher_id'] !== (int)$_SESSION['user_id']) {
+    http_response_code(403);
+    die('Akses ditolak.');
 }
 
 // Get principal info

@@ -7,6 +7,14 @@ date_default_timezone_set('Asia/Jakarta');
 $date = date('Y-m-d');
 $time = date('H:i:s');
 
+// Auto-cleanup photos older than 60 days (run once daily)
+require_once __DIR__ . '/cleanup_photos.php';
+try {
+    maybeRunDailyPhotoCleanup($db, dirname(__DIR__), 60);
+} catch (Exception $e) {
+    error_log("Error running photo cleanup: " . $e->getMessage());
+}
+
 // Fetch settings
 $stmt = $db->query("SELECT * FROM settings LIMIT 1");
 $settings = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -111,13 +119,17 @@ if (!$disable_absen_masuk) {
         $rand_seconds = rand(0, 30 * 60);
         $final_auto_time = date('H:i:s', strtotime($waktuPulangOtomatisSetting) - $rand_seconds);
 
-        // Calculate Duration for Missing Date
+        // Calculate Duration for Missing Date (only if jam_masuk <= final_auto_time)
         $durasi_missing = null;
         if (!empty($row['jam_masuk'])) {
             $start_time = new DateTime($row['jam_masuk']);
             $end_time = new DateTime($final_auto_time); // Use randomized time
-            $interval = $start_time->diff($end_time);
-            $durasi_missing = $interval->format('%H:%I');
+            if ($end_time >= $start_time) {
+                $interval = $start_time->diff($end_time);
+                $durasi_missing = $interval->format('%H:%I');
+            } else {
+                $durasi_missing = '00:00';
+            }
         }
 
         // Update setiap tanggal yang belum absen pulang
@@ -154,6 +166,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $lokasi_lat = $_POST['lokasi_lat'] ?? null;
             $lokasi_lng = $_POST['lokasi_lng'] ?? null;
             $jarak = floatval($_POST['jarak'] ?? 0);
+            if (!empty($lokasi_lat) && !empty($lokasi_lng) && !empty($settings['latitude']) && !empty($settings['longitude'])) {
+                $jarak = round(haversine_meters((float)$lokasi_lat, (float)$lokasi_lng, (float)$settings['latitude'], (float)$settings['longitude']), 2);
+            }
 
             if (empty($lokasi_lat) || empty($lokasi_lng)) {
                 $error = 'Lokasi harus dikirim.';
@@ -161,30 +176,63 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'Anda berada di luar radius ' . $radiusSetting . ' meter.';
             } else {
                 $foto_path = null;
-                if ($foto && $foto['error'] === UPLOAD_ERR_OK) {
-                    $ext = pathinfo($foto['name'], PATHINFO_EXTENSION);
-                    $filename = 'masuk_' . $user_id . '_' . time() . '.' . $ext;
-                    $uploadDir = dirname(__DIR__) . '/uploads/absensi';
-                    $filepath = $uploadDir . '/' . $filename;
-                    if (move_uploaded_file($foto['tmp_name'], $filepath)) {
-                        $foto_path = 'uploads/absensi/' . $filename;
+                $foto_base64 = $_POST['foto_base64'] ?? null;
+                if (!empty($foto_base64) && preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $foto_base64, $type)) {
+                    $data = substr($foto_base64, strpos($foto_base64, ',') + 1);
+                    $data = base64_decode($data, true);
+                    if ($data !== false && @getimagesizefromstring($data) !== false) {
+                        $ext = strtolower($type[1]) === 'jpeg' ? 'jpg' : strtolower($type[1]);
+                        $filename = 'masuk_' . $user_id . '_' . time() . '.' . $ext;
+                        $filepath = $uploadDir . '/' . $filename;
+                        if (file_put_contents($filepath, $data)) {
+                            $foto_path = 'uploads/absensi/' . $filename;
+                        }
+                    }
+                } elseif ($foto && $foto['error'] === UPLOAD_ERR_OK) {
+                    $check = validate_uploaded_image($foto, 5 * 1024 * 1024);
+                    if ($check['ok']) {
+                        $filename = 'masuk_' . $user_id . '_' . time() . '.' . $check['ext'];
+                        $filepath = $uploadDir . '/' . $filename;
+                        if (move_uploaded_file($foto['tmp_name'], $filepath)) {
+                            $foto_path = 'uploads/absensi/' . $filename;
+                        }
+                    } else {
+                        $error = $check['error'];
                     }
                 }
 
-                $status = $late ? 'Terlambat' : 'Tepat Waktu';
-                $keterangan = $status;
-
-                $stmt = $db->prepare("INSERT INTO attendance (user_id, date, jam_masuk, jam_pulang, status, keterangan, lokasi_lat, lokasi_lng, jarak, foto_masuk) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)");
-                if ($stmt->execute([$user_id, $date, $time, $status, $keterangan, $lokasi_lat, $lokasi_lng, $jarak, $foto_path])) {
-                    $success = 'Absen Masuk berhasil disimpan.';
-                    $disable_absen_masuk = true;
-                    $disable_absen_pulang = false;
-                    // Refresh data
-                    $stmt = $db->prepare("SELECT * FROM attendance WHERE user_id = ? AND date = ?");
-                    $stmt->execute([$user_id, $date]);
-                    $attendance_row = $stmt->fetch(PDO::FETCH_ASSOC);
+                $wajib_foto = $settings['wajib_foto'] ?? 0;
+                if ($wajib_foto == 1 && empty($foto_path)) {
+                    $error = 'Foto masuk wajib dilampirkan.';
                 } else {
-                    $error = 'Gagal menyimpan data.';
+                    $status = $late ? 'Terlambat' : 'Tepat Waktu';
+                    $keterangan = $status;
+
+                    try {
+                        $stmt = $db->prepare("INSERT INTO attendance (user_id, date, jam_masuk, status, keterangan, lokasi_lat, lokasi_lng, jarak, foto_masuk) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+                        if ($stmt->execute([$user_id, $date, $time, $status, $keterangan, $lokasi_lat, $lokasi_lng, $jarak, $foto_path])) {
+                            $success = 'Absen Masuk berhasil disimpan.';
+                            $disable_absen_masuk = true;
+                            $disable_absen_pulang = false;
+                            // Refresh data
+                            $stmt = $db->prepare("SELECT * FROM attendance WHERE user_id = ? AND date = ?");
+                            $stmt->execute([$user_id, $date]);
+                            $attendance_row = $stmt->fetch(PDO::FETCH_ASSOC);
+                        } else {
+                            $error = 'Gagal menyimpan data.';
+                        }
+                    } catch (PDOException $e) {
+                        if ($e->getCode() == '23000' || strpos($e->getMessage(), 'UNIQUE') !== false) {
+                            $error = 'Anda sudah melakukan absen masuk hari ini.';
+                            $disable_absen_masuk = true;
+                            // Refresh data
+                            $stmt = $db->prepare("SELECT * FROM attendance WHERE user_id = ? AND date = ?");
+                            $stmt->execute([$user_id, $date]);
+                            $attendance_row = $stmt->fetch(PDO::FETCH_ASSOC);
+                        } else {
+                            $error = 'Gagal menyimpan data: ' . $e->getMessage();
+                        }
+                    }
                 }
             }
         }
@@ -205,6 +253,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $lokasi_lat = $_POST['lokasi_lat'] ?? null;
             $lokasi_lng = $_POST['lokasi_lng'] ?? null;
             $jarak = floatval($_POST['jarak'] ?? 0);
+            if (!empty($lokasi_lat) && !empty($lokasi_lng) && !empty($settings['latitude']) && !empty($settings['longitude'])) {
+                $jarak = round(haversine_meters((float)$lokasi_lat, (float)$lokasi_lng, (float)$settings['latitude'], (float)$settings['longitude']), 2);
+            }
 
             if (empty($lokasi_lat)) {
                 $error = 'Lokasi harus dikirim.';
@@ -212,13 +263,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $error = 'Di luar radius.';
             } else {
                 $foto_path = null;
-                if ($foto && $foto['error'] === UPLOAD_ERR_OK) {
-                    $ext = pathinfo($foto['name'], PATHINFO_EXTENSION);
-                    $filename = 'pulang_' . $user_id . '_' . time() . '.' . $ext;
-                    $uploadDir = dirname(__DIR__) . '/uploads/absensi';
-                    $filepath = $uploadDir . '/' . $filename;
-                    if (move_uploaded_file($foto['tmp_name'], $filepath)) {
-                        $foto_path = 'uploads/absensi/' . $filename;
+                $foto_base64 = $_POST['foto_base64'] ?? null;
+                if (!empty($foto_base64) && preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $foto_base64, $type)) {
+                    $data = substr($foto_base64, strpos($foto_base64, ',') + 1);
+                    $data = base64_decode($data, true);
+                    if ($data !== false && @getimagesizefromstring($data) !== false) {
+                        $ext = strtolower($type[1]) === 'jpeg' ? 'jpg' : strtolower($type[1]);
+                        $filename = 'pulang_' . $user_id . '_' . time() . '.' . $ext;
+                        $filepath = $uploadDir . '/' . $filename;
+                        if (file_put_contents($filepath, $data)) {
+                            $foto_path = 'uploads/absensi/' . $filename;
+                        }
+                    }
+                } elseif ($foto && $foto['error'] === UPLOAD_ERR_OK) {
+                    $check = validate_uploaded_image($foto, 5 * 1024 * 1024);
+                    if ($check['ok']) {
+                        $filename = 'pulang_' . $user_id . '_' . time() . '.' . $check['ext'];
+                        $filepath = $uploadDir . '/' . $filename;
+                        if (move_uploaded_file($foto['tmp_name'], $filepath)) {
+                            $foto_path = 'uploads/absensi/' . $filename;
+                        }
+                    } else {
+                        $error = $check['error'];
                     }
                 }
 
@@ -254,24 +320,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $jarak = floatval($_POST['jarak'] ?? 0);
         $foto = $_FILES['foto'] ?? null;
 
-        if ($tanggal_izin && $alasan_izin && $lokasi_lat) {
+        $stmtCheckIzin = $db->prepare("SELECT COUNT(*) FROM izin WHERE user_id = ? AND date = ?");
+        $stmtCheckIzin->execute([$user_id, $tanggal_izin]);
+        $existsIzin = $stmtCheckIzin->fetchColumn() > 0;
+
+        $stmtCheckAbsen = $db->prepare("SELECT COUNT(*) FROM attendance WHERE user_id = ? AND date = ?");
+        $stmtCheckAbsen->execute([$user_id, $tanggal_izin]);
+        $existsAbsen = $stmtCheckAbsen->fetchColumn() > 0;
+
+        if ($existsIzin) {
+            $error = 'Anda sudah mengajukan izin pada tanggal tersebut.';
+        } elseif ($existsAbsen) {
+            $error = 'Anda sudah melakukan absensi pada tanggal tersebut.';
+        } elseif ($tanggal_izin && $alasan_izin && $lokasi_lat) {
             $foto_path = null;
-            if ($foto && $foto['error'] === UPLOAD_ERR_OK) {
-                $ext = pathinfo($foto['name'], PATHINFO_EXTENSION);
-                $filename = 'izin_' . $user_id . '_' . time() . '.' . $ext;
-                $uploadDir = dirname(__DIR__) . '/uploads/absensi';
-                $filepath = $uploadDir . '/' . $filename;
-                if (move_uploaded_file($foto['tmp_name'], $filepath)) {
-                    $foto_path = 'uploads/absensi/' . $filename;
+            $foto_base64 = $_POST['foto_base64'] ?? null;
+            if (!empty($foto_base64) && preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,/i', $foto_base64, $type)) {
+                $data = substr($foto_base64, strpos($foto_base64, ',') + 1);
+                $data = base64_decode($data, true);
+                if ($data !== false && @getimagesizefromstring($data) !== false) {
+                    $ext = strtolower($type[1]) === 'jpeg' ? 'jpg' : strtolower($type[1]);
+                    $filename = 'izin_' . $user_id . '_' . time() . '.' . $ext;
+                    $filepath = $uploadDir . '/' . $filename;
+                    if (file_put_contents($filepath, $data)) {
+                        $foto_path = 'uploads/absensi/' . $filename;
+                    }
+                }
+            } elseif ($foto && $foto['error'] === UPLOAD_ERR_OK) {
+                $check = validate_uploaded_image($foto, 5 * 1024 * 1024);
+                if ($check['ok']) {
+                    $filename = 'izin_' . $user_id . '_' . time() . '.' . $check['ext'];
+                    $filepath = $uploadDir . '/' . $filename;
+                    if (move_uploaded_file($foto['tmp_name'], $filepath)) {
+                        $foto_path = 'uploads/absensi/' . $filename;
+                    }
+                } else {
+                    $error = $check['error'];
                 }
             }
 
-            $stmt = $db->prepare("INSERT INTO izin (user_id, date, jenis_izin, keterangan, foto, status, lokasi_lat, lokasi_lng, jarak) VALUES (?, ?, 'izin', ?, ?, 'approved', ?, ?, ?)");
-            if ($stmt->execute([$user_id, $tanggal_izin, $alasan_izin, $foto_path, $lokasi_lat, $lokasi_lng, $jarak])) {
-                $success = 'Izin berhasil diajukan.';
-                $izin_exists = true;
+            $wajib_foto = $settings['wajib_foto'] ?? 0;
+            if ($wajib_foto == 1 && empty($foto_path)) {
+                $error = 'Foto bukti izin wajib dilampirkan.';
             } else {
-                $error = 'Gagal mengajukan izin.';
+                $stmt = $db->prepare("INSERT INTO izin (user_id, date, jenis_izin, keterangan, foto, status, lokasi_lat, lokasi_lng, jarak) VALUES (?, ?, 'izin', ?, ?, 'approved', ?, ?, ?)");
+                try {
+                    if ($stmt->execute([$user_id, $tanggal_izin, $alasan_izin, $foto_path, $lokasi_lat, $lokasi_lng, $jarak])) {
+                        $success = 'Izin berhasil diajukan.';
+                        $izin_exists = true;
+                    } else {
+                        $error = 'Gagal mengajukan izin.';
+                    }
+                } catch (PDOException $e) {
+                    if ($e->getCode() == '23000' || strpos($e->getMessage(), 'UNIQUE') !== false) {
+                        $error = 'Anda sudah mengajukan izin pada tanggal tersebut.';
+                        $izin_exists = true;
+                    } else {
+                        $error = 'Gagal mengajukan izin: ' . $e->getMessage();
+                    }
+                }
             }
         } else {
             $error = 'Data tidak lengkap.';

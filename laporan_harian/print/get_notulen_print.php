@@ -1,6 +1,11 @@
 <?php
 require_once '../config/db_connect.php';
 
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
+    http_response_code(403);
+    die("Akses ditolak.");
+}
+
 $id = $_GET['id'] ?? '';
 if (!$id)
     die("ID tidak ditemukan");

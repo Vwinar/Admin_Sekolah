@@ -39,42 +39,26 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
 
         // Handle photo upload if provided
         if (isset($_FILES['photo']) && $_FILES['photo']['error'] == 0) {
-            $file = $_FILES['photo'];
-            $fileName = $file['name'];
-            $fileTmp = $file['tmp_name'];
-            $fileSize = $file['size'];
-            $fileError = $file['error'];
+            $check = validate_uploaded_image($_FILES['photo'], 5000000, ['jpg', 'jpeg', 'png']);
+            if ($check['ok']) {
+                $newFileName = uniqid('', true) . "." . $check['ext'];
+                // Target Dir: Laporan Harian Uploads
+                $uploadDir = __DIR__ . '/../../laporan_harian/uploads/profile/';
 
-            $fileExt = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
-            $allowed = array('jpg', 'jpeg', 'png');
+                if (!file_exists($uploadDir)) {
+                    mkdir($uploadDir, 0777, true);
+                }
 
-            if (in_array($fileExt, $allowed)) {
-                if ($fileError === 0) {
-                    if ($fileSize < 5000000) { // 5MB
-                        $newFileName = uniqid('', true) . "." . $fileExt;
-                        // Target Dir: Laporan Harian Uploads
-                        $uploadDir = __DIR__ . '/../../laporan_harian/uploads/profile/';
-
-                        if (!file_exists($uploadDir)) {
-                            mkdir($uploadDir, 0777, true);
-                        }
-
-                        if (move_uploaded_file($fileTmp, $uploadDir . $newFileName)) {
-                            // Update photo in database
-                            $stmt = $laporanPdo->prepare("UPDATE users SET profile_photo = ? WHERE id = ?");
-                            $stmt->execute([$newFileName, $_SESSION['user_id']]);
-                            $_SESSION['photo'] = $newFileName;
-                        } else {
-                            throw new Exception("Gagal mengupload file.");
-                        }
-                    } else {
-                        throw new Exception("Ukuran file terlalu besar.");
-                    }
+                if (move_uploaded_file($_FILES['photo']['tmp_name'], $uploadDir . $newFileName)) {
+                    // Update photo in database
+                    $stmt = $laporanPdo->prepare("UPDATE users SET profile_photo = ? WHERE id = ?");
+                    $stmt->execute([$newFileName, $_SESSION['user_id']]);
+                    $_SESSION['photo'] = $newFileName;
                 } else {
-                    throw new Exception("Error saat upload file.");
+                    throw new Exception("Gagal mengupload file.");
                 }
             } else {
-                throw new Exception("Tipe file tidak diizinkan.");
+                throw new Exception($check['error']);
             }
         }
 

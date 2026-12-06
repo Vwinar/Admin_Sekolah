@@ -1,0 +1,10 @@
+# Configure MIME types for TensorFlow.js model files
+<IfModule mod_mime.c>
+    AddType application/octet-stream .bin
+    AddType application/json .json
+</IfModule>
+
+# Enable CORS for the model files to allow loading inside WebViews
+<IfModule mod_headers.c>
+    Header set Access-Control-Allow-Origin "*"
+</IfModule>

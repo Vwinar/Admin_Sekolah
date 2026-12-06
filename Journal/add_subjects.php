@@ -1,6 +1,12 @@
 <?php
 // Script to add subjects PAI and PJOK to the subjects table if they do not exist
 
+require_once __DIR__ . '/../config/app.php';
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
+    http_response_code(403);
+    exit('Akses ditolak.');
+}
+
 require_once 'db.php';
 
 function addSubjectIfNotExists($subjectName) {

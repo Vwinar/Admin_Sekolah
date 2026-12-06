@@ -5,7 +5,7 @@ session_start();
 require_once '../config/db_connect.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'guru') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -352,8 +352,8 @@ $recent_reports = $stmt->fetchAll();
                                     ?>
                                     <tr>
                                         <td><?= date('d M Y', strtotime($rpt['report_date'])) ?></td>
-                                        <td><?= htmlspecialchars($rpt['subject'] ?: ($rpt['plan_subject'] ?? '-')) ?></td>
-                                        <td><?= htmlspecialchars(substr($rpt['material_taught'] ?? $rpt['plan_topic'] ?? '-', 0, 50)) ?>...
+                                        <td><?= htmlspecialchars(($rpt['subject'] ?? '') ?: ($rpt['plan_subject'] ?? '-')) ?></td>
+                                        <td><?= htmlspecialchars(substr(($rpt['material_taught'] ?? '') ?: ($rpt['plan_topic'] ?? '-'), 0, 50)) ?>...
                                         </td>
                                         <td>
                                             <div style="display: flex; gap: 4px; flex-wrap: wrap;">
@@ -431,3 +431,6 @@ $recent_reports = $stmt->fetchAll();
 </body>
 
 </html>
+<?php ob_end_flush(); ?>
+
+

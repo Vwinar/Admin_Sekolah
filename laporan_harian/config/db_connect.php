@@ -1,5 +1,22 @@
 <?php
-$db_file = __DIR__ . '/../database/laporan.db';
+// Load konfigurasi pusat (BASE_URL, auto-detect)
+require_once __DIR__ . '/../../config/app.php';
+require_once __DIR__ . '/../../config/tenant.php';
+
+// === MULTI-TENANT RESOLVER ===
+// Pilih database sesuai school_id dari session (SaaS multi-tenant)
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+$_tenant_school_id = $_SESSION['school_id'] ?? null;
+
+if ($_tenant_school_id && $_tenant_school_id !== 'default' && preg_match('/^school_\d{3,6}$/', $_tenant_school_id)) {
+    $db_file = __DIR__ . '/../../saas_data/' . $_tenant_school_id . '/laporan.db';
+} else {
+    $db_file = __DIR__ . '/../database/laporan.db'; // fallback instalasi lama / default
+}
+// === END TENANT RESOLVER ===
+
 try {
     $db = new PDO('sqlite:' . $db_file);
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
@@ -83,6 +100,18 @@ try {
     $userCols = $db->query("PRAGMA table_info(users)")->fetchAll(PDO::FETCH_COLUMN, 1);
     if (!in_array('profile_photo', $userCols)) {
         $db->exec("ALTER TABLE users ADD COLUMN profile_photo TEXT");
+    }
+    if (!in_array('face_descriptor', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN face_descriptor TEXT");
+    }
+    if (!in_array('face_photo', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN face_photo TEXT");
+    }
+    if (!in_array('pending_face_descriptor', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN pending_face_descriptor TEXT");
+    }
+    if (!in_array('pending_face_photo', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN pending_face_photo TEXT");
     }
 
     // Add Rencana Hari Ini columns to reports table if not exists
@@ -607,6 +636,35 @@ try {
         $db->query("SELECT document_path FROM academic_supervision LIMIT 1");
     } catch (PDOException $e) {
         $db->exec("ALTER TABLE academic_supervision ADD COLUMN document_path TEXT");
+    }
+
+    // --- MIGRATION FOR UNIQUE INDEX ON ATTENDANCE AND IZIN (TO FIX RACE CONDITIONS) ---
+    try {
+        // Clean up duplicate attendance rows (keep only the earliest id per user_id + date)
+        $db->exec("DELETE FROM attendance 
+                   WHERE id NOT IN (
+                       SELECT MIN(id) 
+                       FROM attendance 
+                       GROUP BY user_id, date
+                   )");
+        // Create unique index
+        $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_attendance_user_date ON attendance (user_id, date)");
+    } catch (PDOException $e) {
+        error_log("Failed to create UNIQUE INDEX on attendance: " . $e->getMessage());
+    }
+
+    try {
+        // Clean up duplicate izin rows (keep only the earliest id per user_id + date)
+        $db->exec("DELETE FROM izin 
+                   WHERE id NOT IN (
+                       SELECT MIN(id) 
+                       FROM izin 
+                       GROUP BY user_id, date
+                   )");
+        // Create unique index
+        $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_izin_user_date ON izin (user_id, date)");
+    } catch (PDOException $e) {
+        error_log("Failed to create UNIQUE INDEX on izin: " . $e->getMessage());
     }
 
 } catch (PDOException $e) {

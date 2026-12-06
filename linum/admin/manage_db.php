@@ -2,8 +2,11 @@
 require_once '../config.php';
 require_once '../functions.php';
 
-// Check if user is logged in and is an admin
-if (!isset($_SESSION['user_id']) || ($_SESSION['role'] != 'admin' && $_SESSION['role'] != 'guru')) {
+// Check if user is logged in and is an admin (guru tidak boleh melakukan operasi DB destruktif)
+if (!isset($_SESSION['user_id']) || ($_SESSION['role'] ?? '') !== 'admin') {
+    if (function_exists('redirect_login')) {
+        redirect_login('denied');
+    }
     header("Location: ../login.php");
     exit();
 }
@@ -22,24 +25,45 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
                 break;
 
             case 'truncate_users':
-                // Delete all users except admins
-                $stmt = $pdo->prepare("DELETE FROM users WHERE role != 'admin'");
+                // Delete all students from central user database (preserve admin and teachers)
+                $targetUserDb = isset($laporanPdo) ? $laporanPdo : $pdo;
+                $stmt = $targetUserDb->prepare("DELETE FROM users WHERE role = 'siswa'");
                 $stmt->execute();
-                $success_message = "Semua data user (kecuali admin) berhasil dihapus";
+                $success_message = "Semua data siswa berhasil dihapus";
                 break;
 
             case 'clean_uploads':
-                // Get list of photos from database for siswa
-                $stmt = $pdo->query("SELECT photo FROM users WHERE photo IS NOT NULL");
-                $db_photos = $stmt->fetchAll(PDO::FETCH_COLUMN);
+                // Get list of photos from central user database
+                $targetUserDb = isset($laporanPdo) ? $laporanPdo : $pdo;
+                $userCols = [];
+                $hasUsersTable = $targetUserDb->query("SELECT name FROM sqlite_master WHERE type='table' AND name='users'")->fetch();
+                if ($hasUsersTable) {
+                    $userCols = $targetUserDb->query("PRAGMA table_info(users)")->fetchAll(PDO::FETCH_COLUMN, 1);
+                }
+                $photoCol = in_array('profile_photo', $userCols) ? 'profile_photo' : (in_array('photo', $userCols) ? 'photo' : null);
 
-                // Get list of photos from database for admin
-                $stmt = $pdo->query("SELECT photo FROM users WHERE role = 'admin' AND photo IS NOT NULL");
-                $db_admin_photos = $stmt->fetchAll(PDO::FETCH_COLUMN);
+                $db_photos = [];
+                $db_admin_photos = [];
+                if ($photoCol) {
+                    $stmt = $targetUserDb->query("SELECT {$photoCol} FROM users WHERE {$photoCol} IS NOT NULL");
+                    $db_photos = $stmt->fetchAll(PDO::FETCH_COLUMN);
 
-                // Get list of pdf_path from books table
-                $stmt = $pdo->query("SELECT pdf_path FROM books WHERE pdf_path IS NOT NULL");
-                $db_books_files = $stmt->fetchAll(PDO::FETCH_COLUMN);
+                    $stmt = $targetUserDb->query("SELECT {$photoCol} FROM users WHERE role = 'admin' AND {$photoCol} IS NOT NULL");
+                    $db_admin_photos = $stmt->fetchAll(PDO::FETCH_COLUMN);
+                }
+
+                // Get list of pdf files from books table (column can be pdf_file or pdf_path)
+                $booksCols = [];
+                $hasBooksTable = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='books'")->fetch();
+                if ($hasBooksTable) {
+                    $booksCols = $pdo->query("PRAGMA table_info(books)")->fetchAll(PDO::FETCH_COLUMN, 1);
+                }
+                $pdfCol = in_array('pdf_file', $booksCols) ? 'pdf_file' : (in_array('pdf_path', $booksCols) ? 'pdf_path' : null);
+                $db_books_files = [];
+                if ($pdfCol) {
+                    $stmt = $pdo->query("SELECT {$pdfCol} FROM books WHERE {$pdfCol} IS NOT NULL");
+                    $db_books_files = $stmt->fetchAll(PDO::FETCH_COLUMN);
+                }
 
                 // Clean siswa/uploads directory
                 $siswa_upload_dir = "../siswa/uploads/";
@@ -91,23 +115,40 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
     }
 }
 
+// Initialize statistics defaults to prevent undefined variable warnings
+$total_summaries = 0;
+$total_books = 0;
+$total_students = 0;
+$total_admins = 0;
+$upload_size = 0;
+$books_size = 0;
+
 // Get database statistics
 try {
-    // Count total summaries
-    $stmt = $pdo->query("SELECT COUNT(*) FROM summaries");
-    $total_summaries = $stmt->fetchColumn();
+    // Count total summaries (from Linum DB)
+    $hasSummaries = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='summaries'")->fetch();
+    if ($hasSummaries) {
+        $stmt = $pdo->query("SELECT COUNT(*) FROM summaries");
+        $total_summaries = (int)$stmt->fetchColumn();
+    }
 
-    // Count total books
-    $stmt = $pdo->query("SELECT COUNT(*) FROM books");
-    $total_books = $stmt->fetchColumn();
+    // Count total books (from Linum DB)
+    $hasBooks = $pdo->query("SELECT name FROM sqlite_master WHERE type='table' AND name='books'")->fetch();
+    if ($hasBooks) {
+        $stmt = $pdo->query("SELECT COUNT(*) FROM books");
+        $total_books = (int)$stmt->fetchColumn();
+    }
 
-    // Count total students
-    $stmt = $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'siswa'");
-    $total_students = $stmt->fetchColumn();
+    // Count total students and admins (from central user DB: $laporanPdo)
+    $targetUserDb = isset($laporanPdo) ? $laporanPdo : $pdo;
+    $hasUsers = $targetUserDb->query("SELECT name FROM sqlite_master WHERE type='table' AND name='users'")->fetch();
+    if ($hasUsers) {
+        $stmt = $targetUserDb->query("SELECT COUNT(*) FROM users WHERE role = 'siswa'");
+        $total_students = (int)$stmt->fetchColumn();
 
-    // Count total admins
-    $stmt = $pdo->query("SELECT COUNT(*) FROM users WHERE role = 'admin'");
-    $total_admins = $stmt->fetchColumn();
+        $stmt = $targetUserDb->query("SELECT COUNT(*) FROM users WHERE role = 'admin'");
+        $total_admins = (int)$stmt->fetchColumn();
+    }
 
     // Get upload directory size from both siswa/uploads and admin/uploads
     $upload_size = 0;
@@ -161,9 +202,13 @@ require_once 'include_header.php';
 ?>
 
 <style>
+    :root {
+        --radius-lg: 0.75rem;
+    }
+
     .card {
         border: none;
-        border-radius: 0.5rem;
+        border-radius: var(--radius-lg, 0.75rem);
         box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
         transition: transform 0.3s ease, box-shadow 0.3s ease;
         overflow: hidden;
@@ -237,12 +282,12 @@ require_once 'include_header.php';
     }
 
     .alert {
-        border-radius: 0.5rem;
+        border-radius: var(--radius-lg, 0.75rem);
     }
 
     .modal-content {
         border: none;
-        border-radius: 0.5rem;
+        border-radius: var(--radius-lg, 0.75rem);
         box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
     }
 

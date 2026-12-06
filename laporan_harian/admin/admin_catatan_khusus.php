@@ -4,7 +4,7 @@ require_once '../config/db_connect.php';
 
 // Auth Check
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -172,29 +172,42 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'upload_doc') {
         $id = $_POST['id'];
         if (isset($_FILES['document']) && $_FILES['document']['error'] == 0) {
-            $target_dir = "../uploads/anecdotal/";
-            if (!file_exists($target_dir))
-                mkdir($target_dir, 0777, true);
-
-            $file_extension = pathinfo($_FILES["document"]["name"], PATHINFO_EXTENSION);
-            $new_filename = "anecdotal_" . $id . "_" . date("YmdHis") . "." . $file_extension;
-            $target_file = $target_dir . $new_filename;
-
-            $stmt_old = $db->prepare("SELECT document_path FROM anecdotal_records WHERE id = ?");
-            $stmt_old->execute([$id]);
-            $old_file = $stmt_old->fetchColumn();
-
-            if (move_uploaded_file($_FILES["document"]["tmp_name"], $target_file)) {
-                if ($old_file && file_exists($old_file))
-                    unlink($old_file);
-                $stmt = $db->prepare("UPDATE anecdotal_records SET document_path = ? WHERE id = ?");
-                $stmt->execute([$target_file, $id]);
-                $msg = "Dokumen berhasil diupload.";
-                $msgType = "success";
-            } else {
-                $msg = "Maaf, terjadi kesalahan saat mengupload file.";
+            if ($_FILES['document']['size'] > 1.5 * 1024 * 1024) {
+                $msg = "Gagal: Ukuran file maksimal adalah 1.5 MB.";
                 $msgType = "error";
+            } else {
+                $file_extension = strtolower(pathinfo($_FILES["document"]["name"], PATHINFO_EXTENSION));
+                if ($file_extension !== 'pdf') {
+                    $msg = "Gagal: File harus berformat PDF.";
+                    $msgType = "error";
+                } else {
+                    $target_dir = "../uploads/anecdotal/";
+                    if (!file_exists($target_dir))
+                        mkdir($target_dir, 0777, true);
+
+                    $new_filename = "anecdotal_" . $id . "_" . date("YmdHis") . "." . $file_extension;
+                    $target_file = $target_dir . $new_filename;
+
+                    $stmt_old = $db->prepare("SELECT document_path FROM anecdotal_records WHERE id = ?");
+                    $stmt_old->execute([$id]);
+                    $old_file = $stmt_old->fetchColumn();
+
+                    if (move_uploaded_file($_FILES["document"]["tmp_name"], $target_file)) {
+                        if ($old_file && file_exists($old_file))
+                            unlink($old_file);
+                        $stmt = $db->prepare("UPDATE anecdotal_records SET document_path = ? WHERE id = ?");
+                        $stmt->execute([$target_file, $id]);
+                        $msg = "Dokumen berhasil diupload.";
+                        $msgType = "success";
+                    } else {
+                        $msg = "Maaf, terjadi kesalahan saat mengupload file.";
+                        $msgType = "error";
+                    }
+                }
             }
+        } else {
+            $msg = "Gagal: Silakan pilih file.";
+            $msgType = "error";
         }
         header("Location: admin_catatan_khusus.php?msg=" . urlencode($msg) . "&type=" . $msgType);
         exit;
@@ -1159,190 +1172,14 @@ if ($view_action === 'edit' && $edit_id) {
         </div>
     </div>
 
+    <!-- Sidebar & Catatan Khusus Scripts -->
     <script>
-        // Sidebar Toggle - Use external script
+        window.initialCatatanData = <?= json_encode($d ?? null) ?>;
     </script>
-
-    <!-- Sidebar Toggle Script -->
-    <script src="../assets/admin-sidebar.js"></script>
-
-    <script>
-        function openUploadModal(id) {
-            document.getElementById('uploadId').value = id;
-            document.getElementById('uploadModal').style.display = 'block';
-        }
-
-        function openDeleteModal(id, date) {
-            document.getElementById('deleteId').value = id;
-            document.getElementById('deleteRecordDate').innerText = date;
-            document.getElementById('deleteModal').style.display = 'flex';
-        }
-
-        function printRecord(id) {
-            window.open('../print/get_anecdotal_print.php?id=' + id, '_blank');
-        }
-
-        // Teacher Notes Modals
-        function openEditTeacherNoteModal(note) {
-            document.getElementById('tn_id').value = note.id;
-            document.getElementById('tn_student_id').value = note.student_id;
-            document.getElementById('tn_date').value = note.date;
-            document.getElementById('tn_type').value = note.type;
-            document.getElementById('tn_category').value = note.category || '';
-            document.getElementById('tn_description').value = note.description || '';
-            document.getElementById('editTeacherNoteModal').style.display = 'block';
-        }
-        function openDeleteTeacherNoteModal(id) {
-            document.getElementById('delete_tn_id').value = id;
-            document.getElementById('deleteTeacherNoteModal').style.display = 'block';
-        }
-
-        // PDF Logic
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        let pdfDoc = null, pageNum = 1, pageRendering = false, scale = 1.5;
-        const canvas = document.getElementById('pdf-canvas');
-        const ctx = canvas ? canvas.getContext('2d') : null;
-
-        function renderPage(num) {
-            pageRendering = true;
-            pdfDoc.getPage(num).then(function (page) {
-                const viewport = page.getViewport({ scale: scale });
-                canvas.height = viewport.height;
-                canvas.width = viewport.width;
-                const renderContext = { canvasContext: ctx, viewport: viewport };
-                page.render(renderContext).promise.then(() => { pageRendering = false; });
-            });
-        }
-
-        async function viewDocument(filename) {
-            document.getElementById('pdfModal').style.display = 'block';
-            document.getElementById('loading').style.display = 'block';
-
-            try {
-                const response = await fetch('../utils/get_pdf_content.php?file=' + encodeURIComponent(filename));
-                if (!response.ok) throw new Error('Network error');
-                const json = await response.json();
-                if (json.error) throw new Error(json.error);
-
-                const binaryString = atob(json.content);
-                const bytes = new Uint8Array(binaryString.length);
-                for (let i = 0; i < binaryString.length; i++) bytes[i] = binaryString.charCodeAt(i);
-
-                pdfDoc = await pdfjsLib.getDocument({ data: bytes }).promise;
-                document.getElementById('loading').style.display = 'none';
-                renderPage(1);
-            } catch (e) {
-                document.getElementById('loading').innerText = 'Error: ' + e.message;
-            }
-        }
-        function closePdfModal() { document.getElementById('pdfModal').style.display = 'none'; }
-
-        document.addEventListener('click', function (e) {
-            if (e.target.closest('.btn-view-pdf')) {
-                const path = e.target.closest('.btn-view-pdf').getAttribute('data-pdf-path');
-                if (path) viewDocument(path);
-            }
-        });
-
-        window.onclick = function (e) {
-            if (e.target == document.getElementById('uploadModal')) document.getElementById('uploadModal').style.display = 'none';
-            if (e.target == document.getElementById('deleteModal')) document.getElementById('deleteModal').style.display = 'none';
-            if (e.target == document.getElementById('editTeacherNoteModal')) document.getElementById('editTeacherNoteModal').style.display = 'none';
-            if (e.target == document.getElementById('deleteTeacherNoteModal')) document.getElementById('deleteTeacherNoteModal').style.display = 'none';
-            if (e.target == document.getElementById('pdfModal')) closePdfModal();
-        }
-
-        // --- Form Scripts ---
-        <?php if ($view_action === 'add' || $view_action === 'edit'): ?>
-
-            function switchIdentityType(type) {
-                document.querySelectorAll('.identity-tab').forEach(t => t.classList.remove('active'));
-                document.querySelectorAll('.identity-section').forEach(s => s.classList.remove('active'));
-
-                // Find button with specific onclick text for simple matching
-                const btns = document.querySelectorAll('.identity-tab');
-                btns.forEach(b => {
-                    if (b.getAttribute('onclick').includes(type)) b.classList.add('active');
-                });
-
-                document.getElementById('identity-' + type).classList.add('active');
-            }
-
-            function updateTeacherInfo() {
-                const select = document.getElementById('teacher_id');
-                const selected = select.options[select.selectedIndex];
-                if (select.value) {
-                    document.getElementById('teacher_nip').value = selected.getAttribute('data-nip') || '';
-                    // Update Acknowledged By
-                    document.getElementById('acknowledged_by').value = selected.text.trim();
-                } else {
-                    document.getElementById('teacher_nip').value = '';
-                }
-            }
-
-            function updateStudentClass() {
-                const select = document.getElementById('student_name');
-                const selected = select.options[select.selectedIndex];
-                if (select.value) {
-                    document.getElementById('student_class').value = selected.getAttribute('data-class') || '';
-                    document.getElementById('acknowledged_by').value = selected.value;
-                }
-            }
-
-            function addActionRow(date = '', desc = '', parties = '', res = '') {
-                const tbody = document.getElementById('actionsTableBody');
-                const row = tbody.insertRow();
-                row.innerHTML = `
-                <td><input type="date" class="action-date" value="${date}"></td>
-                <td><textarea class="action-description" rows="1">${desc}</textarea></td>
-                <td><input type="text" class="action-parties" value="${parties}"></td>
-                <td><textarea class="action-result" rows="1">${res}</textarea></td>
-                <td><button type="button" class="btn btn-sm btn-danger" onclick="this.closest('tr').remove()"><i class="bi bi-trash"></i></button></td>
-            `;
-            }
-
-            function collectActionsData() {
-                const data = [];
-                document.querySelectorAll('#actionsTableBody tr').forEach(row => {
-                    data.push({
-                        date: row.querySelector('.action-date').value,
-                        description: row.querySelector('.action-description').value,
-                        parties: row.querySelector('.action-parties').value,
-                        result: row.querySelector('.action-result').value
-                    });
-                });
-                return JSON.stringify(data);
-            }
-
-            document.getElementById('recordForm').addEventListener('submit', function () {
-                document.getElementById('actions_data').value = collectActionsData();
-            });
-
-            // Init Data
-            document.addEventListener('DOMContentLoaded', function () {
-                const d = <?= json_encode($d) ?>;
-                if (d) {
-                    // Actions Table
-                    const actions = d.actions_data ? JSON.parse(d.actions_data) : [];
-                    if (actions.length > 0) actions.forEach(a => addActionRow(a.date, a.description, a.parties, a.result));
-                    else addActionRow();
-
-                    // Identity Tab Switch
-                    if (d.teacher_id) switchIdentityType('guru');
-                    else if (d.student_name) switchIdentityType('siswa');
-                    else if (d.staff_name) switchIdentityType('lainnya');
-                    else switchIdentityType('siswa'); // Default
-
-                    // Update info fields if NIP is empty (trigger onChange simulation)
-                    if (d.teacher_id && !d.teacher_nip) updateTeacherInfo();
-                } else {
-                    addActionRow();
-                }
-            });
-
-        <?php endif; ?>
-
-    </script>
+    <script src="js/admin_sidebar.js"></script>
+    <script src="js/admin_catatan_khusus.js"></script>
 </body>
 
 </html>
+
+

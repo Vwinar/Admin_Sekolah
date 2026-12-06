@@ -10,6 +10,26 @@ if (!isset($_SESSION['user_id']) || ($_SESSION['role'] != 'admin' && $_SESSION['
 
 // Handle rating and notes updates via AJAX
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+    $canAccessEntry = function (int $entryId, string $type) use ($pdo, $laporanPdo) {
+        if (($_SESSION['role'] ?? '') === 'admin') {
+            return true;
+        }
+        $guruClass = getGuruClass($_SESSION['user_id']);
+        if (!$guruClass) {
+            return false;
+        }
+        $tbl = ($type === 'literasi') ? 'literasi' : 'summaries';
+        $st = $pdo->prepare("SELECT user_id FROM {$tbl} WHERE id = ?");
+        $st->execute([$entryId]);
+        $ownerId = $st->fetchColumn();
+        if (!$ownerId) {
+            return false;
+        }
+        $stUser = $laporanPdo->prepare("SELECT assigned_class FROM users WHERE id = ?");
+        $stUser->execute([$ownerId]);
+        return $stUser->fetchColumn() === $guruClass;
+    };
+
     if ($_POST['action'] === 'update_rating') {
         header('Content-Type: application/json');
         $entry_id = filter_var($_POST['entry_id'], FILTER_VALIDATE_INT);
@@ -17,6 +37,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $type = $_POST['type']; // 'literasi' or 'summary'
 
         if ($entry_id && $rating >= 0 && $rating <= 5 && in_array($type, ['literasi', 'summary'])) {
+            if (!$canAccessEntry((int)$entry_id, $type)) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Akses ditolak untuk kelas lain']);
+                exit();
+            }
             try {
                 if ($type === 'literasi') {
                     $stmt = $pdo->prepare("UPDATE literasi SET rating = ? WHERE id = ?");
@@ -42,6 +67,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $type = $_POST['type']; // 'literasi' or 'summary'
 
         if ($entry_id && $rating >= 0 && $rating <= 5 && in_array($type, ['literasi', 'summary'])) {
+            if (!$canAccessEntry((int)$entry_id, $type)) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Akses ditolak untuk kelas lain']);
+                exit();
+            }
             try {
                 if ($type === 'literasi') {
                     $stmt = $pdo->prepare("UPDATE literasi SET rating = ?, notes = ? WHERE id = ?");
@@ -65,6 +95,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $type = $_POST['type']; // 'literasi' or 'summary'
 
         if ($entry_id && in_array($type, ['literasi', 'summary'])) {
+            if (!$canAccessEntry((int)$entry_id, $type)) {
+                http_response_code(403);
+                echo json_encode(['success' => false, 'message' => 'Akses ditolak untuk kelas lain']);
+                exit();
+            }
             try {
                 if ($type === 'literasi') {
                     $stmt = $pdo->prepare("DELETE FROM literasi WHERE id = ?");

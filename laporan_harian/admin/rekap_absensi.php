@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once '../config/db_connect.php';
 
 // Enable error reporting
@@ -18,6 +17,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         echo json_encode(['success' => false, 'error' => 'Unauthorized']);
         exit();
     }
+
+    $db->exec("CREATE TABLE IF NOT EXISTS tanggal_cetak (id INTEGER PRIMARY KEY CHECK (id = 1), tanggal TEXT)");
+    $db->exec("INSERT OR IGNORE INTO tanggal_cetak (id, tanggal) VALUES (1, '')");
 
     $tanggal = $_POST['tanggal'] ?? '';
     $stmt = $db->prepare("UPDATE tanggal_cetak SET tanggal = :tanggal WHERE id = 1");
@@ -134,7 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
 // Check admin role for page access
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit();
 }
 
@@ -212,7 +214,13 @@ if (!empty($current_tanggal_cetak)) {
 
 // Filters
 $month_filter = $_GET['month'] ?? date('Y-m');
-$jumlah_hari = $_GET['jumlah_hari'] ?? date('t', strtotime($month_filter));
+$prev_month = $_GET['prev_month'] ?? $month_filter;
+$days_in_month = (int) date('t', strtotime($month_filter . '-01'));
+if ($prev_month !== $month_filter) {
+    $jumlah_hari = $days_in_month;
+} else {
+    $jumlah_hari = min($days_in_month, max(1, intval($_GET['jumlah_hari'] ?? $days_in_month)));
+}
 
 $year = date('Y', strtotime($month_filter));
 $month_num_filter = date('m', strtotime($month_filter));
@@ -297,22 +305,37 @@ foreach ($records as $r) {
     }
 }
 
-// Apply Holidays
-for ($i = 1; $i <= 31; $i++) {
+// Track explicit records per user per date to avoid double-counting holidays/Sundays
+$user_recorded_dates = [];
+foreach ($records as $r) {
+    $user_recorded_dates[$r['username']][$r['date']] = true;
+}
+
+// Apply Automatic Sundays & Holidays
+$jumlah_hari_int = min($days_in_month, max(1, intval($jumlah_hari)));
+for ($i = 1; $i <= $jumlah_hari_int; $i++) {
     $d_str = sprintf('%04d-%02d-%02d', $year, $month_num_filter, $i);
-    if (isset($holidays[$d_str])) {
+    $is_sunday = (date('N', strtotime($d_str)) == 7);
+    $holiday_label = $holidays[$d_str] ?? ($is_sunday ? 'Ming' : null);
+
+    if ($holiday_label !== null) {
         foreach ($daily_summary as &$u) {
             if ($u['days'][$i]['jam_masuk'] === 'ABSEN') {
-                $u['days'][$i] = ['jam_masuk' => $holidays[$d_str], 'jam_pulang' => $holidays[$d_str]];
+                $u['days'][$i] = ['jam_masuk' => $holiday_label, 'jam_pulang' => $holiday_label];
             }
         }
+        unset($u);
     }
 }
 ksort($daily_summary);
 
 // Stats
 $summary = [];
-$on_time_threshold = strtotime('07:00:00');
+$waktuMasukSetting = $db->query("SELECT waktu_masuk FROM settings WHERE id = 1")->fetchColumn() ?: '07:00:00';
+if (strlen($waktuMasukSetting) === 5) {
+    $waktuMasukSetting .= ':00';
+}
+$on_time_threshold = strtotime($waktuMasukSetting);
 foreach ($guru_users as $user) {
     $summary[$user['username']] = [
         'name' => $user['full_name'] ?? $user['username'],
@@ -327,10 +350,41 @@ foreach ($records as $rec) {
     $u = $rec['username'];
     if (isset($summary[$u])) {
         if ($rec['type'] === 'absen') {
-            if (isset($rec['status']) && $rec['status'] === 'Libur') {
+            $is_libur = false;
+            if (isset($rec['status'])) {
+                $status_upper = strtoupper($rec['status']);
+                if (in_array($status_upper, ['LIBUR', 'PHBN', 'PHBS', 'PHPN', 'PHPS', 'MING']) || strpos($status_upper, 'LIBUR') !== false) {
+                    $is_libur = true;
+                }
+            }
+            if (isset($rec['keterangan'])) {
+                $ket_upper = strtoupper($rec['keterangan']);
+                if (in_array($ket_upper, ['LIBUR', 'PHBN', 'PHBS', 'PHPN', 'PHPS', 'MING']) 
+                    || strpos($ket_upper, 'PHBN') !== false 
+                    || strpos($ket_upper, 'PHBS') !== false 
+                    || strpos($ket_upper, 'PHPN') !== false 
+                    || strpos($ket_upper, 'PHPS') !== false 
+                    || strpos($ket_upper, 'MING') !== false 
+                    || strpos($ket_upper, 'LIBUR') !== false) {
+                    $is_libur = true;
+                }
+            }
+
+            if ($is_libur) {
                 $summary[$u]['libur']++;
                 continue;
             }
+
+            // Check for Izin inside attendance table
+            $is_izin = false;
+            if (isset($rec['status']) && strtoupper($rec['status']) === 'IZIN') {
+                $is_izin = true;
+            }
+            if ($is_izin) {
+                $summary[$u]['izin']++;
+                continue;
+            }
+
             if (!empty($rec['jam_masuk'])) {
                 if (strtotime($rec['jam_masuk']) <= $on_time_threshold)
                     $summary[$u]['tepat_waktu']++;
@@ -345,41 +399,181 @@ foreach ($records as $rec) {
     }
 }
 
+// Add automatic Sundays & virtual holidays to stats for any user having no explicit attendance record on those dates
+for ($i = 1; $i <= $jumlah_hari_int; $i++) {
+    $d_str = sprintf('%04d-%02d-%02d', $year, $month_num_filter, $i);
+    $is_sunday = (date('N', strtotime($d_str)) == 7);
+    $is_holiday_or_sunday = $is_sunday || isset($holidays[$d_str]);
+
+    if ($is_holiday_or_sunday) {
+        foreach ($guru_users as $username => $user) {
+            if (!isset($user_recorded_dates[$username][$d_str])) {
+                $summary[$username]['libur']++;
+            }
+        }
+    }
+}
+
 ?>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Rekap Absensi - Exact Copy</title>
+    <title>Rekap Absensi - <?= htmlspecialchars($school_name) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     colors: {
-                        black: '#1E293B',
-                        white: '#F9FAFB',
-                        success: '#A7F3D0',
-                        warning: '#FDE68A',
-                        secondary: '#E0E7FF',
-                        primary: '#BFDBFE',
-                        danger: '#FCA5A5',
-                        gray: { 100: '#F3F4F6' }
+                        brand: {
+                            50: '#e6f1f4',
+                            100: '#cce3e9',
+                            200: '#99c7d3',
+                            300: '#66abbd',
+                            400: '#3d8ea3',
+                            500: '#1b6c80',
+                            600: '#1b6c80',
+                            700: '#145363',
+                            800: '#131416',
+                            900: '#131416',
+                            950: '#0a0b0c',
+                        },
+                        slate: {
+                            50: '#f5f7f6',
+                            100: '#eff1f2',
+                            200: '#e4e7e9',
+                            300: '#cdced1',
+                            400: '#676b6e',
+                            500: '#595d60',
+                            600: '#45494c',
+                            700: '#2d3033',
+                            800: '#131416',
+                            900: '#131416',
+                        }
                     },
                     boxShadow: {
-                        card: '0 4px 6px -1px rgba(147, 197, 253, 0.5), 0 2px 4px -1px rgba(147, 197, 253, 0.3)',
-                        'card-hover': '0 10px 15px -3px rgba(147, 197, 253, 0.6), 0 4px 6px -2px rgba(147, 197, 253, 0.4)',
+                        'premium': 'none',
+                        'premium-hover': 'none',
+                        'glass': 'none',
                     }
                 }
             }
         }
     </script>
     <style>
+        :root {
+            --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+            --font-display: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: #f5f7f6;
+            color: #131416;
+        }
+
+        .font-display {
+            font-family: var(--font-display);
+        }
+
+        /* Flat surface card */
+        .glass-card {
+            background: #ffffff;
+            border: 1px solid #e4e7e9;
+        }
+
+        /* Custom Scrollbar for horizontal scrolling matrix table */
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 8px;
+            width: 8px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+
+        /* Tab Transition */
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+            animation: tabFadeIn 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        @keyframes tabFadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Screen Sticky Columns configuration for desktop view */
+        @media (min-width: 768px) {
+            .sticky-c1 {
+                position: sticky;
+                left: 0;
+                z-index: 10;
+                background-color: #ffffff !important;
+                width: 40px !important;
+                min-width: 40px !important;
+                max-width: 40px !important;
+            }
+            .sticky-c2 {
+                position: sticky;
+                left: 40px;
+                z-index: 10;
+                background-color: #ffffff !important;
+                width: 140px !important;
+                min-width: 140px !important;
+                max-width: 140px !important;
+                box-shadow: 4px 0 6px -4px rgba(0, 0, 0, 0.08);
+            }
+            .sticky-c3 {
+                position: sticky;
+                left: 180px;
+                z-index: 10;
+                background-color: #ffffff !important;
+                width: 50px !important;
+                min-width: 50px !important;
+                max-width: 50px !important;
+                box-shadow: 4px 0 6px -4px rgba(0, 0, 0, 0.12);
+            }
+
+            /* Hover background compatibility */
+            tr:hover .sticky-c1,
+            tr:hover .sticky-c2,
+            tr:hover .sticky-c3 {
+                background-color: #f1f5f9 !important;
+            }
+
+            th.sticky-c1,
+            th.sticky-c2,
+            th.sticky-c3 {
+                z-index: 20;
+                background-color: #f8fafc !important;
+            }
+        }
+
+        /* Print Override */
         @media print {
             @page {
                 size: A4 landscape;
@@ -393,8 +587,28 @@ foreach ($records as $rec) {
             body {
                 background: white !important;
                 -webkit-print-color-adjust: exact;
+                color: black !important;
                 padding: 0 !important;
                 margin: 0 !important;
+            }
+
+            /* Make sure only the active tab prints */
+            .tab-content {
+                display: none !important;
+            }
+            .tab-content.active {
+                display: block !important;
+            }
+
+            body, #app-layout, main, .print-container, .overflow-x-auto, .matrix-container {
+                overflow: visible !important;
+                height: auto !important;
+                min-height: 0 !important;
+                max-height: none !important;
+            }
+
+            #app-layout {
+                display: block !important;
             }
 
             .print-container {
@@ -402,35 +616,40 @@ foreach ($records as $rec) {
                 max-width: 100% !important;
                 border: none !important;
                 box-shadow: none !important;
+                background: white !important;
+                padding: 0 !important;
+                margin: 0 !important;
             }
 
             table {
                 width: 100% !important;
                 border-collapse: collapse !important;
                 font-size: 9px !important;
+                color: black !important;
             }
 
             th,
             td {
                 border: 1px solid black !important;
                 padding: 1px 2px !important;
+                background-color: transparent !important;
+                background: transparent !important;
+                color: black !important;
             }
 
             th {
-                background-color: transparent !important;
                 font-weight: bold !important;
                 text-align: center !important;
             }
 
-            /* Remove background colors for print */
-            tr,
-            td,
-            th {
-                background: transparent !important;
+            /* Clear cell colors on print */
+            .bg-slate-50, .bg-blue-50, .bg-emerald-50, .bg-amber-50, .bg-purple-50, .bg-rose-50,
+            .text-slate-400, .text-blue-600, .text-emerald-600, .text-amber-600, .text-purple-600, .text-rose-600, .text-rose-500 {
                 background-color: transparent !important;
+                background: transparent !important;
+                color: black !important;
             }
 
-            /* Print Header */
             .print-header {
                 display: block !important;
                 text-align: center;
@@ -461,568 +680,680 @@ foreach ($records as $rec) {
                 height: 0;
                 overflow: hidden;
             }
+
+            .sticky-c1,
+            .sticky-c2,
+            .sticky-c3 {
+                position: static !important;
+                box-shadow: none !important;
+                background-color: transparent !important;
+            }
+
+            .sticky-c1 {
+                width: 30px !important;
+                min-width: 30px !important;
+                max-width: 30px !important;
+            }
+
+            .sticky-c2 {
+                width: 160px !important;
+                min-width: 160px !important;
+                max-width: 160px !important;
+                white-space: normal !important;
+            }
+
+            .sticky-c3 {
+                width: 35px !important;
+                min-width: 35px !important;
+                max-width: 35px !important;
+            }
         }
 
-        .status-indicator {
-            display: inline-block;
-            padding: 0.25rem 0.65rem;
-            border-radius: 0.375rem;
-            font-size: 0.75rem;
+        /* Status Colors Helper (Screen Only) */
+        .status-abs {
+            background-color: #f1f5f9;
+            color: #94a3b8;
+            font-weight: 400;
+        }
+        .status-izin {
+            background-color: #eff6ff;
+            color: #2563eb;
             font-weight: 600;
+        }
+        .status-tepat {
+            background-color: #ecfdf5;
+            color: #059669;
+            font-weight: 600;
+        }
+        .status-lambat {
+            background-color: #fffbeb;
+            color: #d97706;
+            font-weight: 600;
+        }
+        .status-libur {
+            background-color: #e6f1f4;
+            color: #1b6c80;
+            font-weight: 500;
+        }
+
+        /* Desktop Sidebar Collapse Transitions */
+        @media (min-width: 768px) {
+            #sidebar-container {
+                transition: width 0.3s ease, padding 0.3s ease, opacity 0.3s ease;
+            }
+            .sidebar-hidden #sidebar-container {
+                width: 0 !important;
+                padding: 0 !important;
+                opacity: 0 !important;
+                overflow: hidden !important;
+            }
         }
     </style>
 </head>
 
-<body class="min-h-screen bg-white font-sans text-black">
-    <!-- Header -->
-    <header class="bg-black text-white shadow-md no-print">
-        <div class="max-w-7xl mx-auto px-4 py-3 sm:px-6 lg:px-8">
-            <div class="flex justify-between items-center">
-                <div class="flex items-center gap-3">
-                    <h1 class="text-xl font-bold">Rekap Absensi, <?= htmlspecialchars($fullname) ?></h1>
+<body class="min-h-screen font-sans text-slate-800 antialiased selection:bg-brand-500 selection:text-white">
+    <script>
+        // Pre-checking collapse state to avoid layout flashing
+        if (localStorage.getItem('sidebar-collapsed') === 'true') {
+            document.write('<style>@media (min-width: 768px) { #sidebar-container { width: 0 !important; padding: 0 !important; opacity: 0 !important; overflow: hidden !important; } }</style>');
+        }
+    </script>
+    <div class="min-h-screen flex flex-col md:flex-row" id="app-layout">
+        <!-- Sidebar Navigation (no-print) -->
+        <div id="sidebar-container" class="no-print bg-[#f5f7f6] text-[#131416] w-full md:w-[232px] p-4 md:min-h-screen z-20 flex flex-col justify-between flex-shrink-0 transition-all duration-200">
+            <div>
+                <!-- Brand Title -->
+                <div class="flex items-center justify-between md:justify-start md:space-x-2.5 mb-4 pb-3.5 border-b border-[#e4e7e9]">
+                    <div class="flex items-center space-x-2.5 min-w-0">
+                        <div class="w-7 h-7 rounded-md border border-[#1b6c80] flex items-center justify-center flex-shrink-0 text-[#1b6c80]">
+                            <i class="fas fa-calendar-check text-xs"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-sm font-semibold text-[#131416] truncate"><?= htmlspecialchars($school_name) ?></div>
+                            <div class="text-xs text-[#595d60]">Presensi Admin</div>
+                        </div>
+                    </div>
+                    <button class="md:hidden text-[#131416] focus:outline-none hover:bg-[#e8eceb] p-1.5 rounded-md border border-[#cdced1]" id="menu-toggle" aria-label="Buka menu">
+                        <i class="fas fa-bars"></i>
+                    </button>
                 </div>
-                <div class="flex items-center gap-3">
-                    <a href="admin_absensi.php"
-                        class="bg-white/10 hover:bg-white/20 text-white border border-white/20 py-1.5 px-3 rounded-md text-sm transition-all">Dashboard</a>
-                    <a href="../logout.php"
-                        class="bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 py-1.5 px-3 rounded-md text-sm transition-all">Logout</a>
-                </div>
+
+                <!-- Navigation List -->
+                <nav class="space-y-0.5 hidden md:block" id="sidebar-menu">
+                    <!-- User Profile Row -->
+                    <div class="flex items-center gap-2.5 px-2 py-2.5 mb-3 border-b border-[#e4e7e9]">
+                        <div class="w-8 h-8 rounded-full bg-[#e6f1f4] text-[#1b6c80] flex items-center justify-center text-xs font-semibold flex-shrink-0">
+                            <?= htmlspecialchars(strtoupper(substr($fullname, 0, 2))) ?>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-[13px] text-[#131416] truncate"><?= htmlspecialchars($fullname) ?></p>
+                            <p class="text-xs text-[#595d60]">Administrator</p>
+                        </div>
+                    </div>
+
+                    <div class="text-xs font-medium text-[#595d60] px-2.5 pt-1 pb-1.5">Absensi</div>
+
+                    <!-- Links -->
+                    <a href="admin_absensi.php" class="flex items-center space-x-2.5 px-2.5 py-2 hover:bg-[#e8eceb] rounded-md text-[#595d60] hover:text-[#131416] text-[13.5px] font-normal transition-colors">
+                        <i class="fas fa-table-columns text-xs w-4 text-center"></i>
+                        <span>Dashboard Absensi</span>
+                    </a>
+                    <a href="rekap_absensi.php"
+                        class="flex items-center space-x-2.5 px-2.5 py-2 bg-[#e8eceb] rounded-md text-[#131416] text-[13.5px] font-medium">
+                        <i class="fas fa-clipboard-list text-xs w-4 text-center text-[#1b6c80]"></i>
+                        <span>Rekap Absensi</span>
+                    </a>
+                    <a href="manage_guru_absensi.php"
+                        class="flex items-center space-x-2.5 px-2.5 py-2 hover:bg-[#e8eceb] rounded-md text-[#595d60] hover:text-[#131416] text-[13.5px] font-normal transition-colors">
+                        <i class="fas fa-users text-xs w-4 text-center"></i>
+                        <span>Kelola Guru</span>
+                    </a>
+                    <a href="settings_absensi.php"
+                        class="flex items-center space-x-2.5 px-2.5 py-2 hover:bg-[#e8eceb] rounded-md text-[#595d60] hover:text-[#131416] text-[13.5px] font-normal transition-colors">
+                        <i class="fas fa-sliders text-xs w-4 text-center"></i>
+                        <span>Pengaturan Presensi</span>
+                    </a>
+                </nav>
+            </div>
+
+            <!-- Sidebar Bottom Action -->
+            <div class="hidden md:block space-y-0.5 pt-4 border-t border-[#e4e7e9]" id="sidebar-bottom">
+                <a href="dashboard_admin.php"
+                    class="flex items-center space-x-2.5 px-2.5 py-2 hover:bg-[#e8eceb] rounded-md text-[#595d60] hover:text-[#131416] text-[13.5px] font-normal transition-colors">
+                    <i class="fas fa-arrow-left text-xs w-4 text-center"></i>
+                    <span>Kembali ke Admin</span>
+                </a>
+                <a href="../logout.php"
+                    class="flex items-center space-x-2.5 px-2.5 py-2 hover:bg-[#ffedea] rounded-md text-[#595d60] hover:text-[#831c1e] text-[13.5px] font-normal transition-colors">
+                    <i class="fas fa-right-from-bracket text-xs w-4 text-center"></i>
+                    <span>Keluar</span>
+                </a>
             </div>
         </div>
-    </header>
 
-    <main class="p-4 md:p-8">
-        <div class="max-w-7xl mx-auto space-y-6">
-            <!-- Filter -->
-            <div class="bg-white rounded-xl shadow-card p-4 no-print">
-                <h2 class="text-lg font-semibold mb-3 text-black">Filter Data</h2>
-                <form method="GET" class="flex flex-wrap items-end gap-3">
+        <!-- Main Content Area (White Framed Sheet) -->
+        <main class="flex-1 bg-white md:border md:border-[#e4e7e9] md:rounded-2xl md:my-2 md:mr-2 p-4 sm:p-6 lg:p-7 overflow-y-auto md:max-h-[calc(100vh-16px)] print-container">
+            <!-- Header Title Row (Screen Only) -->
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6 no-print">
+                <div class="flex items-start gap-3">
+                    <button id="desktop-sidebar-toggle" class="hidden md:flex items-center justify-center w-8 h-8 bg-white rounded-md border border-[#cdced1] hover:bg-[#f4f6f8] text-[#131416] transition-colors text-xs flex-shrink-0 mt-0.5" title="Toggle Sidebar" aria-label="Toggle Sidebar">
+                        <i class="fas fa-bars"></i>
+                    </button>
                     <div>
-                        <label class="block text-xs font-medium mb-1">Pilih Bulan</label>
-                        <input type="month" name="month" value="<?= htmlspecialchars($month_filter) ?>"
-                            class="border rounded px-2 py-1 text-sm bg-white text-black border-black">
+                        <h1 class="text-[22px] font-semibold text-[#131416] leading-snug tracking-tight">Rekap Absensi Guru</h1>
+                        <p class="text-[#595d60] text-[13.5px] mt-0.5">Periode <?= htmlspecialchars($formatted_month_year) ?> · Unduh laporan cetak bulanan dan telusuri tabulasi kehadiran.</p>
                     </div>
-                    <div>
-                        <label class="block text-xs font-medium mb-1">Jumlah Hari</label>
-                        <input type="number" name="jumlah_hari" value="<?= htmlspecialchars($jumlah_hari) ?>"
-                            class="border rounded px-2 py-1 text-sm w-20 bg-white text-black border-black">
-                    </div>
-                    <button type="submit"
-                        class="bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors">Filter</button>
-                    <button type="button" onclick="window.location.reload()"
-                        class="bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors">Refresh</button>
-                    <!-- Added Daily Recap Button -->
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
                     <a href="../utils/daily_recap.php"
-                        class="bg-green-50 text-green-600 border border-green-200 hover:bg-green-100 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors">Daily
-                        Recap</a>
+                        class="inline-flex items-center gap-1.5 bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors">
+                        <i class="fas fa-file-invoice text-xs text-[#595d60]"></i> Daily Recap
+                    </a>
                     <button type="button" id="selectPrintDateBtn"
-                        class="bg-orange-50 text-orange-600 border border-orange-200 hover:bg-orange-100 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors">Pilih
-                        Tanggal Cetak</button>
+                        class="inline-flex items-center gap-1.5 bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors">
+                        <i class="fas fa-calendar-day text-xs text-[#595d60]"></i> Tanggal Cetak
+                    </button>
                     <button type="button" onclick="window.print()"
-                        class="bg-purple-50 text-purple-600 border border-purple-200 hover:bg-purple-100 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors ml-auto">Print</button>
-                </form>
+                        class="inline-flex items-center gap-1.5 bg-[#131416] hover:bg-[#292c30] text-white px-3.5 py-1.5 rounded-md text-[13px] font-medium transition-colors">
+                        <i class="fas fa-print text-xs"></i> Cetak Laporan
+                    </button>
+                </div>
             </div>
-
-            <!-- Stats -->
-            <!-- Stats -->
+        <div class="space-y-6">
+            <!-- Divided KPI Strip (Screen Only — No colored icon boxes, tabular figures) -->
             <?php
             $tot_h = array_sum(array_column($summary, 'tepat_waktu'));
             $tot_t = array_sum(array_column($summary, 'terlambat'));
             $tot_i = array_sum(array_column($summary, 'izin'));
             $tot_l = array_sum(array_column($summary, 'libur'));
             ?>
-            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8 no-print">
-                <div class="bg-white p-4 rounded-xl shadow-card border-l-4 border-green-500">
-                    <p class="text-xs font-bold text-gray-600 uppercase tracking-wide">Tepat Waktu</p>
-                    <p class="text-3xl font-bold text-green-600 mt-1"><?= $tot_h ?></p>
+            <div class="grid grid-cols-2 lg:grid-cols-4 border border-[#e4e7e9] rounded-lg bg-white overflow-hidden no-print">
+                <div class="p-4 sm:p-5 border-b lg:border-b-0 border-r border-[#e4e7e9]">
+                    <p class="text-[13px] font-medium text-[#595d60]">Tepat waktu</p>
+                    <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5" style="font-variant-numeric:tabular-nums;"><?= $tot_h ?></p>
+                    <p class="text-xs text-[#1e7b4f] mt-1">Datang sebelum 07:00</p>
                 </div>
-                <div class="bg-white p-4 rounded-xl shadow-card border-l-4 border-yellow-500">
-                    <p class="text-xs font-bold text-gray-600 uppercase tracking-wide">Terlambat</p>
-                    <p class="text-3xl font-bold text-yellow-600 mt-1"><?= $tot_t ?></p>
+                <div class="p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-[#e4e7e9]">
+                    <p class="text-[13px] font-medium text-[#595d60]">Terlambat</p>
+                    <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5" style="font-variant-numeric:tabular-nums;"><?= $tot_t ?></p>
+                    <p class="text-xs text-[#92400e] mt-1">Datang setelah 07:00</p>
                 </div>
-                <div class="bg-white p-4 rounded-xl shadow-card border-l-4 border-blue-500">
-                    <p class="text-xs font-bold text-gray-600 uppercase tracking-wide">Izin</p>
-                    <p class="text-3xl font-bold text-blue-600 mt-1"><?= $tot_i ?></p>
+                <div class="p-4 sm:p-5 border-r border-[#e4e7e9]">
+                    <p class="text-[13px] font-medium text-[#595d60]">Izin disetujui</p>
+                    <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5" style="font-variant-numeric:tabular-nums;"><?= $tot_i ?></p>
+                    <p class="text-xs text-[#595d60] mt-1">Pengajuan izin aktif</p>
                 </div>
-                <div class="bg-white p-4 rounded-xl shadow-card border-l-4 border-purple-500">
-                    <p class="text-xs font-bold text-gray-600 uppercase tracking-wide">Libur</p>
-                    <p class="text-3xl font-bold text-purple-600 mt-1"><?= $tot_l ?></p>
+                <div class="p-4 sm:p-5">
+                    <p class="text-[13px] font-medium text-[#595d60]">Hari libur</p>
+                    <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5" style="font-variant-numeric:tabular-nums;"><?= $tot_l ?></p>
+                    <p class="text-xs text-[#595d60] mt-1">Minggu &amp; libur nasional</p>
                 </div>
             </div>
 
+            <!-- Filter Bar (Screen Only) -->
+            <form method="GET" class="flex flex-wrap items-end justify-between gap-4 pb-1 no-print">
+                <input type="hidden" name="prev_month" value="<?= htmlspecialchars($month_filter) ?>">
+                <div class="flex flex-wrap items-end gap-3">
+                    <div>
+                        <label class="block text-xs font-medium text-[#595d60] mb-1">Bulan</label>
+                        <input type="month" name="month" value="<?= htmlspecialchars($month_filter) ?>"
+                            class="h-[34px] px-3 bg-white border border-[#cdced1] rounded-md focus:outline-none focus:border-[#1b6c80] text-[13.5px] text-[#131416]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-[#595d60] mb-1">Jumlah hari</label>
+                        <input type="number" name="jumlah_hari" min="1" max="<?= $days_in_month ?>" value="<?= htmlspecialchars($jumlah_hari) ?>"
+                            class="h-[34px] w-24 px-3 bg-white border border-[#cdced1] rounded-md focus:outline-none focus:border-[#1b6c80] text-[13.5px] text-[#131416]" style="font-variant-numeric:tabular-nums;">
+                    </div>
+                    <button type="submit"
+                        class="inline-flex items-center gap-1.5 h-[34px] bg-[#131416] hover:bg-[#292c30] text-white px-3.5 rounded-md text-[13px] font-medium transition-colors">
+                        Terapkan
+                    </button>
+                    <button type="button" onclick="window.location.reload()"
+                        class="inline-flex items-center gap-1.5 h-[34px] bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 rounded-md text-[13px] font-medium transition-colors">
+                        Muat ulang
+                    </button>
+                </div>
+            </form>
 
+            <!-- Underline Tab Navigation (Screen Only) -->
+            <div class="flex items-center gap-6 border-b border-[#e4e7e9] overflow-x-auto no-print">
+                <button onclick="switchTab('matrix')" id="tab-btn-matrix"
+                    class="inline-flex items-center gap-2 py-2.5 text-sm font-semibold text-[#131416] border-b-2 border-[#1b6c80] -mb-px whitespace-nowrap transition-colors">
+                    Matrix Kalender
+                </button>
+                <button onclick="switchTab('ringkasan')" id="tab-btn-ringkasan"
+                    class="inline-flex items-center gap-2 py-2.5 text-sm font-normal text-[#595d60] hover:text-[#131416] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors">
+                    Ringkasan Statistik
+                </button>
+                <button onclick="switchTab('log')" id="tab-btn-log"
+                    class="inline-flex items-center gap-2 py-2.5 text-sm font-normal text-[#595d60] hover:text-[#131416] border-b-2 border-transparent -mb-px whitespace-nowrap transition-colors">
+                    Log Detail Absensi
+                </button>
+            </div>
 
-            <!-- Print Only Header (Hidden on Screen) -->
+            <!-- Print Header (Hidden on Screen) -->
             <div class="print-header hidden">
                 <h1>PEMERINTAH KABUPATEN LAMONGAN</h1>
                 <h1>DINAS PENDIDIKAN</h1>
                 <h2><?= htmlspecialchars(strtoupper($school_name)) ?></h2>
             </div>
 
-            <!-- Wide Summary Table -->
-            <div class="bg-white rounded-xl shadow-card overflow-hidden print-container">
-                <div class="px-4 py-3 border-b border-black">
-                    <h2 class="text-lg font-bold text-black">Rekap Detail Bulan
-                        <?= htmlspecialchars($formatted_month_year) ?>
-                    </h2>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="w-full border-collapse border border-black"
-                        style="font-family: Arial; font-size: 11px;">
-                        <thead>
-                            <tr>
-                                <th rowspan="3" class="border border-black p-1 w-6">No</th>
-                                <th rowspan="3" class="border border-black p-1 w-32 text-left">Nama Guru</th>
-                                <th rowspan="3" class="border border-black p-1 w-8">Ket</th>
-                                <th colspan="<?= intval($jumlah_hari) ?>" class="border border-black p-1 text-center">
-                                    Tanggal</th>
-                            </tr>
-                            <tr>
-                                <?php for ($d = 1; $d <= intval($jumlah_hari); $d++): ?>
-                                    <th class="border border-black p-0 text-center font-normal w-6"><?= $d ?></th>
-                                <?php endfor; ?>
-                            </tr>
-
-                        </thead>
-                        <tbody>
-                            <?php $no = 1;
-                            foreach ($daily_summary as $k => $u): ?>
-                                <tr>
-                                    <td rowspan="3" class="border border-black text-center"><?= $no++ ?></td>
-                                    <td class="border border-black text-left p-1 font-bold truncate max-w-[120px]"
-                                        title="<?= htmlspecialchars($u['name']) ?>"><?= htmlspecialchars($u['name']) ?></td>
-                                    <td class="border border-black text-center p-0.5 text-[10px]">DTG</td>
-                                    <?php for ($d = 1; $d <= intval($jumlah_hari); $d++):
-                                        $val = $u['days'][$d]['jam_masuk'] ?? 'ABSEN';
-                                        $disp = ($val !== 'ABSEN' && $val !== 'izin') ? substr($val, 0, 5) : ($val === 'izin' ? 'IZIN' : 'ABS');
-                                        // Handle overflow for print
-                                        if (strlen($disp) > 5)
-                                            $disp = substr($disp, 0, 4);
-                                        ?>
-                                        <td class="border border-black text-center p-0 text-[9px]">
-                                            <?= htmlspecialchars($disp) ?>
-                                        </td>
+            <!-- TAB 1: Matrix Calendar Table -->
+            <div id="tab-content-matrix" class="tab-content active print-container">
+                <div class="glass-card rounded-2xl overflow-hidden border border-slate-200 print-container">
+                    <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between no-print">
+                        <div>
+                            <h2 class="text-lg font-bold font-display text-slate-800">Matrix Kehadiran Bulanan</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Daftar kehadiran harian guru bulan <?= htmlspecialchars($formatted_month_year) ?></p>
+                        </div>
+                        <span class="px-3 py-1 bg-brand-50 text-brand-700 text-xs font-semibold rounded-lg border border-brand-200/50">Landscape Layout</span>
+                    </div>
+                    <div class="overflow-x-auto custom-scrollbar matrix-container">
+                        <table class="w-full border-collapse border border-slate-200 print-container" style="font-family: Arial, sans-serif; font-size: 11px;">
+                            <thead>
+                                <tr class="bg-slate-50">
+                                    <th rowspan="3" class="border border-slate-200 p-2 text-center text-slate-700 font-bold sticky-c1">No</th>
+                                    <th rowspan="3" class="border border-slate-200 p-2 text-left text-slate-700 font-bold sticky-c2">Nama Guru</th>
+                                    <th rowspan="3" class="border border-slate-200 p-2 text-center text-slate-700 font-bold sticky-c3">Ket</th>
+                                    <th colspan="<?= intval($jumlah_hari) ?>" class="border border-slate-200 p-2 text-center text-slate-700 font-bold tracking-wider uppercase">Tanggal</th>
+                                </tr>
+                                <tr class="bg-slate-50/50">
+                                    <?php for ($d = 1; $d <= intval($jumlah_hari); $d++): 
+                                        $d_str = sprintf('%04d-%02d-%02d', $year, $month_num_filter, $d);
+                                        $is_sun = (date('N', strtotime($d_str)) == 7);
+                                        $th_class = $is_sun 
+                                            ? 'border border-slate-200 p-1 text-center font-bold text-rose-600 bg-rose-50/60 w-8 min-w-[32px]' 
+                                            : 'border border-slate-200 p-1 text-center font-semibold text-slate-600 w-8 min-w-[32px]';
+                                    ?>
+                                        <th class="<?= $th_class ?>" title="<?= $is_sun ? 'Hari Minggu' : 'Tanggal ' . $d ?>">
+                                            <?= $d ?>
+                                            <?php if ($is_sun): ?>
+                                                <div class="text-[8px] font-normal leading-none text-rose-500 mt-0.5 no-print">Min</div>
+                                            <?php endif; ?>
+                                        </th>
                                     <?php endfor; ?>
                                 </tr>
-                                <tr>
-                                    <td class="border border-black text-left p-1 text-[10px]">
-                                        NIP. <?= htmlspecialchars($u['nip']) ?>
-                                    </td>
-                                    <td class="border border-black text-center p-0.5 text-[10px]">PLG</td>
-                                    <?php for ($d = 1; $d <= intval($jumlah_hari); $d++):
-                                        $val = $u['days'][$d]['jam_pulang'] ?? 'ABSEN';
-                                        $disp = ($val !== 'ABSEN' && $val !== 'izin') ? substr($val, 0, 5) : ($val === 'izin' ? 'IZIN' : 'ABS');
-                                        if (strlen($disp) > 5)
-                                            $disp = substr($disp, 0, 4);
-                                        ?>
-                                        <td class="border border-black text-center p-0 text-[9px]">
-                                            <?= htmlspecialchars($disp) ?>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <?php 
+                                $no = 1;
+                                if (!function_exists('getCellColorStyle')) {
+                                    function getCellColorStyle($val) {
+                                        if ($val === 'ABSEN' || $val === 'ABS') {
+                                            return 'status-abs text-slate-400 bg-slate-50/40 font-normal';
+                                        }
+                                        if ($val === 'izin' || $val === 'IZIN') {
+                                            return 'status-izin text-blue-600 bg-blue-50/50 font-semibold';
+                                        }
+                                        if (preg_match('/^\d{2}:\d{2}/', $val)) {
+                                            $time = strtotime($val);
+                                            $threshold = strtotime('07:00:00');
+                                            if ($time <= $threshold) {
+                                                return 'status-tepat text-emerald-600 bg-emerald-50/50 font-semibold';
+                                            } else {
+                                                return 'status-lambat text-amber-600 bg-amber-50/50 font-semibold';
+                                            }
+                                        }
+                                        // Holiday
+                                        return 'status-libur text-purple-600 bg-purple-50/50 font-medium';
+                                    }
+                                }
+                                
+                                foreach ($daily_summary as $k => $u): ?>
+                                    <tr class="hover:bg-slate-50 transition-colors group">
+                                        <!-- Row 1: Datang -->
+                                        <td rowspan="3" class="border border-slate-200 text-center text-slate-600 font-medium sticky-c1 group-hover:bg-slate-50"><?= $no++ ?></td>
+                                        <td class="border border-slate-200 text-left p-2 font-bold text-slate-800 truncate sticky-c2 group-hover:bg-slate-50" title="<?= htmlspecialchars($u['name']) ?>">
+                                            <?= htmlspecialchars($u['name']) ?>
                                         </td>
-                                    <?php endfor; ?>
-                                </tr>
-                                <tr>
-                                    <td class="border border-black p-0">&nbsp;</td>
-                                    <td class="border border-black text-center p-0 text-[9px]">TTD</td>
-                                    <?php for ($d = 1; $d <= intval($jumlah_hari); $d++): ?>
-                                        <td class="border border-black">&nbsp;</td><?php endfor; ?>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
+                                        <td class="border border-slate-200 text-center p-1 text-[10px] font-bold text-slate-500 bg-slate-50/30 sticky-c3 group-hover:bg-slate-50">DTG</td>
+                                        <?php for ($d = 1; $d <= intval($jumlah_hari); $d++):
+                                            $val = $u['days'][$d]['jam_masuk'] ?? 'ABSEN';
+                                            $disp = ($val !== 'ABSEN' && $val !== 'izin') ? substr($val, 0, 5) : ($val === 'izin' ? 'IZIN' : 'ABS');
+                                            if (strlen($disp) > 5) $disp = substr($disp, 0, 4);
+                                            $styleClass = getCellColorStyle($val);
+                                            ?>
+                                            <td class="border border-slate-200 text-center p-0.5 text-[9px] <?= $styleClass ?>">
+                                                <?= htmlspecialchars($disp) ?>
+                                            </td>
+                                        <?php endfor; ?>
+                                    </tr>
+                                    <tr class="hover:bg-slate-50 transition-colors group">
+                                        <!-- Row 2: Pulang -->
+                                        <td class="border border-slate-200 text-left p-2 text-[10px] text-slate-500 font-medium sticky-c2 group-hover:bg-slate-50">
+                                            NIP. <?= htmlspecialchars($u['nip']) ?>
+                                        </td>
+                                        <td class="border border-slate-200 text-center p-1 text-[10px] font-bold text-slate-500 bg-slate-50/30 sticky-c3 group-hover:bg-slate-50">PLG</td>
+                                        <?php for ($d = 1; $d <= intval($jumlah_hari); $d++):
+                                            $val = $u['days'][$d]['jam_pulang'] ?? 'ABSEN';
+                                            $disp = ($val !== 'ABSEN' && $val !== 'izin') ? substr($val, 0, 5) : ($val === 'izin' ? 'IZIN' : 'ABS');
+                                            if (strlen($disp) > 5) $disp = substr($disp, 0, 4);
+                                            $styleClass = getCellColorStyle($val);
+                                            ?>
+                                            <td class="border border-slate-200 text-center p-0.5 text-[9px] <?= $styleClass ?>">
+                                                <?= htmlspecialchars($disp) ?>
+                                            </td>
+                                        <?php endfor; ?>
+                                    </tr>
+                                    <tr class="hover:bg-slate-50 transition-colors group">
+                                        <!-- Row 3: Tanda Tangan -->
+                                        <td class="border border-slate-200 p-0 sticky-c2 group-hover:bg-slate-50">&nbsp;</td>
+                                        <td class="border border-slate-200 text-center p-1 text-[10px] font-bold text-slate-400 bg-slate-50/30 sticky-c3 group-hover:bg-slate-50">TTD</td>
+                                        <?php for ($d = 1; $d <= intval($jumlah_hari); $d++): ?>
+                                            <td class="border border-slate-200 bg-slate-50/10">&nbsp;</td>
+                                        <?php endfor; ?>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
-            </div>
 
-            <!-- Signature for Page 1 -->
-            <div class="hidden print:block mt-8">
-                <div class="flex justify-end w-full">
-                    <div class="mr-20 text-left text-[11px]">
-                        <p class="mb-1">Lamongan, <?= $formatted_tanggal_cetak ?></p>
-                        <p class="mb-8">Kepala Sekolah</p>
-                        <div class="h-10"></div>
-                        <p class="font-bold"><?= htmlspecialchars($fullname) ?></p>
-                        <p class="mt-0">NIP. <?= htmlspecialchars($admin_nip ?: '...........................') ?></p>
+                <!-- Signature Page 1 (Print Only) -->
+                <div class="hidden print:block mt-8">
+                    <div class="flex justify-end w-full">
+                        <div class="mr-16 text-left text-[11px]">
+                            <p class="mb-1">Lamongan, <?= $formatted_tanggal_cetak ?></p>
+                            <p class="mb-12">Kepala Sekolah</p>
+                            <p class="font-bold underline"><?= htmlspecialchars($fullname) ?></p>
+                            <p class="mt-0">NIP. <?= htmlspecialchars($admin_nip ?: '...........................') ?></p>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div class="page-break hidden print:block"></div>
-
-            <!-- Header for Page 2 -->
-            <div class="print-header hidden">
-                <h1>PEMERINTAH KABUPATEN LAMONGAN</h1>
-                <h1>DINAS PENDIDIKAN</h1>
-                <h2><?= htmlspecialchars(strtoupper($school_name)) ?></h2>
-            </div>
-
-            <!-- Rekap Detail Bulan Table -->
-            <div class="bg-white rounded-xl shadow-card overflow-hidden animate-fade-in">
-                <div class="px-6 py-4 border-b border-black">
-                    <h2 class="text-xl font-bold text-black">
-                        Rekap Detail Bulan <?= htmlspecialchars($formatted_month_year) ?>
-                    </h2>
+            <!-- TAB 2: Summary Table -->
+            <div id="tab-content-ringkasan" class="tab-content print-container">
+                <!-- Page Break For Print Output -->
+                <div class="page-break hidden print:block"></div>
+                <div class="print-header hidden">
+                    <h1>PEMERINTAH KABUPATEN LAMONGAN</h1>
+                    <h1>DINAS PENDIDIKAN</h1>
+                    <h2><?= htmlspecialchars(strtoupper($school_name)) ?></h2>
                 </div>
-                <div class="overflow-x-auto">
-                    <table id="summaryTable" class="min-w-full divide-y divide-black border border-black">
-                        <thead>
-                            <tr class="bg-white border-b border-black">
-                                <th scope="col"
-                                    class="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
-                                    No</th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-left text-xs font-medium text-black uppercase tracking-wider">
-                                    Nama Guru</th>
-                                <th scope="col"
-                                    class="px-3 py-3 text-center text-xs font-medium text-black uppercase tracking-wider">
-                                    Tepat Waktu
-                                </th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-center text-xs font-medium text-black uppercase tracking-wider">
-                                    Terlambat
-                                </th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-center text-xs font-medium text-black uppercase tracking-wider">
-                                    Izin
-                                </th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-center text-xs font-medium text-black uppercase tracking-wider">
-                                    Libur
-                                </th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-center text-xs font-medium text-black uppercase tracking-wider">
-                                    Tidak Absen
-                                </th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-center text-xs font-medium text-black uppercase tracking-wider">
-                                    Total
-                                </th>
-                                <th scope="col"
-                                    class="px-6 py-3 text-center text-xs font-medium text-black uppercase tracking-wider">
-                                    TTD</th>
-                            </tr>
-                        </thead>
-                        <tbody class="bg-white divide-y divide-black">
-                            <?php $no = 1; ?>
-                            <?php if (count($summary) === 0): ?>
-                                <tr>
-                                    <td colspan="8" class="px-6 py-4 text-center text-black italic">
-                                        <div class="flex flex-col items-center justify-center py-6">
-                                            <p>Tidak ada data rekap untuk bulan ini.</p>
-                                        </div>
-                                    </td>
+
+                <div class="glass-card rounded-2xl overflow-hidden border border-slate-200 print-container">
+                    <div class="px-6 py-4 border-b border-slate-100 no-print">
+                        <h2 class="text-lg font-bold font-display text-slate-800">Ringkasan Absensi Bulanan</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Total rekapitulasi kehadiran berdasarkan kategori bulan ini</p>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table id="summaryTable" class="min-w-full divide-y divide-slate-200 border-collapse border border-slate-200 print-container">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-700">
+                                    <th scope="col" class="border border-slate-200 px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider w-12">No</th>
+                                    <th scope="col" class="border border-slate-200 px-6 py-3.5 text-left text-xs font-bold uppercase tracking-wider">Nama Guru</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50/20">Tepat Waktu</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-amber-600 bg-amber-50/20">Terlambat</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50/20">Izin</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-purple-600 bg-purple-50/20">Libur</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-rose-500 bg-rose-50/15">Tidak Absen</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider font-display">Total</th>
+                                    <th scope="col" class="border border-slate-200 px-6 py-3.5 text-center text-xs font-bold uppercase tracking-wider w-40">TTD</th>
                                 </tr>
-                            <?php else: ?>
-                                <?php foreach ($summary as $user_key => $data): ?>
-                                    <?php
-                                    // Hitung tidak absen
-                                    $jumlah_hari_int = intval($jumlah_hari);
-                                    $tidak_absen = $jumlah_hari_int - $data['tepat_waktu'] - $data['terlambat'] - $data['izin'] - $data['libur'];
-                                    if ($tidak_absen < 0) {
-                                        $tidak_absen = 0;
-                                    }
-                                    $total = $jumlah_hari_int;
-                                    $nip = $data['nip'] ?? '-';
-                                    $name = $data['name'] ?? '-';
-                                    ?>
-                                    <tr class="hover:bg-gray-50 transition-colors">
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm text-black"><?= $no++ ?></td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-black text-left">
-                                            <?= htmlspecialchars($name) ?><br /><small class="text-xs text-gray-600">NIP:
-                                                <?= htmlspecialchars($nip) ?></small>
-                                        </td>
-                                        <td
-                                            class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-green-600 text-center">
-                                            <?= $data['tepat_waktu'] ?>
-                                        </td>
-                                        <td
-                                            class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-yellow-600 text-center">
-                                            <?= $data['terlambat'] ?>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-blue-600 text-center">
-                                            <?= $data['izin'] ?>
-                                        </td>
-                                        <td
-                                            class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-purple-600 text-center">
-                                            <?= $data['libur'] ?>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-gray-400 text-center">
-                                            <?= $tidak_absen ?>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-black text-center">
-                                            <?= $total ?>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap w-64">
-                                            <div class="border-b border-gray-400 w-12 mx-auto h-8"></div>
+                            </thead>
+                            <tbody class="bg-white divide-y divide-slate-100">
+                                <?php $no = 1; ?>
+                                <?php if (count($summary) === 0): ?>
+                                    <tr>
+                                        <td colspan="9" class="px-6 py-8 text-center text-slate-400 italic">
+                                            <div class="flex flex-col items-center justify-center py-6 gap-2">
+                                                <i class="fas fa-folder-open text-2xl text-slate-300"></i>
+                                                <p>Tidak ada data rekap untuk bulan ini.</p>
+                                            </div>
                                         </td>
                                     </tr>
-                                <?php endforeach; ?>
-                            <?php endif; ?>
-                        </tbody>
-                    </table>
+                                <?php else: ?>
+                                    <?php foreach ($summary as $user_key => $data): ?>
+                                        <?php
+                                        $jumlah_hari_int = intval($jumlah_hari);
+                                        $tidak_absen = $jumlah_hari_int - $data['tepat_waktu'] - $data['terlambat'] - $data['izin'] - $data['libur'];
+                                        if ($tidak_absen < 0) {
+                                            $tidak_absen = 0;
+                                        }
+                                        $total = $jumlah_hari_int;
+                                        $nip = $data['nip'] ?? '-';
+                                        $name = $data['name'] ?? '-';
+                                        ?>
+                                        <tr class="hover:bg-slate-50/80 transition-colors">
+                                            <td class="border border-slate-200 px-4 py-3 whitespace-nowrap text-sm text-center text-slate-500 font-medium"><?= $no++ ?></td>
+                                            <td class="border border-slate-200 px-6 py-3 whitespace-nowrap text-sm font-semibold text-slate-800 text-left">
+                                                <div class="font-medium text-slate-900"><?= htmlspecialchars($name) ?></div>
+                                                <div class="text-xs text-slate-400 mt-0.5">NIP: <?= htmlspecialchars($nip) ?></div>
+                                            </td>
+                                            <td class="border border-slate-200 px-3 py-3 whitespace-nowrap text-sm font-bold text-emerald-600 text-center bg-emerald-50/10">
+                                                <?= $data['tepat_waktu'] ?>
+                                            </td>
+                                            <td class="border border-slate-200 px-3 py-3 whitespace-nowrap text-sm font-bold text-amber-600 text-center bg-amber-50/10">
+                                                <?= $data['terlambat'] ?>
+                                            </td>
+                                            <td class="border border-slate-200 px-3 py-3 whitespace-nowrap text-sm font-bold text-blue-600 text-center bg-blue-50/10">
+                                                <?= $data['izin'] ?>
+                                            </td>
+                                            <td class="border border-slate-200 px-3 py-3 whitespace-nowrap text-sm font-bold text-purple-600 text-center bg-purple-50/10">
+                                                <?= $data['libur'] ?>
+                                            </td>
+                                            <td class="border border-slate-200 px-3 py-3 whitespace-nowrap text-sm font-bold text-rose-500 text-center bg-rose-50/5">
+                                                <?= $tidak_absen ?>
+                                            </td>
+                                            <td class="border border-slate-200 px-3 py-3 whitespace-nowrap text-sm font-bold text-slate-900 text-center">
+                                                <?= $total ?>
+                                            </td>
+                                            <td class="border border-slate-200 px-6 py-3 whitespace-nowrap text-center">
+                                                <div class="border-b border-slate-300 w-16 mx-auto h-7 no-print"></div>
+                                                <div class="hidden print:block">&nbsp;</div>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Signature Page 2 (Print Only) -->
+                <div class="hidden print:block mt-8">
+                    <div class="flex justify-end w-full">
+                        <div class="mr-16 text-left text-[11px]">
+                            <p class="mb-1">Lamongan, <?= $formatted_tanggal_cetak ?></p>
+                            <p class="mb-12">Kepala Sekolah</p>
+                            <p class="font-bold underline"><?= htmlspecialchars($fullname) ?></p>
+                            <p class="mt-0">NIP. <?= htmlspecialchars($admin_nip ?: '...........................') ?></p>
+                        </div>
+                    </div>
                 </div>
             </div>
 
-            <!-- Detail List Table (Visible on Desktop) -->
-            <div class="bg-white rounded-xl shadow-card overflow-hidden no-print hidden md:block">
-                <div class="px-6 py-4 border-b border-black">
-                    <h2 class="text-xl font-bold text-black">Data Absensi Detil</h2>
-                </div>
-                <div class="overflow-x-auto max-h-96 overflow-y-auto">
-                    <table class="min-w-full divide-y divide-black">
-                        <thead>
-                            <tr class="bg-white">
-                                <th class="px-6 py-3 text-left text-xs font-medium text-black uppercase">No</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-black uppercase">Nama Guru</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-black uppercase">Tanggal</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-black uppercase">Jam</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-black uppercase">Durasi</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-black uppercase">Status</th>
-                                <th class="px-6 py-3 text-left text-xs font-medium text-black uppercase">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-200">
-                            <?php foreach ($records as $idx => $r): ?>
-                                <tr class="hover:bg-gray-100 transition-colors">
-                                    <td class="px-6 py-4 text-sm text-black"><?= $idx + 1 ?></td>
-                                    <td class="px-6 py-4 text-sm text-black font-medium">
-                                        <?= htmlspecialchars($r['full_name']) ?><br>
-                                        <span class="text-xs text-gray-500">NIP: <?= htmlspecialchars($r['nip']) ?></span>
-                                    </td>
-                                    <td class="px-6 py-4 text-sm text-black"><?= htmlspecialchars($r['date']) ?></td>
-                                    <td class="px-6 py-4 text-sm text-black">
-                                        IN: <?= substr($r['jam_masuk'] ?? '', 0, 5) ?: '-' ?><br>
-                                        OUT: <?= substr($r['jam_pulang'] ?? '', 0, 5) ?: '-' ?>
-                                    </td>
-                                    <td class="px-6 py-4 text-sm text-black"><?= htmlspecialchars($r['durasi'] ?? '-') ?>
-                                    </td>
-                                    <td class="px-6 py-4 text-sm">
-                                        <?php
-                                        $s = $r['status'] ?? '-';
-                                        $cls = 'bg-gray-100 text-gray-800'; // Default soft gray
-                                        if ($s == 'Hadir')
-                                            $cls = 'bg-green-100 text-green-800 border border-green-200';
-                                        elseif ($s == 'Terlambat')
-                                            $cls = 'bg-yellow-100 text-yellow-800 border border-yellow-200';
-                                        elseif ($s == 'Izin' || $s == 'Sakit')
-                                            $cls = 'bg-blue-100 text-blue-800 border border-blue-200';
-                                        elseif ($s == 'Libur')
-                                            $cls = 'bg-purple-100 text-purple-800 border border-purple-200';
-                                        echo "<span class='status-indicator $cls'>$s</span>";
-                                        ?>
-                                    </td>
-                                    <td class="px-6 py-4 text-sm flex gap-2">
-                                        <button onclick='showDetailModal(<?= json_encode($r) ?>)'
-                                            class="bg-blue-50 text-blue-600 border border-blue-200 hover:bg-blue-100 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors">Detail</button>
-                                        <button onclick='confirmDelete(<?= json_encode($r) ?>)'
-                                            class="bg-red-50 text-red-600 border border-red-200 hover:bg-red-100 px-3 py-1.5 rounded-md text-xs font-semibold transition-colors">Hapus</button>
-                                    </td>
+            <!-- TAB 3: Log Detail Table (Screen Only) -->
+            <div id="tab-content-log" class="tab-content no-print">
+                <div class="glass-card rounded-2xl overflow-hidden border border-slate-200">
+                    <div class="p-6 border-b border-slate-100">
+                        <h2 class="text-lg font-bold font-display text-slate-800 mb-4">Log Riwayat Absensi Guru</h2>
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div class="relative max-w-md w-full">
+                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                                    <i class="fas fa-search text-sm"></i>
+                                </span>
+                                <input type="text" id="logSearchInput" placeholder="Cari nama guru atau NIP..." 
+                                    class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm transition-all font-medium">
+                            </div>
+                            <div class="text-xs text-slate-500 font-semibold bg-slate-100 py-1.5 px-3 rounded-lg border border-slate-200/50">
+                                Total Log: <span id="logCountText" class="font-bold text-slate-700"><?= count($records) ?></span> data
+                            </div>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto max-h-[500px] custom-scrollbar">
+                        <table class="min-w-full divide-y divide-slate-200">
+                            <thead class="bg-slate-50 sticky top-0 z-10">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 uppercase tracking-wider w-16">No</th>
+                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Nama Guru</th>
+                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Tanggal</th>
+                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Jam Masuk / Pulang</th>
+                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Durasi Kerja</th>
+                                    <th scope="col" class="px-6 py-3.5 class text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                                    <th scope="col" class="px-6 py-3.5 text-center text-xs font-bold text-slate-500 uppercase tracking-wider w-40">Aksi</th>
                                 </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
+                            </thead>
+                            <tbody id="logTableBody" class="bg-white divide-y divide-slate-100">
+                                <?php if (count($records) === 0): ?>
+                                    <tr>
+                                        <td colspan="7" class="px-6 py-12 text-center text-slate-400 italic">
+                                            <div class="flex flex-col items-center justify-center gap-2">
+                                                <i class="fas fa-folder-open text-2xl text-slate-300"></i>
+                                                <p>Tidak ada log absensi detil untuk bulan ini.</p>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php else: ?>
+                                    <?php foreach ($records as $idx => $r): ?>
+                                        <tr class="hover:bg-slate-50/50 transition-colors">
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-400 font-medium"><?= $idx + 1 ?></td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-800">
+                                                <div class="font-semibold text-slate-800 teacher-name"><?= htmlspecialchars($r['full_name']) ?></div>
+                                                <div class="text-xs text-slate-400 font-medium teacher-nip">NIP: <?= htmlspecialchars($r['nip']) ?></div>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-600 font-medium">
+                                                <i class="far fa-calendar mr-1.5 text-slate-400"></i><?= htmlspecialchars($r['date']) ?>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-700 font-medium">
+                                                <div class="flex items-center gap-2">
+                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-100">IN</span>
+                                                    <span><?= substr($r['jam_masuk'] ?? '', 0, 5) ?: '-' ?></span>
+                                                </div>
+                                                <div class="flex items-center gap-2 mt-1">
+                                                    <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 text-[10px] font-bold border border-rose-100">OUT</span>
+                                                    <span><?= substr($r['jam_pulang'] ?? '', 0, 5) ?: '-' ?></span>
+                                                </div>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-600 font-medium">
+                                                <i class="far fa-clock mr-1.5 text-slate-400"></i><?= htmlspecialchars($r['durasi'] ?? '-') ?>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                                <?php
+                                                $s = $r['status'] ?? '-';
+                                                $cls = 'bg-slate-50 text-slate-600 border border-slate-200/50';
+                                                if ($s == 'Hadir') {
+                                                    $cls = 'bg-emerald-50 text-emerald-700 border border-emerald-100';
+                                                } elseif ($s == 'Terlambat') {
+                                                    $cls = 'bg-amber-50 text-amber-700 border border-amber-100';
+                                                } elseif ($s == 'Izin' || $s == 'Sakit') {
+                                                    $cls = 'bg-blue-50 text-blue-700 border border-blue-100';
+                                                } elseif ($s == 'Libur') {
+                                                    $cls = 'bg-purple-50 text-purple-700 border border-purple-100';
+                                                }
+                                                ?>
+                                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold <?= $cls ?>">
+                                                    <span class="w-1.5 h-1.5 rounded-full mr-1.5 bg-current opacity-75"></span>
+                                                    <?= $s ?>
+                                                </span>
+                                            </td>
+                                            <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
+                                                <div class="inline-flex gap-2">
+                                                    <button onclick='showDetailModal(<?= json_encode($r) ?>)'
+                                                        class="inline-flex items-center gap-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200/50 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">
+                                                        <i class="fas fa-info-circle"></i> Detail
+                                                    </button>
+                                                    <button onclick='confirmDelete(<?= json_encode($r) ?>)'
+                                                        class="inline-flex items-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/50 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">
+                                                        <i class="fas fa-trash-alt"></i> Hapus
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                <?php endif; ?>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
         </div>
     </main>
+</div>
 
-    <!-- Modal Detail -->
-    <div id="detailModal" class="fixed inset-0 bg-black/70 hidden z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-lg max-w-3xl w-full p-6 space-y-4 relative max-h-[90vh] overflow-y-auto">
-            <button onclick="document.getElementById('detailModal').classList.add('hidden')"
-                class="absolute top-4 right-4 text-gray-500 hover:text-black">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <!-- Modal Detail (Screen Only) -->
+    <div id="detailModal" class="fixed inset-0 bg-slate-900/60 hidden z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-3xl w-full p-6 space-y-4 relative max-h-[90vh] overflow-y-auto border border-slate-200 transform transition-all duration-300 scale-95 opacity-0" id="detailModalContainer">
+            <button onclick="hideModal('detailModal')"
+                class="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all duration-200">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
             </button>
-            <h3 class="text-xl font-bold text-black border-b pb-2">Detail Absensi</h3>
-            <div id="modalContent" class="space-y-3 text-sm text-black">
-                <!-- Content injected via JS -->
+            <div class="flex items-center gap-2 border-b border-slate-100 pb-3">
+                <div class="p-2 bg-brand-50 rounded-lg text-brand-600">
+                    <i class="fas fa-id-card text-sm"></i>
+                </div>
+                <h3 class="text-lg font-bold font-display text-slate-800">Detail Absensi Guru</h3>
+            </div>
+            
+            <div id="modalContent" class="space-y-4">
+                <!-- Content injected via Javascript -->
             </div>
         </div>
     </div>
 
-    <!-- Modal Delete Confirmation -->
-    <div id="deleteModal" class="fixed inset-0 bg-black/70 hidden z-50 flex items-center justify-center p-4">
-        <div class="bg-white rounded-xl shadow-lg max-w-md w-full p-6 space-y-4 relative">
-            <h3 class="text-xl font-bold text-black border-b pb-2">Konfirmasi Hapus</h3>
-            <p class="text-black">Apakah Anda yakin ingin menghapus data absensi ini?</p>
-            <div id="deleteInfo" class="text-sm text-gray-600 bg-gray-100 p-2 rounded"></div>
-            <div class="flex justify-end gap-3 mt-4">
-                <button onclick="document.getElementById('deleteModal').classList.add('hidden')"
-                    class="px-4 py-2 border rounded hover:bg-gray-50">Batal</button>
+    <!-- Modal Delete Confirmation (Screen Only) -->
+    <div id="deleteModal" class="fixed inset-0 bg-slate-900/60 hidden z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 relative border border-slate-200 transform transition-all duration-300 scale-95 opacity-0" id="deleteModalContainer">
+            <div class="flex flex-col items-center text-center p-2">
+                <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center text-xl mb-3 border border-rose-100">
+                    <i class="fas fa-exclamation-triangle"></i>
+                </div>
+                <h3 class="text-lg font-bold font-display text-slate-800 border-none pb-0">Konfirmasi Hapus</h3>
+                <p class="text-sm text-slate-500 mt-2">Apakah Anda yakin ingin menghapus data absensi ini secara permanen? Data yang telah dihapus tidak dapat dipulihkan.</p>
+            </div>
+            
+            <div id="deleteInfo" class="text-xs text-slate-600 bg-slate-50 border border-slate-150 p-3.5 rounded-xl font-medium space-y-1"></div>
+            
+            <div class="flex justify-end gap-2.5 mt-4 pt-2">
+                <button onclick="hideModal('deleteModal')"
+                    class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 text-sm font-semibold transition-all">Batal</button>
                 <button id="confirmDeleteBtn"
-                    class="px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700">Hapus</button>
+                    class="px-5 py-2 bg-rose-600 text-white rounded-xl hover:bg-rose-700 text-sm font-semibold transition-all shadow-sm">Ya, Hapus</button>
             </div>
         </div>
     </div>
 
-    <!-- Footer Signature (Print) -->
-    <div class="hidden print:block mt-8">
-        <div class="flex justify-end w-full">
-            <div class="mr-20 text-left text-[11px]">
-                <p class="mb-1">Lamongan, <?= $formatted_tanggal_cetak ?></p>
-                <p class="mb-8">Kepala Sekolah</p>
-                <div class="h-10"></div>
-                <p class="font-bold"><?= htmlspecialchars($fullname) ?></p>
-                <p class="mt-0">NIP. <?= htmlspecialchars($admin_nip ?: '...........................') ?></p>
+    <!-- Modal for selecting print date (Screen Only) -->
+    <div id="printDateModal" class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center z-50 p-4 no-print">
+        <div class="bg-white p-6 rounded-2xl max-w-md w-full border border-slate-200 transform transition-all duration-300 scale-95 opacity-0" id="printDateModalContainer">
+            <div class="flex items-center gap-2 border-b border-slate-100 pb-3 mb-4">
+                <div class="p-2 bg-amber-50 rounded-lg text-amber-600">
+                    <i class="fas fa-calendar-day text-sm"></i>
+                </div>
+                <h3 class="text-base font-bold font-display text-slate-800">Atur Tanggal Cetak Laporan</h3>
             </div>
-        </div>
-    </div>
-
-    <!-- Modal for selecting print date -->
-    <div id="printDateModal"
-        class="fixed inset-0 bg-black bg-opacity-50 hidden flex items-center justify-center z-50 no-print">
-        <div class="bg-white p-6 rounded-lg shadow-lg max-w-md w-full mx-4">
-            <h3 class="text-lg font-semibold mb-4 text-black">Pilih Tanggal Cetak</h3>
-            <input type="date" id="printDateInput" class="w-full p-2 border border-gray-300 rounded mb-4">
+            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 pl-1">Pilih Tanggal</label>
+            <input type="date" id="printDateInput" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-medium mb-5">
             <div class="flex justify-end gap-2">
                 <button id="cancelPrintDateBtn"
-                    class="px-4 py-2 bg-gray-300 text-black rounded hover:bg-gray-400">Batal</button>
+                    class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 text-sm font-semibold transition-all">Batal</button>
                 <button id="confirmPrintDateBtn"
-                    class="px-4 py-2 bg-black text-white rounded hover:bg-gray-800">Konfirmasi</button>
+                    class="px-5 py-2 bg-brand-900 text-white rounded-xl hover:bg-brand-950 text-sm font-semibold transition-all">Simpan</button>
             </div>
         </div>
     </div>
 
-    <script>
-        function showDetailModal(data) {
-            const container = document.getElementById('modalContent');
+    <!-- Modal Image Preview (Popup Foto Full Screen) -->
+    <div id="imagePreviewModal" class="fixed inset-0 bg-slate-950/80 hidden z-[100] flex items-center justify-center p-4 no-print" onclick="hideModal('imagePreviewModal')">
+        <div class="relative max-w-3xl w-full flex flex-col items-center justify-center transform transition-all duration-300 scale-95 opacity-0" id="imagePreviewModalContainer" onclick="event.stopPropagation()">
+            <button onclick="hideModal('imagePreviewModal')" class="absolute -top-12 right-0 md:-right-4 text-white hover:text-slate-300 transition-colors p-2 text-2xl" title="Tutup">
+                <i class="fas fa-times"></i>
+            </button>
+            <img id="previewFullImage" src="" class="max-w-full max-h-[75vh] rounded-2xl object-contain shadow-2xl border border-white/10" alt="Preview Foto Full">
+            <p id="previewFullCaption" class="text-white text-xs font-semibold mt-4 tracking-wider text-center bg-slate-900/60 px-4 py-2 rounded-full border border-white/5 uppercase"></p>
+        </div>
+    </div>
 
-            // Fix photo paths - check if already contains '../'
-            const fotoMasukPath = data.foto_masuk ?
-                (data.foto_masuk.startsWith('../') ? data.foto_masuk : '../' + data.foto_masuk) : null;
-            const fotoPulangPath = data.foto_pulang ?
-                (data.foto_pulang.startsWith('../') ? data.foto_pulang : '../' + data.foto_pulang) : null;
-
-            // Create embedded map iframe if location exists
-            const mapHtml = data.lokasi_lat ?
-                `<iframe 
-                    width="100%" 
-                    height="250" 
-                    frameborder="0" 
-                    style="border:0; border-radius: 8px;" 
-                    src="https://maps.google.com/maps?q=${data.lokasi_lat},${data.lokasi_lng}&z=15&output=embed"
-                    allowfullscreen>
-                </iframe>`
-                : '<p class="text-gray-500 italic">Tidak ada data lokasi</p>';
-
-            const html = `
-                <div class="grid grid-cols-2 gap-3 mb-4">
-                    <div class="font-bold text-gray-700">Nama:</div><div class="text-gray-900">${data.full_name || data.username}</div>
-                    <div class="font-bold text-gray-700">NIP:</div><div class="text-gray-900">${data.nip}</div>
-                    <div class="font-bold text-gray-700">Tanggal:</div><div class="text-gray-900">${data.date}</div>
-                    <div class="font-bold text-gray-700">Status:</div><div class="text-gray-900">${data.status}</div>
-                    <div class="font-bold text-gray-700">Jam Masuk:</div><div class="text-gray-900">${data.jam_masuk ? data.jam_masuk.substring(0, 5) : '-'}</div>
-                    <div class="font-bold text-gray-700">Jam Pulang:</div><div class="text-gray-900">${data.jam_pulang ? data.jam_pulang.substring(0, 5) : '-'}</div>
-                    <div class="font-bold text-gray-700">Durasi:</div><div class="text-gray-900">${data.durasi || '-'}</div>
-                    <div class="font-bold text-gray-700">Jarak:</div><div class="text-gray-900">${data.jarak ? Math.round(data.jarak) + ' meter' : '-'}</div>
-                    <div class="font-bold text-gray-700">Keterangan:</div><div class="text-gray-900">${data.keterangan || '-'}</div>
-                </div>
-                
-                <div class="mb-4">
-                    <p class="font-bold text-gray-700 mb-2">Lokasi:</p>
-                    ${mapHtml}
-                </div>
-                
-                ${fotoMasukPath ? `
-                    <div class="mb-4">
-                        <p class="font-bold text-gray-700 mb-2">Foto Masuk:</p>
-                        <img src="${fotoMasukPath}" class="w-full max-w-md rounded-lg border shadow-sm" alt="Foto Masuk" 
-                            onload="console.log('Foto masuk loaded:', '${fotoMasukPath}')"
-                            onerror="console.error('Foto masuk failed:', '${fotoMasukPath}'); this.parentElement.innerHTML = '<p class=\\'text-red-500\\'>Foto tidak ditemukan: ${fotoMasukPath}</p>';">
-                    </div>
-                ` : '<div class="mb-4"><p class="text-gray-500 italic">Tidak ada foto masuk</p></div>'}
-                
-                ${fotoPulangPath ? `
-                    <div class="mb-4">
-                        <p class="font-bold text-gray-700 mb-2">Foto Pulang:</p>
-                        <img src="${fotoPulangPath}" class="w-full max-w-md rounded-lg border shadow-sm" alt="Foto Pulang" 
-                            onload="console.log('Foto pulang loaded:', '${fotoPulangPath}')"
-                            onerror="console.error('Foto pulang failed:', '${fotoPulangPath}'); this.parentElement.innerHTML = '<p class=\\'text-red-500\\'>Foto tidak ditemukan: ${fotoPulangPath}</p>';">
-                    </div>
-                ` : '<div class="mb-4"><p class="text-gray-500 italic">Tidak ada foto pulang</p></div>'}
-            `;
-            container.innerHTML = html;
-            document.getElementById('detailModal').classList.remove('hidden');
-        }
-
-        let recordToDelete = null;
-
-        function confirmDelete(data) {
-            recordToDelete = data;
-            const info = document.getElementById('deleteInfo');
-            info.innerHTML = `
-                <strong>${data.full_name}</strong><br>
-                Tanggal: ${data.date}<br>
-                Status: ${data.status}
-            `;
-            document.getElementById('deleteModal').classList.remove('hidden');
-        }
-
-        document.getElementById('confirmDeleteBtn').onclick = function () {
-            if (!recordToDelete) return;
-
-            const formData = new FormData();
-            formData.append('action', 'delete_record');
-            formData.append('date', recordToDelete.date);
-            formData.append('username', recordToDelete.username);
-            formData.append('type', recordToDelete.type); // 'absen' or 'izin'
-
-            fetch('rekap_absensi.php', {
-                method: 'POST',
-                body: formData
-            })
-                .then(response => response.json())
-                .then(res => {
-                    if (res.success) {
-                        location.reload();
-                    } else {
-                        alert('Gagal menghapus data');
-                    }
-                })
-                .catch(err => console.error(err));
-        };
-
-        // Tanggal Cetak functionality
-        const tanggalCetak = '<?= htmlspecialchars($current_tanggal_cetak) ?>';
-
-        document.getElementById('selectPrintDateBtn').addEventListener('click', function () {
-            document.getElementById('printDateModal').classList.remove('hidden');
-            document.getElementById('printDateInput').value = tanggalCetak;
-        });
-
-        document.getElementById('cancelPrintDateBtn').addEventListener('click', function () {
-            document.getElementById('printDateModal').classList.add('hidden');
-        });
-
-        document.getElementById('confirmPrintDateBtn').addEventListener('click', function () {
-            const selectedDate = document.getElementById('printDateInput').value;
-            if (selectedDate) {
-                fetch('rekap_absensi.php', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
-                    body: 'action=save_tanggal_cetak&tanggal=' + encodeURIComponent(selectedDate)
-                })
-                    .then(response => response.json())
-                    .then(data => {
-                        if (data.success) {
-                            alert('Tanggal cetak berhasil disimpan!');
-                            location.reload();
-                        } else {
-                            alert('Gagal menyimpan tanggal cetak');
-                        }
-                    })
-                    .catch(err => {
-                        console.error(err);
-                        alert('Terjadi kesalahan');
-                    });
-            }
-            document.getElementById('printDateModal').classList.add('hidden');
-        });
-    </script>
-
+    <!-- Javascript Handlers -->
+    <script>window.tanggalCetak = '<?= htmlspecialchars($current_tanggal_cetak) ?>';</script>
+    <script src="js/admin_absensi.js"></script>
+    <script src="js/admin_rekap_absensi.js?v=<?= filemtime(__DIR__ . '/js/admin_rekap_absensi.js') ?>"></script>
 </body>
 
 </html>
+
+

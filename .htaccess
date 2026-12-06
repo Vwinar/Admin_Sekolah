@@ -2,11 +2,26 @@
 Options -Indexes
 RewriteEngine On
 
-# Protect htaccess
+# Protect htaccess and sensitive database/log files
 <Files .htaccess>
-    Order Allow,Deny
-    Deny from all
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order Allow,Deny
+        Deny from all
+    </IfModule>
 </Files>
+
+<FilesMatch "\.(db|sqlite|sqlite3|sql|log|bak)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order Allow,Deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
 
 # Custom error pages
 ErrorDocument 404 /404.html

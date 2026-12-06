@@ -4,7 +4,7 @@ require_once '../config/db_connect.php';
 
 // Auth Check
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -49,28 +49,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $notes = $_POST['notes'] ?? '';
 
         $photo_path = '';
+        $upload_ok = true;
         if (isset($_FILES['photo']) && $_FILES['photo']['error'] === UPLOAD_ERR_OK) {
-            $uploadDir = '../uploads/rooms/';
-            if (!is_dir($uploadDir))
-                mkdir($uploadDir, 0777, true);
-            $fileName = time() . '_' . basename($_FILES['photo']['name']);
-            move_uploaded_file($_FILES['photo']['tmp_name'], $uploadDir . $fileName);
-            $photo_path = $uploadDir . $fileName;
+            $check = validate_uploaded_image($_FILES['photo'], (int)(1.5 * 1024 * 1024), ['jpg', 'jpeg', 'png', 'webp', 'gif']);
+            if (!$check['ok']) {
+                $msg = "Gagal: " . $check['error'];
+                $msgType = 'error';
+                $upload_ok = false;
+            } else {
+                $uploadDir = '../uploads/rooms/';
+                if (!is_dir($uploadDir))
+                    mkdir($uploadDir, 0777, true);
+                $fileName = time() . '_' . uniqid() . '.' . $check['ext'];
+                if (move_uploaded_file($_FILES['photo']['tmp_name'], $uploadDir . $fileName)) {
+                    $photo_path = $uploadDir . $fileName;
+                } else {
+                    $msg = "Gagal: Gagal mengunggah foto.";
+                    $msgType = 'error';
+                    $upload_ok = false;
+                }
+            }
         } elseif ($action === 'edit_room' && isset($_POST['existing_photo'])) {
             $photo_path = $_POST['existing_photo'];
         }
 
-        if ($action === 'add_room') {
-            $stmt = $db->prepare("INSERT INTO school_rooms (name, category, area, condition, pic, photo_path, notes) VALUES (?, ?, ?, ?, ?, ?, ?)");
-            $stmt->execute([$name, $category, $area, $condition, $pic, $photo_path, $notes]);
-            $msg = "Ruangan berhasil ditambahkan.";
-        } else {
-            $id = $_POST['id'];
-            $stmt = $db->prepare("UPDATE school_rooms SET name=?, category=?, area=?, condition=?, pic=?, photo_path=?, notes=? WHERE id=?");
-            $stmt->execute([$name, $category, $area, $condition, $pic, $photo_path, $notes, $id]);
-            $msg = "Data ruangan berhasil diperbarui.";
+        if ($upload_ok) {
+            if ($action === 'add_room') {
+                $stmt = $db->prepare("INSERT INTO school_rooms (name, category, area, condition, pic, photo_path, notes) VALUES (?, ?, ?, ?, ?, ?, ?)");
+                $stmt->execute([$name, $category, $area, $condition, $pic, $photo_path, $notes]);
+                $msg = "Ruangan berhasil ditambahkan.";
+            } else {
+                $id = $_POST['id'] ?? 0;
+                $stmt = $db->prepare("UPDATE school_rooms SET name=?, category=?, area=?, condition=?, pic=?, photo_path=?, notes=? WHERE id=?");
+                $stmt->execute([$name, $category, $area, $condition, $pic, $photo_path, $notes, $id]);
+                $msg = "Data ruangan berhasil diperbarui.";
+            }
+            $msgType = 'success';
         }
-        $msgType = 'success';
     } elseif ($action === 'delete_room') {
         $id = $_POST['id'];
         $stmt = $db->prepare("DELETE FROM school_rooms WHERE id = ?");
@@ -97,18 +112,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } elseif ($action === 'upload_doc') {
         // Handle Master Plan Documents
         if (isset($_FILES['file_upload']) && $_FILES['file_upload']['error'] === UPLOAD_ERR_OK) {
-            $title = $_POST['title'];
-            $desc = $_POST['description'];
-            $uploadDir = '../uploads/administrasi/';
-            if (!is_dir($uploadDir))
-                mkdir($uploadDir, 0777, true);
-            $fileName = time() . '_' . basename($_FILES['file_upload']['name']);
-            move_uploaded_file($_FILES['file_upload']['tmp_name'], $uploadDir . $fileName);
-
-            $stmt = $db->prepare("INSERT INTO school_documents (type, title, description, file_path) VALUES ('master_plan', ?, ?, ?)");
-            $stmt->execute([$title, $desc, $uploadDir . $fileName]);
-            $msg = "Dokumen berhasil diunggah.";
-            $msgType = 'success';
+            if ($_FILES['file_upload']['size'] > 1.5 * 1024 * 1024) {
+                $msg = "Gagal: Ukuran file dokumen maksimal adalah 1.5 MB.";
+                $msgType = 'error';
+            } else {
+                $file_extension = strtolower(pathinfo($_FILES["file_upload"]["name"], PATHINFO_EXTENSION));
+                $allowed = ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'gif'];
+                if (!in_array($file_extension, $allowed)) {
+                    $msg = "Gagal: File harus berformat PDF atau Gambar (JPG, PNG, WEBP).";
+                    $msgType = 'error';
+                } else {
+                    $title = $_POST['title'];
+                    $desc = $_POST['description'];
+                    $uploadDir = '../uploads/administrasi/';
+                    if (!is_dir($uploadDir))
+                        mkdir($uploadDir, 0777, true);
+                    $fileName = time() . '_' . basename($_FILES['file_upload']['name']);
+                    if (move_uploaded_file($_FILES['file_upload']['tmp_name'], $uploadDir . $fileName)) {
+                        $stmt = $db->prepare("INSERT INTO school_documents (type, title, description, file_path) VALUES ('master_plan', ?, ?, ?)");
+                        $stmt->execute([$title, $desc, $uploadDir . $fileName]);
+                        $msg = "Dokumen berhasil diunggah.";
+                        $msgType = 'success';
+                    } else {
+                        $msg = "Gagal: Gagal mengunggah file.";
+                        $msgType = 'error';
+                    }
+                }
+            }
+        } else {
+            $msg = "Gagal: Pilih file terlebih dahulu.";
+            $msgType = 'error';
         }
     } elseif ($action === 'delete_doc') {
         $id = $_POST['id'];
@@ -297,7 +330,7 @@ if (isset($_GET['room_id'])) {
                 <?php if ($msg): ?>
                     <div
                         style="background: <?= $msgType === 'success' ? '#d1fae5' : '#fee2e2' ?>; color: <?= $msgType === 'success' ? '#065f46' : '#991b1b' ?>; padding: 1rem; border-radius: 8px; margin-bottom: 1.5rem;">
-                        <?= $msg ?>
+                        <?= htmlspecialchars($msg) ?>
                     </div>
                 <?php endif; ?>
 
@@ -679,59 +712,12 @@ if (isset($_GET['room_id'])) {
         </div>
     </div>
 
-    <script>
-        function switchTab(tabName) {
-            document.getElementById('tab-rooms').style.display = 'none';
-            document.getElementById('tab-documents').style.display = 'none';
-            document.querySelectorAll('.nav-tab').forEach(el => el.classList.remove('active'));
-
-            document.getElementById('tab-' + tabName).style.display = 'block';
-            event.target.classList.add('active');
-        }
-
-        function openRoomModal(mode, data = null) {
-            document.getElementById('roomModal').style.display = 'block';
-            if (mode === 'add') {
-                document.getElementById('roomModalTitle').innerText = 'Tambah Ruangan';
-                document.getElementById('roomAction').value = 'add_room';
-                document.getElementById('roomId').value = '';
-                document.getElementById('roomName').value = '';
-                document.getElementById('roomPic').value = '';
-                document.getElementById('roomNotes').value = '';
-            } else {
-                document.getElementById('roomModalTitle').innerText = 'Edit Ruangan';
-                document.getElementById('roomAction').value = 'edit_room';
-                document.getElementById('roomId').value = data.id;
-                document.getElementById('roomName').value = data.name;
-                document.getElementById('roomCategory').value = data.category;
-                document.getElementById('roomArea').value = data.area;
-                document.getElementById('roomCondition').value = data.condition;
-                document.getElementById('roomPic').value = data.pic;
-                document.getElementById('roomNotes').value = data.notes;
-                document.getElementById('existingPhoto').value = data.photo_path;
-            }
-        }
-
-        function openNeedModal() {
-            document.getElementById('needModal').style.display = 'block';
-        }
-
-        function openDocModal() {
-            document.getElementById('docModal').style.display = 'block';
-        }
-
-        // Close modals when clicking outside
-        window.onclick = function (event) {
-            if (event.target.classList.contains('modal')) {
-                event.target.style.display = "none";
-            }
-        }
-
-        <?php if (!isset($_GET['room_id'])): ?>
-            // Default select Rooms tab
-            // Already handled by HTML logic
-        <?php endif; ?>
-    </script>
+    <!-- Sidebar & Master Plan Scripts -->
+    <script src="js/admin_sidebar.js"></script>
+    <script src="js/admin_master_plan.js"></script>
 </body>
 
 </html>
+
+
+

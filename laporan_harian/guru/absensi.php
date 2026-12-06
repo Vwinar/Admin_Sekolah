@@ -4,7 +4,7 @@ require_once '../config/db_connect.php';
 session_start();
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'guru') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -13,9 +13,19 @@ $user_id = $_SESSION['user_id'];
 $fullname = $_SESSION['full_name'];
 $role = $_SESSION['role'];
 
+// Fetch Face Descriptor
+$stmtUser = $db->prepare("SELECT face_descriptor, pending_face_descriptor FROM users WHERE id = ?");
+$stmtUser->execute([$user_id]);
+$userData = $stmtUser->fetch();
+$registered_face_descriptor = $userData['face_descriptor'] ?? '';
+$pending_face_descriptor = $userData['pending_face_descriptor'] ?? '';
+
 // Include Attendance Core Logic (handles DB interactions, auto-pulang, etc.)
 // This file sets variables like $date, $time, $late, $success, $error, $disable_absen_masuk, etc.
 require_once '../utils/attendance_logic.php';
+
+// Status wajib foto kamera dari pengaturan sekolah
+$is_wajib_foto = ($settings['wajib_foto'] ?? 0) == 1;
 
 // ADAPTER: Ensure variables match what user_home.php HTML expects
 $month_filter = date('Y-m');
@@ -62,7 +72,7 @@ $action_type = $_SESSION['action_type'] ?? '';
 $disable_absen_masuk_tab = false;
 $disable_absen_pulang_tab = true;
 $disable_izin_tab = false;
-$disable_rekap_tab = true;
+$disable_rekap_tab = false; // Always allow Rekap
 $izin_success = false;
 $izin_submitted = ($izin_exists ?? false);
 
@@ -86,11 +96,11 @@ if ($izin_exists) {
     $disable_rekap_tab = false;
 } elseif (!$disable_absen_masuk && !$disable_absen_pulang && !$izin_submitted) {
     $disable_absen_pulang_tab = true;
-    $disable_rekap_tab = true;
+    $disable_rekap_tab = false;
 } elseif ($disable_absen_masuk && !$disable_absen_pulang && !$izin_submitted) {
     $disable_absen_masuk_tab = true;
     $disable_izin_tab = true;
-    $disable_rekap_tab = true;
+    $disable_rekap_tab = false;
     $disable_absen_pulang_tab = false;
 } elseif ($disable_absen_pulang || $izin_submitted) {
     $disable_absen_pulang_tab = true;
@@ -117,27 +127,38 @@ if ($izin_exists)
     <script src="https://unpkg.com/leaflet@1.9.3/dist/leaflet.js"></script>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.3/dist/leaflet.css" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <!-- Load face-api.js from CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"></script>
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     colors: {
-                        primary: '#3b82f6',
-                        secondary: '#1e40af',
-                        danger: '#ef4444',
-                        success: '#10b981',
-                        warning: '#f59e0b',
+                        primary: '#1b6c80',
+                        secondary: '#145363',
+                        dark: '#131416',
+                        cardBackground: '#ffffff',
+                        success: '#1e7b4f',
+                        danger: '#c4242a',
+                        warning: '#92400e',
+                        info: '#1b6c80',
+                    },
+                    borderRadius: {
+                        'xl': '1rem',
+                        '2xl': '1.5rem',
+                        '3xl': '2rem',
                     }
                 }
             }
         }
     </script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
 
         body {
-            font-family: 'Poppins', sans-serif;
+            font-family: 'Plus Jakarta Sans', sans-serif;
             background-color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
         }
 
         .no-scrollbar::-webkit-scrollbar {
@@ -149,157 +170,115 @@ if ($izin_exists)
             scrollbar-width: none;
         }
 
-        .card {
-            border-radius: 12px;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-            transition: all 0.3s ease;
+        /* Flat Header */
+        .glass-header {
+            background: #ffffff;
+            border-bottom: 1px solid #e4e7e9;
         }
 
-        .card:hover {
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        /* iOS style Segmented Control */
+        .tab-segmented-container {
+            background-color: #f1f5f9;
+            padding: 4px;
+            border-radius: 9999px;
+            position: relative;
         }
 
-        .btn {
-            transition: all 0.3s ease;
-            border-radius: 8px;
-            font-weight: 500;
+        .tab-segment {
+            position: relative;
+            z-index: 10;
+            font-weight: 600;
+            font-size: 0.825rem;
+            transition: color 0.3s ease;
         }
 
-        .btn-primary {
-            background-color: #3b82f6;
+        .tab-segment.active {
+            color: #1b6c80;
         }
 
-        .btn-primary:hover {
-            background-color: #2563eb;
+        .glow-success {
+            border-color: #1e7b4f;
         }
 
-        .btn-danger {
-            background-color: #ef4444;
+        .glow-danger {
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.2);
         }
 
-        .btn-danger:hover {
-            background-color: #dc2626;
+        /* Map styling */
+        .map-container {
+            height: 280px;
+            border-radius: 1rem;
+            overflow: hidden;
+            box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.05);
+            border: 1px solid #e2e8f0;
         }
 
+        /* Toast slide in/out */
         .toast {
             position: fixed;
             top: 20px;
-            right: 20px;
+            left: 50%;
+            transform: translateX(-50%);
             z-index: 100000;
-            animation: slideIn 0.5s forwards, fadeOut 0.5s 3s forwards;
+            width: calc(100% - 32px);
+            max-width: 400px;
+            animation: slideDownFade 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards, slideUpFade 0.4s cubic-bezier(0.16, 1, 0.3, 1) 3.5s forwards;
+            pointer-events: none;
         }
 
-        @keyframes slideIn {
+        .toast > div {
+            pointer-events: auto;
+        }
+
+        @keyframes slideDownFade {
             from {
-                transform: translateX(100%);
+                transform: translate(-50%, -30px);
                 opacity: 0;
             }
 
             to {
-                transform: translateX(0);
+                transform: translate(-50%, 0);
                 opacity: 1;
             }
         }
 
-        @keyframes fadeOut {
+        @keyframes slideUpFade {
             from {
+                transform: translate(-50%, 0);
                 opacity: 1;
             }
 
             to {
+                transform: translate(-50%, -30px);
                 opacity: 0;
             }
         }
 
-        .tab-active {
-            border-bottom: 3px solid #3b82f6;
-            color: #3b82f6;
-            font-weight: 600;
+        /* Circular Photo Input */
+        .camera-trigger {
+            border: 2px dashed #cbd5e1;
+            transition: all 0.2s ease;
         }
 
-        .map-container {
-            height: 300px;
-            border-radius: 12px;
-            overflow: hidden;
-        }
-
-        .loading-spinner {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(0, 0, 0, 0.5);
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            z-index: 9999;
-        }
-
-        .spinner-content {
-            background: white;
-            padding: 20px;
-            border-radius: 12px;
-            text-align: center;
-            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-        }
-
-        .spinner {
-            border: 4px solid #f3f3f3;
-            border-top: 4px solid #3b82f6;
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            animation: spin 1s linear infinite;
-            margin: 0 auto 10px;
-        }
-
-        @keyframes spin {
-            0% {
-                transform: rotate(0deg);
-            }
-
-            100% {
-                transform: rotate(360deg);
-            }
-        }
-
-        @media (max-width: 640px) {
-            .mobile-flex-col {
-                flex-direction: column;
-            }
-
-            .mobile-w-full {
-                width: 100% !important;
-            }
-
-            .map-container {
-                height: 250px;
-            }
+        .camera-trigger:hover {
+            border-color: #6366f1;
+            background-color: #eef2ff;
         }
     </style>
 </head>
 
-<body class="min-h-screen">
-    <!-- Loading Spinner -->
-    <div id="loadingSpinner" class="loading-spinner hidden">
-        <div class="spinner-content">
-            <div class="spinner"></div>
-            <p class="text-gray-700 font-medium">Memproses...</p>
-        </div>
-    </div>
+<body class="bg-slate-50 min-h-screen flex flex-col">
 
-    <!-- Notification Toast at the top -->
+    <!-- Toast Notification Area -->
     <?php if ($error): ?>
         <div class="toast">
-            <div class="bg-red-100 border-l-4 border-red-500 text-red-700 p-4">
-                <div class="flex items-center">
-                    <div class="flex-shrink-0">
-                        <i class="fas fa-exclamation-circle text-red-500"></i>
-                    </div>
-                    <div class="ml-3">
-                        <p class="text-sm"><?= htmlspecialchars($error) ?></p>
-                    </div>
+            <div class="bg-rose-50 border border-rose-200 rounded-lg shadow-xl p-4 flex items-center gap-3">
+                <div class="w-10 h-10 bg-rose-100 rounded-lg flex items-center justify-center text-rose-500 flex-shrink-0">
+                    <i class="fas fa-exclamation-circle text-lg"></i>
+                </div>
+                <div class="flex-1">
+                    <p class="text-sm font-semibold text-rose-800">Gagal</p>
+                    <p class="text-xs text-rose-600"><?= htmlspecialchars($error) ?></p>
                 </div>
             </div>
         </div>
@@ -307,909 +286,789 @@ if ($izin_exists)
 
     <?php if ($success): ?>
         <div class="toast">
-            <div class="bg-green-100 border-l-4 border-green-500 text-green-700 p-4">
-                <div class="flex items-center">
-                    <div class="flex-shrink-0">
-                        <i class="fas fa-check-circle text-green-500"></i>
-                    </div>
-                    <div class="ml-3">
-                        <p class="text-sm"><?= htmlspecialchars($success) ?></p>
-                    </div>
+            <div class="bg-emerald-50 border border-emerald-200 rounded-lg shadow-xl p-4 flex items-center gap-3">
+                <div
+                    class="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center text-emerald-500 flex-shrink-0">
+                    <i class="fas fa-check-circle text-lg"></i>
+                </div>
+                <div class="flex-1">
+                    <p class="text-sm font-semibold text-emerald-800">Berhasil</p>
+                    <p class="text-xs text-emerald-600"><?= htmlspecialchars($success) ?></p>
                 </div>
             </div>
         </div>
     <?php endif; ?>
 
+    <!-- Modals (Radius warning, Loading geolocation, photo required) -->
     <!-- Radius Warning Modal -->
     <div id="radiusWarningModal"
-        class="fixed inset-0 z-[100000] bg-black bg-opacity-90 flex items-center justify-center hidden">
+        class="fixed inset-0 z-[100000] bg-slate-900/60 backdrop-blur-md flex items-center justify-center hidden">
         <div
-            class="bg-white rounded-2xl p-8 max-w-sm w-full mx-4 text-center shadow-2xl transform scale-100 transition-transform">
-            <div class="mb-4">
-                <div class="w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mx-auto">
-                    <i class="fas fa-map-marker-alt text-4xl text-red-500"></i>
+            class="bg-white rounded-lg p-8 max-w-sm w-full mx-4 text-center shadow-2xl border border-slate-100 transform scale-100 transition-all duration-300">
+            <div class="mb-6 flex justify-center">
+                <div
+                    class="w-20 h-20 bg-rose-50 rounded-full flex items-center justify-center border border-rose-100 shadow-inner">
+                    <i class="fas fa-map-location-dot text-3xl text-rose-500"></i>
                 </div>
             </div>
-            <h3 class="text-2xl font-bold text-gray-800 mb-2">Di Luar Jangkauan</h3>
-            <p class="text-gray-600 mb-6">
+            <h3 class="text-xl font-bold text-slate-800 mb-2">Di Luar Jangkauan</h3>
+            <p class="text-sm text-slate-500 leading-relaxed mb-6">
                 Anda berada di luar radius absensi.<br>
-                Jarak Anda: <span id="warningDistance" class="font-bold text-red-600 text-lg">0</span> meter.
+                Jarak Anda: <span id="warningDistance" class="font-extrabold text-rose-600 text-base">0</span> meter
+                dari batas sekolah.
             </p>
-            <button onclick="switchToIzinFromRadius()"
-                class="block w-full mb-3 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-xl transition duration-300 shadow-lg transform hover:-translate-y-1">
-                <i class="fas fa-envelope mr-2"></i> Ajukan Izin
-            </button>
-            <button
-                onclick="document.getElementById('radiusWarningModal').classList.add('hidden'); setLocation('Masuk');"
-                class="block w-full mb-3 bg-orange-500 hover:bg-orange-600 text-white font-bold py-3 px-4 rounded-xl transition duration-300 shadow-lg transform hover:-translate-y-1">
-                <i class="fas fa-redo mr-2"></i> Coba Lagi Cari Lokasi
-            </button>
-            <a href="dashboard_guru.php"
-                class="block w-full bg-gray-800 hover:bg-gray-900 text-white font-bold py-3 px-4 rounded-xl transition duration-300 shadow-lg transform hover:-translate-y-1">
-                <i class="fas fa-arrow-left mr-2"></i> Kembali ke Dashboard
-            </a>
-        </div>
-    </div>
-
-    <!-- Location Loading Modal -->
-    <div id="loadingLocationModal"
-        class="fixed inset-0 z-[100000] bg-black bg-opacity-90 flex items-center justify-center hidden">
-        <div class="bg-white rounded-2xl p-8 max-w-sm w-full mx-4 text-center shadow-2xl">
-            <div class="mb-4">
-                <div class="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto">
-                </div>
-            </div>
-            <h3 class="text-xl font-bold text-gray-800 mb-2">Mencari Lokasi...</h3>
-            <p class="text-gray-600 mb-4">Mohon tunggu sebentar, sedang mendeteksi posisi GPS Anda.</p>
-            <button onclick="window.location.reload()"
-                class="mt-2 bg-gray-100 hover:bg-gray-200 text-gray-800 font-semibold py-2 px-6 rounded-lg transition duration-200 flex items-center justify-center mx-auto">
-                <i class="fas fa-sync-alt mr-2"></i> Refresh / Cari Lagi
-            </button>
-        </div>
-    </div>
-
-    <div class="container mx-auto px-4 py-6">
-        <!-- Header -->
-        <div
-            class="sticky top-0 z-[9999] bg-[#f8fafc] pt-2 pb-3 md:static md:pt-0 md:pb-0 flex flex-col md:flex-row justify-between items-start md:items-end mb-2 gap-4">
-            <div class="w-full md:w-auto">
-                <div class="flex justify-between items-center">
-                    <div>
-                        <h1 class="text-2xl md:text-3xl font-bold text-gray-800">Absen App</h1>
-                        <p class="text-gray-600">Selamat datang, <span
-                                class="font-semibold text-primary"><?= htmlspecialchars($fullname) ?></span></p>
-                    </div>
-                    <!-- Mobile Back Button -->
-                    <a href="dashboard_guru.php"
-                        class="md:hidden flex items-center justify-center w-10 h-10 bg-white border border-gray-200 rounded-full shadow-sm text-gray-600 hover:text-white hover:bg-primary hover:border-primary transition-all duration-300">
-                        <i class="fas fa-arrow-left"></i>
-                    </a>
-                </div>
-                <!-- Desktop Back Button -->
+            <div class="space-y-3">
+                <button onclick="switchToIzinFromRadius()"
+                    class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200 shadow-lg shadow-indigo-600/10 flex items-center justify-center gap-2">
+                    <i class="fas fa-envelope text-sm"></i> Ajukan Izin
+                </button>
+                <button
+                    onclick="document.getElementById('radiusWarningModal').classList.add('hidden'); setLocation('Masuk');"
+                    class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 px-4 rounded-lg transition duration-200 shadow-lg shadow-amber-500/10 flex items-center justify-center gap-2">
+                    <i class="fas fa-redo-alt text-sm"></i> Cari Ulang Lokasi
+                </button>
                 <a href="dashboard_guru.php"
-                    class="hidden md:inline-flex items-center gap-2 mt-2 text-sm text-gray-500 hover:text-primary font-medium transition-colors">
-                    <i class="fas fa-arrow-left"></i> Kembali ke Dashboard
+                    class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-3 px-4 rounded-lg transition duration-200 flex items-center justify-center gap-2">
+                    <i class="fas fa-arrow-left text-sm"></i> Kembali ke Dashboard
                 </a>
             </div>
-            <div class="flex items-center gap-3 w-full md:w-auto overflow-x-auto pb-2 md:pb-0 no-scrollbar">
-                <div class="text-center bg-blue-50 px-4 py-2 rounded-lg flex-shrink-0">
-                    <p class="text-xs md:text-sm text-gray-500">Tanggal</p>
-                    <p class="font-semibold text-primary text-sm md:text-base"><?= date('d M Y') ?></p>
+        </div>
+    </div>
+
+    <!-- Geolocation Loading Modal -->
+    <div id="loadingLocationModal"
+        class="fixed inset-0 z-[100000] bg-slate-900/60 backdrop-blur-md flex items-center justify-center hidden">
+        <div
+            class="bg-white rounded-lg p-8 max-w-sm w-full mx-4 text-center shadow-2xl border border-slate-100 transform scale-100 transition-all duration-300">
+            <div class="mb-6 relative flex justify-center items-center h-20">
+                <div class="absolute w-20 h-20 bg-indigo-500/10 rounded-full animate-ping"></div>
+                <div class="absolute w-14 h-14 bg-indigo-500/20 rounded-full animate-pulse"></div>
+                <div
+                    class="w-16 h-16 bg-indigo-50 rounded-full flex items-center justify-center border border-indigo-100 relative shadow-inner">
+                    <i class="fas fa-location-dot text-2xl text-indigo-600 animate-bounce"></i>
                 </div>
-                <div class="text-center bg-blue-50 px-4 py-2 rounded-lg flex-shrink-0">
-                    <p class="text-xs md:text-sm text-gray-500">Jam</p>
-                    <p class="font-semibold text-primary text-sm md:text-base" id="liveClock"><?= date('H:i:s') ?></p>
+            </div>
+            <h3 class="text-xl font-bold text-slate-800 mb-2">Mencari Lokasi...</h3>
+            <p class="text-sm text-slate-500 leading-relaxed mb-6">Mohon tunggu sebentar, sistem sedang mendeteksi
+                koordinat GPS Anda.</p>
+            <button onclick="window.location.reload()"
+                class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-3 rounded-lg transition duration-200 flex items-center justify-center gap-2">
+                <i class="fas fa-sync-alt text-xs"></i> Refresh / Cari Lagi
+            </button>
+        </div>
+    </div>
+
+    <!-- Face Processing Spinner -->
+    <div id="loadingSpinner"
+        class="fixed inset-0 z-[105000] bg-slate-900/60 backdrop-blur-sm flex flex-col items-center justify-center hidden">
+        <div class="bg-white rounded-2xl p-6 text-center shadow-2xl border border-slate-100 max-w-xs w-full mx-4 transform transition-all duration-300">
+            <div class="relative w-14 h-14 mx-auto mb-4 flex items-center justify-center">
+                <div class="absolute inset-0 rounded-full border-4 border-indigo-100"></div>
+                <div class="absolute inset-0 rounded-full border-4 border-indigo-600 border-t-transparent animate-spin"></div>
+                <i class="fas fa-user-check text-indigo-600 text-lg"></i>
+            </div>
+            <p class="text-slate-800 font-bold text-sm">Mendeteksi Wajah...</p>
+            <p class="text-slate-400 text-xs mt-1">Harap tidak menutup halaman ini</p>
+        </div>
+    </div>
+
+    <!-- Custom Notification Modal -->
+    <div id="notificationModal"
+        class="fixed inset-0 z-[110000] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center hidden">
+        <div class="bg-white rounded-lg p-6 max-w-sm w-full mx-4 text-center shadow-2xl border border-slate-100 transform scale-95 transition-all duration-300"
+            id="notificationContent">
+            <div class="mb-4 flex justify-center">
+                <div id="notificationIconContainer" class="w-16 h-16 rounded-lg flex items-center justify-center">
+                    <i id="notificationIcon" class="text-3xl"></i>
                 </div>
-                <!-- Logic for Logout button in user_home.php was separate, here we share session. We will keep Logout or Refresh -->
-                <a href="../logout.php"
-                    class="btn btn-danger text-white px-4 py-2 flex items-center gap-2 flex-shrink-0">
-                    <i class="fas fa-sign-out-alt"></i>
-                    <span class="hidden md:inline">Logout</span>
-                </a>
-                <button id="refreshButton"
-                    class="btn btn-primary text-white px-4 py-2 flex items-center gap-2 ml-2 flex-shrink-0">
-                    <i class="fas fa-sync-alt"></i>
-                    <span class="hidden md:inline">Refresh</span>
+            </div>
+            <h3 id="notificationTitle" class="text-lg font-bold text-slate-800 mb-2">Pemberitahuan</h3>
+            <p id="notificationMessage" class="text-sm text-slate-500 leading-relaxed mb-6"></p>
+            <button onclick="closeNotificationModal()"
+                class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm py-3 rounded-lg transition duration-200 shadow-lg shadow-indigo-600/10">
+                Selesai
+            </button>
+        </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <div id="confirmModal"
+        class="fixed inset-0 z-[100500] bg-slate-900/60 backdrop-blur-md flex items-center justify-center hidden">
+        <div class="bg-white rounded-lg p-6 max-w-sm w-full mx-4 text-center shadow-2xl border border-slate-100 transform scale-95 transition-all duration-300"
+            id="confirmContent">
+            <div class="mb-4 flex justify-center">
+                <div id="confirmIconContainer" class="w-16 h-16 rounded-full flex items-center justify-center shadow-inner">
+                    <i id="confirmIcon" class="text-2xl"></i>
+                </div>
+            </div>
+            <h3 id="confirmTitle" class="text-lg font-bold text-slate-800 mb-2">Konfirmasi</h3>
+            <p id="confirmMessage" class="text-sm text-slate-500 leading-relaxed mb-6"></p>
+            <div class="flex gap-3">
+                <button onclick="closeConfirmModal()"
+                    class="flex-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs py-3 rounded-lg transition duration-200">
+                    Batal
+                </button>
+                <button id="confirmSubmitBtn" onclick="submitConfirmedForm()"
+                    class="flex-1 text-white font-bold text-xs py-3 rounded-lg transition duration-200 shadow-lg">
+                    Ya, Kirim
                 </button>
             </div>
         </div>
+    </div>
 
-        <!-- Tabs Navigation -->
-        <div class="flex overflow-x-auto mb-6 border-b border-gray-200">
+    <!-- App Header (Glassmorphic design) -->
+    <header class="glass-header sticky top-0 z-[999] px-4 py-3">
+        <div class="max-w-6xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div
+                    class="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-lg flex items-center justify-center font-bold text-sm shadow-inner">
+                    <?= strtoupper(substr($fullname, 0, 2)) ?>
+                </div>
+                <div>
+                    <h2 class="font-bold text-slate-800 text-sm leading-tight">
+                        <?= htmlspecialchars($fullname) ?>
+                    </h2>
+                    <span class="text-[10px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-lg font-semibold">Guru
+                        Warukulon</span>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1.5">
+                <button onclick="location.reload()"
+                    class="w-8 h-8 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg flex items-center justify-center transition-colors">
+                    <i class="fas fa-sync-alt text-xs"></i>
+                </button>
+                <a href="dashboard_guru.php"
+                    class="w-8 h-8 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-lg flex items-center justify-center transition-colors">
+                    <i class="fas fa-arrow-left text-xs"></i>
+                </a>
+                <a href="../logout.php"
+                    class="w-8 h-8 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg flex items-center justify-center transition-colors">
+                    <i class="fas fa-sign-out-alt text-xs"></i>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Body (Scrollable area) -->
+    <main class="flex-1 overflow-y-auto px-4 py-4 space-y-4 max-w-6xl mx-auto w-full">
+
+        <!-- Date & Digital Live Clock Section -->
+        <div
+            class="bg-gradient-to-br from-indigo-950 via-indigo-900 to-slate-900 text-white rounded-lg p-6 pl-8 shadow-xl flex items-center justify-between relative overflow-hidden border border-indigo-950/30">
+            <div class="relative z-10">
+                <span class="text-indigo-200 text-[10px] font-bold uppercase tracking-widest flex items-center gap-1.5">
+                    <span class="w-1.5 h-1.5 bg-emerald-400 rounded-lg animate-pulse"></span>
+                    Jam Real-time
+                </span>
+                <h1 class="text-3xl font-extrabold tracking-tight font-mono text-white mt-1.5" id="liveClock">00:00:00
+                </h1>
+                <p class="text-xs text-indigo-100 mt-1.5 font-medium flex items-center gap-1.5">
+                    <i class="far fa-calendar-alt text-indigo-300"></i>
+                    <span><?= date('d M Y') ?></span>
+                </p>
+            </div>
+            <div
+                class="w-16 h-16 bg-indigo-500/10 rounded-full flex items-center justify-center border border-indigo-500/20 backdrop-blur-md relative z-10 mr-2 shadow-inner">
+                <i class="fas fa-fingerprint text-2xl text-indigo-300 animate-pulse"></i>
+            </div>
+            <!-- Background decorative light element -->
+            <div class="absolute -right-10 -bottom-10 w-32 h-32 bg-indigo-500/20 rounded-lg blur-2xl"></div>
+        </div>
+
+        <!-- iOS style Segmented Control Tab Switcher -->
+        <div class="tab-segmented-container grid grid-cols-4 shadow-sm border border-slate-100">
             <button onclick="showTab('absen_masuk')" id="tab_absen_masuk"
-                class="tab-btn px-4 py-3 text-sm font-medium text-center whitespace-nowrap border-b-2 border-transparent hover:text-primary transition <?= !$disable_absen_masuk_tab ? 'tab-active' : 'text-gray-500' ?> <?= $disable_absen_masuk_tab ? 'opacity-50 cursor-not-allowed' : '' ?>"
+                class="tab-btn tab-segment py-2.5 px-1 rounded-lg text-center transition-all <?= !$disable_absen_masuk_tab ? 'active bg-white text-indigo-600 shadow-sm' : 'text-slate-400 opacity-50 cursor-not-allowed' ?>"
                 <?= $disable_absen_masuk_tab ? 'disabled' : '' ?>>
-                <i class="fas fa-sign-in-alt mr-2"></i>Absen Masuk
+                Masuk
             </button>
             <button onclick="showTab('absen_pulang')" id="tab_absen_pulang"
-                class="tab-btn px-4 py-3 text-sm font-medium text-center whitespace-nowrap border-b-2 border-transparent hover:text-primary transition <?= !$disable_absen_pulang_tab ? 'tab-active' : 'text-gray-500' ?> <?= $disable_absen_pulang_tab ? 'opacity-50 cursor-not-allowed' : '' ?>"
+                class="tab-btn tab-segment py-2.5 px-1 rounded-lg text-center transition-all <?= !$disable_absen_pulang_tab ? 'active bg-white text-indigo-600 shadow-sm' : 'text-slate-400 opacity-50 cursor-not-allowed' ?>"
                 <?= $disable_absen_pulang_tab ? 'disabled' : '' ?>>
-                <i class="fas fa-sign-out-alt mr-2"></i>Absen Pulang
+                Pulang
             </button>
             <button onclick="showTab('izin')" id="tab_izin"
-                class="tab-btn px-4 py-3 text-sm font-medium text-center whitespace-nowrap border-b-2 border-transparent hover:text-primary transition <?= !$disable_izin_tab ? 'tab-active' : 'text-gray-500' ?> <?= $disable_izin_tab ? 'opacity-50 cursor-not-allowed' : '' ?>"
+                class="tab-btn tab-segment py-2.5 px-1 rounded-lg text-center transition-all <?= !$disable_izin_tab ? 'active bg-white text-indigo-600 shadow-sm' : 'text-slate-400 opacity-50 cursor-not-allowed' ?>"
                 <?= $disable_izin_tab ? 'disabled' : '' ?>>
-                <i class="fas fa-envelope mr-2"></i>Izin
+                Izin
             </button>
             <button onclick="showTab('rekap')" id="tab_rekap"
-                class="tab-btn px-4 py-3 text-sm font-medium text-center whitespace-nowrap border-b-2 border-transparent hover:text-primary transition <?= !$disable_rekap_tab ? 'tab-active' : 'text-gray-500' ?> <?= $disable_rekap_tab ? 'opacity-50 cursor-not-allowed' : '' ?>"
-                <?= $disable_rekap_tab ? 'disabled' : '' ?>>
-                <i class="fas fa-history mr-2"></i>Rekap
+                class="tab-btn tab-segment py-2.5 px-1 rounded-lg text-center transition-all <?= !$disable_rekap_tab ? 'active bg-white text-indigo-600 shadow-sm' : 'text-slate-400' ?>">
+                Rekap
             </button>
         </div>
 
-        <!-- Tab Contents -->
-        <div class="space-y-6">
-            <!-- Absen Masuk Tab -->
-            <div id="absen_masuk_content" class="tab-content">
-                <div class="card bg-white p-6">
-                    <h2 class="text-xl font-semibold mb-4 text-gray-800 flex items-center gap-2">
-                        <i class="fas fa-sign-in-alt text-primary"></i>
-                        Absen Masuk
-                    </h2>
+        <!-- Content Boxes -->
+        <div class="space-y-4">
 
-                    <form method="POST" enctype="multipart/form-data" id="absenMasukForm" class="space-y-4">
+            <!-- 1. Absen Masuk -->
+            <div id="absen_masuk_content" class="tab-content hidden">
+                <div class="bg-white rounded-lg p-5 shadow-sm border border-slate-100 space-y-4">
+                    <div class="flex justify-between items-center pb-2 border-b border-slate-50">
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+                            <i class="fas fa-sign-in-alt text-indigo-500"></i> Absen Masuk
+                        </h3>
+                        <span
+                            class="text-xs px-2.5 py-0.5 rounded-lg font-semibold <?= $late ? 'bg-rose-50 text-rose-600 border border-rose-100' : 'bg-emerald-50 text-emerald-600 border border-emerald-100' ?>">
+                            <?= $late ? 'Terlambat' : 'Tepat Waktu' ?>
+                        </span>
+                    </div>
+
+                    <form method="POST" enctype="multipart/form-data" id="absenMasukForm" class="space-y-4"
+                        onsubmit="return validateForm('Masuk')">
                         <input type="hidden" name="action" value="absen_masuk">
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Tanggal</label>
-                                <input type="text" value="<?= $date ?>" readonly
-                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" />
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Jam</label>
-                                <input type="text" value="<?= $time ?>" readonly
-                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" />
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                                <input type="text" value="<?= $late ? 'Terlambat' : 'Tepat Waktu' ?>" readonly
-                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent <?= $late ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600' ?>" />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Lokasi Sekarang <span
-                                    id="gpsStatusMasuk" class="text-xs ml-2 text-orange-500"></span></label>
-                            <div id="mapMasuk" class="map-container"></div>
-                            <p id="gpsInfoMasuk" class="text-xs text-gray-500 mt-1">Sedang mencari lokasi...</p>
-                            <button type="button" id="retryGpsMasuk" onclick="setLocation('Masuk', 0)"
-                                class="hidden mt-2 text-xs bg-orange-500 hover:bg-orange-600 text-white px-3 py-1 rounded">
-                                <i class="fas fa-redo mr-1"></i>Coba Lagi GPS
-                            </button>
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Jarak dari lokasi sekolah
-                                (meter)</label>
-                            <input type="text" id="jarakMasuk" name="jarak" readonly
-                                class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" />
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Foto Selfie</label>
-                            <div class="flex flex-col md:flex-row gap-4">
-                                <div class="w-full md:w-1/2">
-                                    <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center cursor-pointer hover:border-primary transition"
-                                        onclick="document.getElementById('fotoMasuk').click()">
-                                        <input type="file" id="fotoMasuk" accept="image/*" capture="environment"
-                                            name="foto" class="hidden"
-                                            onchange="previewFoto(event, 'fotoPreviewMasuk')" />
-                                        <i class="fas fa-camera text-3xl text-gray-400 mb-2"></i>
-                                        <p class="text-sm text-gray-500">Klik untuk mengambil foto (opsional)</p>
-                                        <p class="text-xs text-gray-400">Pastikan wajah terlihat jelas</p>
-                                    </div>
-                                </div>
-                                <div class="w-full md:w-1/2">
-                                    <div class="border border-gray-200 rounded-lg overflow-hidden">
-                                        <img id="fotoPreviewMasuk" src="#" alt="Preview Foto"
-                                            class="w-full h-48 object-cover hidden" />
-                                        <div id="noFotoMasuk"
-                                            class="w-full h-48 bg-gray-100 flex items-center justify-center text-gray-400">
-                                            <i class="fas fa-image text-4xl"></i>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
                         <input type="hidden" name="lokasi_lat" id="lokasiLatMasuk" />
                         <input type="hidden" name="lokasi_lng" id="lokasiLngMasuk" />
+                        <input type="hidden" name="foto_base64" id="fotoBase64Masuk" />
 
-                        <button type="submit"
-                            class="btn btn-primary text-white w-full py-3 flex items-center justify-center gap-2 <?= $disable_absen_masuk ? 'opacity-50 cursor-not-allowed' : '' ?>"
-                            <?= $disable_absen_masuk ? 'disabled' : '' ?>>
-                            <i class="fas fa-check-circle"></i>
-                            Submit Absen Masuk
-                        </button>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Absen Pulang Tab -->
-            <div id="absen_pulang_content" class="tab-content hidden">
-                <div class="card bg-white p-6">
-                    <h2 class="text-xl font-semibold mb-4 text-gray-800 flex items-center gap-2">
-                        <i class="fas fa-sign-out-alt text-primary"></i>
-                        Absen Pulang
-                    </h2>
-
-                    <form method="POST" enctype="multipart/form-data" id="absenPulangForm" class="space-y-4">
-                        <input type="hidden" name="action" value="absen_pulang">
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <!-- Info Grid -->
+                        <div class="grid grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Tanggal</label>
-                                <input type="text" value="<?= $date ?>" readonly
-                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" />
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Jam</label>
-                                <input type="text" value="<?= $time ?>" readonly
-                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" />
-                            </div>
-                            <div>
-                                <label class="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                                <input type="text" value="<?= htmlspecialchars($absen_pulang_status) ?>" readonly
-                                    class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent <?= $absen_pulang_status === 'Pulang Cepat' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600' ?>" />
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Lokasi Sekarang <span
-                                    id="gpsStatusPulang" class="text-xs ml-2 text-orange-500"></span></label>
-                            <div id="mapPulang" class="map-container"></div>
-                            <p id="gpsInfoPulang" class="text-xs text-gray-500 mt-1">Sedang mencari lokasi...</p>
-                            <button type="button" id="retryGpsPulang" onclick="setLocation('Pulang', 0)"
-                                class="hidden mt-2 text-xs bg-orange-500 hover:bg-orange-600 text-white px-3 py-1 rounded">
-                                <i class="fas fa-redo mr-1"></i>Coba Lagi GPS
-                            </button>
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Jarak dari lokasi sekolah
-                                (meter)</label>
-                            <input type="text" id="jarakPulang" name="jarak" readonly
-                                class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" />
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Foto Selfie</label>
-                            <div class="flex flex-col md:flex-row gap-4">
-                                <div class="w-full md:w-1/2">
-                                    <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center cursor-pointer hover:border-primary transition"
-                                        onclick="document.getElementById('fotoPulang').click()">
-                                        <input type="file" id="fotoPulang" accept="image/*" capture="environment"
-                                            name="foto" class="hidden"
-                                            onchange="previewFoto(event, 'fotoPreviewPulang')" />
-                                        <i class="fas fa-camera text-3xl text-gray-400 mb-2"></i>
-                                        <p class="text-sm text-gray-500">Klik untuk mengambil foto (opsional)</p>
-                                        <p class="text-xs text-gray-400">Pastikan wajah terlihat jelas</p>
-                                    </div>
+                                <label class="text-[10px] font-bold text-slate-400 block mb-1">TANGGAL HARI
+                                    INI</label>
+                                <div
+                                    class="bg-slate-50 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 border border-slate-100 flex items-center gap-2">
+                                    <i class="far fa-calendar text-slate-400"></i> <?= $date ?>
                                 </div>
-                                <div class="w-full md:w-1/2">
-                                    <div class="border border-gray-200 rounded-lg overflow-hidden">
-                                        <img id="fotoPreviewPulang" src="#" alt="Preview Foto"
-                                            class="w-full h-48 object-cover hidden" />
-                                        <div id="noFotoPulang"
-                                            class="w-full h-48 bg-gray-100 flex items-center justify-center text-gray-400">
-                                            <i class="fas fa-image text-4xl"></i>
+                            </div>
+                            <div>
+                                <label class="text-[10px] font-bold text-slate-400 block mb-1">JAM MASUK
+                                    SYSTEM</label>
+                                <div
+                                    class="bg-slate-50 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 border border-slate-100 flex items-center gap-2">
+                                    <i class="far fa-clock text-slate-400"></i> <?= $waktuMasukSetting ?>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Map Section -->
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between items-center">
+                                <label class="text-[10px] font-bold text-slate-400 block">LOKASI GPS SEKOLAH</label>
+                                <span id="gpsStatusMasuk"
+                                    class="text-[10px] font-semibold text-amber-500">Mencari...</span>
+                            </div>
+                            <div id="mapMasuk" class="map-container"></div>
+                            <div class="flex justify-between items-center text-[10px] text-slate-500 px-1">
+                                <span id="gpsInfoMasuk">Mendeteksi koordinat...</span>
+                                <button type="button" id="retryGpsMasuk" onclick="setLocation('Masuk', 0)"
+                                    class="text-indigo-600 font-bold hover:underline hidden">
+                                    <i class="fas fa-redo mr-0.5"></i>Ulangi GPS
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Jarak input -->
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-400 block mb-1">JARAK DARI SEKOLAH
+                                (METER)</label>
+                            <input type="text" id="jarakMasuk" name="jarak" readonly
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-100 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none" />
+                        </div>
+
+                        <!-- Photo Camera Section -->
+                        <?php if (!empty($registered_face_descriptor) || !$is_wajib_foto): ?>
+                            <div class="space-y-2">
+                                <div class="flex justify-between items-center">
+                                    <label class="text-[10px] font-bold text-slate-400 block">FOTO SELFIE ABSEN</label>
+                                    <span id="faceStatusMasuk"
+                                        class="text-[9px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-500">
+                                        Face Detector: <?= !empty($registered_face_descriptor) ? 'Belum Siap' : 'Opsional' ?>
+                                    </span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3 items-center">
+                                    <div class="camera-trigger rounded-lg p-4 text-center cursor-pointer flex flex-col items-center justify-center h-32"
+                                        onclick="triggerCamera('fotoMasuk')">
+                                        <input type="file" id="fotoMasuk" accept="image/*" capture="user" name="foto"
+                                            class="hidden"
+                                            onchange="previewFoto(event, 'fotoPreviewMasuk', 'fotoBase64Masuk')" />
+                                        <div
+                                            class="w-10 h-10 bg-indigo-50 text-indigo-500 rounded-lg flex items-center justify-center mb-1">
+                                            <i class="fas fa-camera text-base"></i>
+                                        </div>
+                                        <span id="cameraTriggerTextMasuk" class="text-[10px] font-bold text-slate-600 block">Ambil Selfie</span>
+                                        <span
+                                            class="text-[8px] text-slate-400 mt-0.5"><?= $is_wajib_foto ? 'Wajib Dilampirkan' : 'Opsional' ?></span>
+                                    </div>
+
+                                    <div
+                                        class="border border-slate-100 bg-slate-50 rounded-lg overflow-hidden h-32 flex items-center justify-center relative">
+                                        <img id="fotoPreviewMasuk" src="#" alt="Preview"
+                                            class="w-full h-full object-cover hidden" />
+                                        <div id="noFotoMasuk"
+                                            class="text-slate-300 flex flex-col items-center justify-center">
+                                            <i class="far fa-image text-2xl mb-1"></i>
+                                            <span class="text-[9px] font-medium text-slate-400">Belum ada foto</span>
                                         </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>
-
-                        <input type="hidden" name="lokasi_lat" id="lokasiLatPulang" />
-                        <input type="hidden" name="lokasi_lng" id="lokasiLngPulang" />
+                        <?php else: ?>
+                            <?php if (!empty($pending_face_descriptor)): ?>
+                                <!-- Pending Approval Alert Box -->
+                                <div class="bg-amber-50 border border-amber-200 rounded-lg p-5 space-y-4 shadow-sm">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center text-amber-600 flex-shrink-0 animate-pulse">
+                                            <i class="fas fa-clock text-lg"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="text-sm font-bold text-amber-800">Menunggu Persetujuan Admin</h4>
+                                            <p class="text-[11px] text-amber-600 leading-normal">Data wajah Anda telah terekam, namun belum disetujui oleh admin.</p>
+                                        </div>
+                                    </div>
+                                    <div class="bg-white/60 border border-amber-100 rounded-lg p-3.5 space-y-2">
+                                        <span class="text-[10px] font-bold text-amber-700 block uppercase tracking-wider">Langkah Selanjutnya:</span>
+                                        <ul class="text-xs text-amber-800 space-y-2 list-none pl-0">
+                                            <li class="flex items-start gap-2">
+                                                <span class="w-5 h-5 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">1</span>
+                                                <span class="leading-normal">Silakan hubungi <strong>Admin Sekolah</strong> untuk menyetujui pendaftaran wajah Anda.</span>
+                                            </li>
+                                            <li class="flex items-start gap-2">
+                                                <span class="w-5 h-5 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">2</span>
+                                                <span class="leading-normal">Setelah disetujui oleh admin, segarkan halaman absensi ini.</span>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                    <button type="button" onclick="window.location.reload()" 
+                                        class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs py-3 rounded-lg transition duration-200 shadow-md shadow-amber-500/10 flex items-center justify-center gap-1.5">
+                                        <i class="fas fa-sync-alt"></i> Segarkan Halaman
+                                    </button>
+                                </div>
+                            <?php else: ?>
+                                <!-- Not Registered Alert Box -->
+                                <div class="bg-rose-50 border border-rose-200 rounded-lg p-5 space-y-4 shadow-sm">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-10 h-10 bg-rose-100 rounded-full flex items-center justify-center text-rose-600 flex-shrink-0">
+                                            <i class="fas fa-exclamation-triangle text-lg"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="text-sm font-bold text-rose-800">Wajah Belum Terdaftar</h4>
+                                            <p class="text-[11px] text-rose-600 leading-normal">Anda wajib mendaftarkan wajah terlebih dahulu sebelum dapat melakukan absensi.</p>
+                                        </div>
+                                    </div>
+                                    <div class="bg-white/60 border border-rose-100 rounded-lg p-3.5 space-y-2">
+                                        <span class="text-[10px] font-bold text-rose-700 block uppercase tracking-wider">Langkah Pendaftaran Wajah:</span>
+                                        <ul class="text-xs text-rose-800 space-y-2 list-none pl-0">
+                                            <li class="flex items-start gap-2">
+                                                <span class="w-5 h-5 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">1</span>
+                                                <span class="leading-normal">Pergi ke menu <a href="profil.php" class="text-indigo-600 font-bold underline hover:text-indigo-800">Profil Guru</a>.</span>
+                                            </li>
+                                            <li class="flex items-start gap-2">
+                                                <span class="w-5 h-5 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">2</span>
+                                                <span class="leading-normal">Klik tombol <strong>Ambil Foto Wajah</strong> lalu izinkan kamera memindai wajah Anda.</span>
+                                            </li>
+                                            <li class="flex items-start gap-2">
+                                                <span class="w-5 h-5 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">3</span>
+                                                <span class="leading-normal">Klik tombol <strong>Simpan Perubahan</strong> di bagian bawah halaman profil.</span>
+                                            </li>
+                                            <li class="flex items-start gap-2">
+                                                <span class="w-5 h-5 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">4</span>
+                                                <span class="leading-normal">Hubungi <strong>Admin Sekolah</strong> untuk memberikan persetujuan (approval) verifikasi wajah Anda.</span>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                    <a href="profil.php" 
+                                        class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs py-3 rounded-lg transition duration-200 shadow-lg shadow-indigo-600/10 flex items-center justify-center gap-1.5">
+                                        <i class="fas fa-user-cog"></i> Daftarkan Wajah Sekarang
+                                    </a>
+                                </div>
+                            <?php endif; ?>
+                        <?php endif; ?>
 
                         <button type="submit"
-                            class="btn btn-primary text-white w-full py-3 flex items-center justify-center gap-2 <?= $disable_absen_pulang ? 'opacity-50 cursor-not-allowed' : '' ?>"
-                            <?= $disable_absen_pulang ? 'disabled' : '' ?>>
-                            <i class="fas fa-check-circle"></i>
-                            Submit Absen Pulang
+                            class="w-full text-white font-bold text-xs py-3.5 rounded-lg transition duration-200 shadow-lg flex items-center justify-center gap-1.5 <?= ($disable_absen_masuk || ($is_wajib_foto && empty($registered_face_descriptor))) ? 'opacity-50 cursor-not-allowed bg-slate-400 shadow-none' : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/10' ?>"
+                            <?= ($disable_absen_masuk || ($is_wajib_foto && empty($registered_face_descriptor))) ? 'disabled' : '' ?>>
+                            <i class="fas fa-fingerprint"></i> Kirim Absen Masuk
                         </button>
                     </form>
                 </div>
             </div>
 
-            <!-- Izin Tab -->
-            <div id="izin_content" class="tab-content hidden">
-                <div class="card bg-white p-6">
-                    <h2 class="text-xl font-semibold mb-4 text-gray-800 flex items-center gap-2">
-                        <i class="fas fa-envelope text-primary"></i>
-                        Pengajuan Izin
-                    </h2>
+            <!-- 2. Absen Pulang -->
+            <div id="absen_pulang_content" class="tab-content hidden">
+                <div class="bg-white rounded-lg p-5 shadow-sm border border-slate-100 space-y-4">
+                    <div class="flex justify-between items-center pb-2 border-b border-slate-50">
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+                            <i class="fas fa-sign-out-alt text-indigo-500"></i> Absen Pulang
+                        </h3>
+                        <span
+                            class="text-xs px-2.5 py-0.5 rounded-lg font-semibold <?= $absen_pulang_status === 'Pulang Cepat' ? 'bg-rose-50 text-rose-600 border border-rose-100' : 'bg-emerald-50 text-emerald-600 border border-emerald-100' ?>">
+                            <?= htmlspecialchars($absen_pulang_status) ?>
+                        </span>
+                    </div>
 
-                    <?php if ($toast_message): ?>
-                        <div class="bg-blue-50 border-l-4 border-blue-500 text-blue-700 p-4 mb-4">
-                            <div class="flex items-center">
-                                <div class="flex-shrink-0">
-                                    <i class="fas fa-info-circle text-blue-500"></i>
-                                </div>
-                                <div class="ml-3">
-                                    <p class="text-sm"><?= htmlspecialchars($toast_message) ?></p>
+                    <form method="POST" enctype="multipart/form-data" id="absenPulangForm" class="space-y-4"
+                        onsubmit="return validateForm('Pulang')">
+                        <input type="hidden" name="action" value="absen_pulang">
+                        <input type="hidden" name="lokasi_lat" id="lokasiLatPulang" />
+                        <input type="hidden" name="lokasi_lng" id="lokasiLngPulang" />
+                        <input type="hidden" name="foto_base64" id="fotoBase64Pulang" />
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="text-[10px] font-bold text-slate-400 block mb-1">TANGGAL HARI
+                                    INI</label>
+                                <div
+                                    class="bg-slate-50 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 border border-slate-100 flex items-center gap-2">
+                                    <i class="far fa-calendar text-slate-400"></i> <?= $date ?>
                                 </div>
                             </div>
+                            <div>
+                                <label class="text-[10px] font-bold text-slate-400 block mb-1">JAM PULANG
+                                    SYSTEM</label>
+                                <div
+                                    class="bg-slate-50 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700 border border-slate-100 flex items-center gap-2">
+                                    <i class="far fa-clock text-slate-400"></i> <?= $waktuPulangSetting ?>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Map Section -->
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between items-center">
+                                <label class="text-[10px] font-bold text-slate-400 block">LOKASI GPS SEKOLAH</label>
+                                <span id="gpsStatusPulang"
+                                    class="text-[10px] font-semibold text-amber-500">Mencari...</span>
+                            </div>
+                            <div id="mapPulang" class="map-container"></div>
+                            <div class="flex justify-between items-center text-[10px] text-slate-500 px-1">
+                                <span id="gpsInfoPulang">Mendeteksi koordinat...</span>
+                                <button type="button" id="retryGpsPulang" onclick="setLocation('Pulang', 0)"
+                                    class="text-indigo-600 font-bold hover:underline hidden">
+                                    <i class="fas fa-redo mr-0.5"></i>Ulangi GPS
+                                </button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="text-[10px] font-bold text-slate-400 block mb-1">JARAK DARI SEKOLAH
+                                (METER)</label>
+                            <input type="text" id="jarakPulang" name="jarak" readonly
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-100 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none" />
+                        </div>
+
+                        <!-- Photo Camera Section -->
+                        <?php if (!empty($registered_face_descriptor) || !$is_wajib_foto): ?>
+                            <div class="space-y-2">
+                                <div class="flex justify-between items-center">
+                                    <label class="text-[10px] font-bold text-slate-400 block">FOTO SELFIE PULANG</label>
+                                    <span id="faceStatusPulang"
+                                        class="text-[9px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-500">
+                                        Face Detector: <?= !empty($registered_face_descriptor) ? 'Belum Siap' : 'Opsional' ?>
+                                    </span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-3 items-center">
+                                    <div class="camera-trigger rounded-lg p-4 text-center cursor-pointer flex flex-col items-center justify-center h-32"
+                                        onclick="triggerCamera('fotoPulang')">
+                                        <input type="file" id="fotoPulang" accept="image/*" capture="user" name="foto"
+                                            class="hidden"
+                                            onchange="previewFoto(event, 'fotoPreviewPulang', 'fotoBase64Pulang')" />
+                                        <div
+                                            class="w-10 h-10 bg-indigo-50 text-indigo-500 rounded-lg flex items-center justify-center mb-1">
+                                            <i class="fas fa-camera text-base"></i>
+                                        </div>
+                                        <span id="cameraTriggerTextPulang" class="text-[10px] font-bold text-slate-600 block">Ambil Selfie</span>
+                                        <span class="text-[8px] text-slate-400 mt-0.5"><?= $is_wajib_foto ? 'Wajib Dilampirkan' : 'Opsional' ?></span>
+                                    </div>
+
+                                    <div
+                                        class="border border-slate-100 bg-slate-50 rounded-lg overflow-hidden h-32 flex items-center justify-center relative">
+                                        <img id="fotoPreviewPulang" src="#" alt="Preview"
+                                            class="w-full h-full object-cover hidden" />
+                                        <div id="noFotoPulang"
+                                            class="text-slate-300 flex flex-col items-center justify-center">
+                                            <i class="far fa-image text-2xl mb-1"></i>
+                                            <span class="text-[9px] font-medium text-slate-400">Belum ada foto</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php else: ?>
+                            <?php if (!empty($pending_face_descriptor)): ?>
+                                <!-- Pending Approval Alert Box -->
+                                <div class="bg-amber-50 border border-amber-200 rounded-lg p-5 space-y-4 shadow-sm">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-10 h-10 bg-amber-100 rounded-full flex items-center justify-center text-amber-600 flex-shrink-0 animate-pulse">
+                                            <i class="fas fa-clock text-lg"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="text-sm font-bold text-amber-800">Menunggu Persetujuan Admin</h4>
+                                            <p class="text-[11px] text-amber-600 leading-normal">Data wajah Anda telah terekam, namun belum disetujui oleh admin.</p>
+                                        </div>
+                                    </div>
+                                    <div class="bg-white/60 border border-amber-100 rounded-lg p-3.5 space-y-2">
+                                        <span class="text-[10px] font-bold text-amber-700 block uppercase tracking-wider">Langkah Selanjutnya:</span>
+                                        <ul class="text-xs text-amber-800 space-y-2 list-none pl-0">
+                                            <li class="flex items-start gap-2">
+                                                <span class="w-5 h-5 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">1</span>
+                                                <span class="leading-normal">Silakan hubungi <strong>Admin Sekolah</strong> untuk menyetujui pendaftaran wajah Anda.</span>
+                                            </li>
+                                            <li class="flex items-start gap-2">
+                                                <span class="w-5 h-5 rounded-full bg-amber-100 text-amber-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">2</span>
+                                                <span class="leading-normal">Setelah disetujui oleh admin, segarkan halaman absensi ini.</span>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                    <button type="button" onclick="window.location.reload()" 
+                                        class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs py-3 rounded-lg transition duration-200 shadow-md shadow-amber-500/10 flex items-center justify-center gap-1.5">
+                                        <i class="fas fa-sync-alt"></i> Segarkan Halaman
+                                    </button>
+                                </div>
+                            <?php else: ?>
+                                <!-- Not Registered Alert Box -->
+                                <div class="bg-rose-50 border border-rose-200 rounded-lg p-5 space-y-4 shadow-sm">
+                                    <div class="flex items-center gap-3">
+                                        <div class="w-10 h-10 bg-rose-100 rounded-full flex items-center justify-center text-rose-600 flex-shrink-0">
+                                            <i class="fas fa-exclamation-triangle text-lg"></i>
+                                        </div>
+                                        <div>
+                                            <h4 class="text-sm font-bold text-rose-800">Wajah Belum Terdaftar</h4>
+                                            <p class="text-[11px] text-rose-600 leading-normal">Anda wajib mendaftarkan wajah terlebih dahulu sebelum dapat melakukan absensi.</p>
+                                        </div>
+                                    </div>
+                                    <div class="bg-white/60 border border-rose-100 rounded-lg p-3.5 space-y-2">
+                                        <span class="text-[10px] font-bold text-rose-700 block uppercase tracking-wider">Langkah Pendaftaran Wajah:</span>
+                                        <ul class="text-xs text-rose-800 space-y-2 list-none pl-0">
+                                            <li class="flex items-start gap-2">
+                                                <span class="w-5 h-5 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">1</span>
+                                                <span class="leading-normal">Pergi ke menu <a href="profil.php" class="text-indigo-600 font-bold underline hover:text-indigo-800">Profil Guru</a>.</span>
+                                            </li>
+                                            <li class="flex items-start gap-2">
+                                                <span class="w-5 h-5 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">2</span>
+                                                <span class="leading-normal">Klik tombol <strong>Ambil Foto Wajah</strong> lalu izinkan kamera memindai wajah Anda.</span>
+                                            </li>
+                                            <li class="flex items-start gap-2">
+                                                <span class="w-5 h-5 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">3</span>
+                                                <span class="leading-normal">Klik tombol <strong>Simpan Perubahan</strong> di bagian bawah halaman profil.</span>
+                                            </li>
+                                            <li class="flex items-start gap-2">
+                                                <span class="w-5 h-5 rounded-full bg-rose-100 text-rose-700 flex items-center justify-center text-[10px] font-bold flex-shrink-0">4</span>
+                                                <span class="leading-normal">Hubungi <strong>Admin Sekolah</strong> untuk memberikan persetujuan (approval) verifikasi wajah Anda.</span>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                    <a href="profil.php" 
+                                        class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs py-3 rounded-lg transition duration-200 shadow-lg shadow-indigo-600/10 flex items-center justify-center gap-1.5">
+                                        <i class="fas fa-user-cog"></i> Daftarkan Wajah Sekarang
+                                    </a>
+                                </div>
+                            <?php endif; ?>
+                        <?php endif; ?>
+
+                        <button type="submit"
+                            class="w-full text-white font-bold text-xs py-3.5 rounded-lg transition duration-200 shadow-lg flex items-center justify-center gap-1.5 <?= ($disable_absen_pulang || ($is_wajib_foto && empty($registered_face_descriptor))) ? 'opacity-50 cursor-not-allowed bg-slate-400 shadow-none' : 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/10' ?>"
+                            <?= ($disable_absen_pulang || ($is_wajib_foto && empty($registered_face_descriptor))) ? 'disabled' : '' ?>>
+                            <i class="fas fa-fingerprint"></i> Kirim Absen Pulang
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 3. Pengajuan Izin -->
+            <div id="izin_content" class="tab-content hidden">
+                <div class="bg-white rounded-lg p-5 shadow-sm border border-slate-100 space-y-4">
+                    <div class="flex justify-between items-center pb-2 border-b border-slate-50">
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+                            <i class="fas fa-envelope text-indigo-500"></i> Pengajuan Izin
+                        </h3>
+                    </div>
+
+                    <?php if ($toast_message): ?>
+                        <div
+                            class="bg-indigo-50 text-indigo-700 rounded-lg p-3 border border-indigo-100 text-xs font-semibold flex items-center gap-2">
+                            <i class="fas fa-info-circle text-sm flex-shrink-0"></i>
+                            <?= htmlspecialchars($toast_message) ?>
                         </div>
                     <?php endif; ?>
 
-                    <form method="POST" enctype="multipart/form-data" id="izinForm" class="space-y-4">
+                    <form method="POST" enctype="multipart/form-data" id="izinForm" class="space-y-4"
+                        onsubmit="return validateForm('Izin')">
                         <input type="hidden" name="action" value="izin">
+                        <input type="hidden" name="lokasi_lat" id="lokasiLatIzin" />
+                        <input type="hidden" name="lokasi_lng" id="lokasiLngIzin" />
+                        <input type="hidden" name="foto_base64" id="fotoBase64Izin" />
+
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Tanggal Izin</label>
-                            <input type="date" name="tanggal_izin" required
-                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                                value="<?= date('Y-m-d') ?>" />
+                            <label class="text-[10px] font-bold text-slate-400 block mb-1">TANGGAL IZIN</label>
+                            <div class="relative">
+                                <input type="date" name="tanggal_izin" required
+                                    class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-500 transition-colors"
+                                    value="<?= date('Y-m-d') ?>" />
+                            </div>
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Alasan Izin</label>
+                            <label class="text-[10px] font-bold text-slate-400 block mb-1">ALASAN / KETERANGAN
+                                IZIN</label>
                             <textarea name="alasan_izin" required
-                                class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                                rows="4" placeholder="Masukkan alasan izin Anda"></textarea>
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:border-indigo-500 transition-colors"
+                                rows="3" placeholder="Tuliskan detail alasan izin Anda..."></textarea>
                         </div>
 
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Lokasi Sekarang <span
-                                    id="gpsStatusIzin" class="text-xs ml-2 text-orange-500"></span></label>
+                        <!-- Map Section -->
+                        <div class="space-y-1.5">
+                            <div class="flex justify-between items-center">
+                                <label class="text-[10px] font-bold text-slate-400 block">LOKASI GPS
+                                    SEKARANG</label>
+                                <span id="gpsStatusIzin"
+                                    class="text-[10px] font-semibold text-amber-500">Mencari...</span>
+                            </div>
                             <div id="mapIzin" class="map-container"></div>
-                            <p id="gpsInfoIzin" class="text-xs text-gray-500 mt-1">Sedang mencari lokasi...</p>
-                            <button type="button" id="retryGpsIzin" onclick="setLocation('Izin', 0)"
-                                class="hidden mt-2 text-xs bg-orange-500 hover:bg-orange-600 text-white px-3 py-1 rounded">
-                                <i class="fas fa-redo mr-1"></i>Coba Lagi GPS
-                            </button>
+                            <div class="flex justify-between items-center text-[10px] text-slate-500 px-1">
+                                <span id="gpsInfoIzin">Mendeteksi koordinat...</span>
+                                <button type="button" id="retryGpsIzin" onclick="setLocation('Izin', 0)"
+                                    class="text-indigo-600 font-bold hover:underline hidden">
+                                    <i class="fas fa-redo mr-0.5"></i>Ulangi GPS
+                                </button>
+                            </div>
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Jarak dari lokasi sekolah
-                                (meter)</label>
+                            <label class="text-[10px] font-bold text-slate-400 block mb-1">JARAK DARI SEKOLAH
+                                (METER)</label>
                             <input type="text" id="jarakIzin" name="jarak" readonly
-                                class="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent" />
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-100 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none" />
                         </div>
 
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">Foto Bukti</label>
-                            <div class="flex flex-col md:flex-row gap-4">
-                                <div class="w-full md:w-1/2">
-                                    <div class="border-2 border-dashed border-gray-300 rounded-lg p-4 text-center cursor-pointer hover:border-primary transition"
-                                        onclick="document.getElementById('fotoIzin').click()">
-                                        <input type="file" id="fotoIzin" accept="image/*" capture="environment"
-                                            name="foto" class="hidden"
-                                            onchange="previewFoto(event, 'fotoPreviewIzin')" />
-                                        <i class="fas fa-camera text-3xl text-gray-400 mb-2"></i>
-                                        <p class="text-sm text-gray-500">Klik untuk mengambil foto (opsional)</p>
-                                        <p class="text-xs text-gray-400">Foto bukti yang relevan</p>
+                        <!-- Photo Camera Section -->
+                        <div class="space-y-2">
+                            <label class="text-[10px] font-bold text-slate-400 block">UPLOAD BUKTI FOTO
+                                DOKUMEN</label>
+                            <div class="grid grid-cols-2 gap-3 items-center">
+                                <div class="camera-trigger rounded-lg p-4 text-center cursor-pointer flex flex-col items-center justify-center h-32"
+                                    onclick="document.getElementById('fotoIzin').click()">
+                                    <input type="file" id="fotoIzin" accept="image/*" capture="environment" name="foto"
+                                        class="hidden"
+                                        onchange="previewFoto(event, 'fotoPreviewIzin', 'fotoBase64Izin')" />
+                                    <div
+                                        class="w-10 h-10 bg-indigo-50 text-indigo-500 rounded-lg flex items-center justify-center mb-1">
+                                        <i class="fas fa-camera text-base"></i>
                                     </div>
+                                    <span class="text-[10px] font-bold text-slate-600 block">Ambil Foto</span>
+                                    <span
+                                        class="text-[8px] text-slate-400 mt-0.5"><?= ($settings['wajib_foto'] ?? 0) == 1 ? 'Wajib Dilampirkan' : 'Opsional' ?></span>
                                 </div>
-                                <div class="w-full md:w-1/2">
-                                    <div class="border border-gray-200 rounded-lg overflow-hidden">
-                                        <img id="fotoPreviewIzin" src="#" alt="Preview Foto"
-                                            class="w-full h-48 object-cover hidden" />
-                                        <div id="noFotoIzin"
-                                            class="w-full h-48 bg-gray-100 flex items-center justify-center text-gray-400">
-                                            <i class="fas fa-image text-4xl"></i>
-                                        </div>
+
+                                <div
+                                    class="border border-slate-100 bg-slate-50 rounded-lg overflow-hidden h-32 flex items-center justify-center relative">
+                                    <img id="fotoPreviewIzin" src="#" alt="Preview"
+                                        class="w-full h-full object-cover hidden" />
+                                    <div id="noFotoIzin"
+                                        class="text-slate-300 flex flex-col items-center justify-center">
+                                        <i class="far fa-image text-2xl mb-1"></i>
+                                        <span class="text-[9px] font-medium text-slate-400">Belum ada foto</span>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <input type="hidden" name="lokasi_lat" id="lokasiLatIzin" />
-                        <input type="hidden" name="lokasi_lng" id="lokasiLngIzin" />
-
                         <button type="submit"
-                            class="btn btn-primary text-white w-full py-3 flex items-center justify-center gap-2 <?= $toast_message ? 'opacity-50 cursor-not-allowed' : '' ?>"
+                            class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs py-3.5 rounded-lg transition duration-200 shadow-lg shadow-indigo-600/10 flex items-center justify-center gap-1.5 <?= $toast_message ? 'opacity-50 cursor-not-allowed' : '' ?>"
                             <?= $toast_message ? 'disabled' : '' ?>>
-                            <i class="fas fa-paper-plane"></i>
-                            Ajukan Izin
+                            <i class="fas fa-paper-plane text-xs"></i> Ajukan Izin Sekarang
                         </button>
                     </form>
                 </div>
             </div>
 
-            <!-- Rekap Tab -->
-            <div id="rekap_content" class="tab-content hidden">
-                <div class="card bg-white p-6">
-                    <h2 class="text-xl font-semibold mb-4 text-gray-800 flex items-center gap-2">
-                        <i class="fas fa-history text-primary"></i>
-                        Rekap Absensi dan Izin
-                    </h2>
+            <!-- 4. Rekap Absensi (Card based, specifically optimized for mobile) -->
+            <div id="rekap_content" class="tab-content">
+                <div class="bg-white rounded-lg p-5 shadow-sm border border-slate-100 space-y-4">
+                    <div class="flex justify-between items-center pb-2 border-b border-slate-50">
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-1.5">
+                            <i class="fas fa-history text-indigo-500"></i> Rekap Bulan Ini
+                        </h3>
+                        <span class="text-[10px] text-indigo-600 font-bold bg-indigo-50 px-2 py-0.5 rounded-lg">
+                            <?= date('F Y') ?>
+                        </span>
+                    </div>
 
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th scope="col"
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Tanggal</th>
-                                    <th scope="col"
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Jam Masuk</th>
-                                    <th scope="col"
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Jam Pulang</th>
-                                    <th scope="col"
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Durasi</th>
-                                    <th scope="col"
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Status</th>
-                                    <th scope="col"
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Keterangan</th>
-                                    <th scope="col"
-                                        class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                                        Tipe</th>
-                                </tr>
-                            </thead>
-                            <tbody class="bg-white divide-y divide-gray-200">
-                                <?php if (count($rekap_records) === 0): ?>
-                                    <tr>
-                                        <td colspan="6"
-                                            class="px-6 py-4 whitespace-nowrap text-center text-sm text-gray-500">Tidak ada
-                                            data absensi atau izin.</td>
-                                    </tr>
-                                <?php else: ?>
-                                    <?php foreach ($rekap_records as $record): ?>
-                                        <tr class="hover:bg-gray-50">
-                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                                                <?= htmlspecialchars($record['date'] ?? '-') ?>
-                                            </td>
-                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                                <?= htmlspecialchars($record['jam_masuk'] ?? '-') ?>
-                                            </td>
-                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                                <?= htmlspecialchars($record['jam_pulang'] ?? '-') ?>
-                                            </td>
-                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                                <?= htmlspecialchars($record['durasi'] ?? '-') ?>
-                                            </td>
-                                            <td class="px-6 py-4 whitespace-nowrap">
+                    <!-- Card-based list for perfect display on phone screens -->
+                    <div class="space-y-3">
+                        <?php if (count($rekap_records) === 0): ?>
+                            <div class="text-center py-8 text-slate-400 text-xs font-semibold">
+                                <i class="far fa-folder-open text-3xl text-slate-300 mb-2 block"></i>
+                                Tidak ada data absensi atau izin.
+                            </div>
+                        <?php else: ?>
+                            <?php foreach ($rekap_records as $record): ?>
+                                <div
+                                    class="bg-slate-50 rounded-lg p-4 border border-slate-100 flex flex-col gap-3 transition hover:shadow-md">
+                                    <div class="flex justify-between items-start">
+                                        <div>
+                                            <span class="text-slate-800 text-xs font-bold font-mono">
+                                                <?= date('d M Y', strtotime($record['date'] ?? '-')) ?>
+                                            </span>
+                                            <span
+                                                class="ml-2 px-2 py-0.5 text-[8px] font-bold rounded-lg uppercase <?= ($record['type'] === 'absen') ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700' ?>">
+                                                <?= htmlspecialchars($record['type'] ?? '-') ?>
+                                            </span>
+                                        </div>
+
+                                        <!-- Status badges styling -->
+                                        <span
+                                            class="px-2.5 py-0.5 rounded-lg text-[9px] font-extrabold shadow-sm
+                                            <?= ($record['status'] === 'Tepat Waktu') ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' : '' ?>
+                                            <?= ($record['status'] === 'Terlambat') ? 'bg-rose-50 text-rose-600 border border-rose-200' : '' ?>
+                                            <?= ($record['status'] === 'pending') ? 'bg-amber-50 text-amber-600 border border-amber-200' : '' ?>
+                                            <?= ($record['status'] === 'approved') ? 'bg-indigo-50 text-indigo-600 border border-indigo-200' : '' ?>
+                                            <?= ($record['status'] === 'rejected') ? 'bg-slate-100 text-slate-500' : '' ?>">
+                                            <?= htmlspecialchars($record['status'] ?? '-') ?>
+                                        </span>
+                                    </div>
+
+                                    <!-- Attendance Details -->
+                                    <?php if ($record['type'] === 'absen'): ?>
+                                        <div
+                                            class="grid grid-cols-3 gap-2 bg-white rounded-lg p-2.5 border border-slate-100 text-center">
+                                            <div>
+                                                <span class="text-[9px] text-slate-400 block font-semibold uppercase">MASUK</span>
                                                 <span
-                                                    class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
-                                                <?= ($record['status'] === 'Tepat Waktu') ? 'bg-green-100 text-green-800' : '' ?>
-                                                <?= ($record['status'] === 'Terlambat') ? 'bg-red-100 text-red-800' : '' ?>
-                                                <?= ($record['status'] === 'pending') ? 'bg-yellow-100 text-yellow-800' : '' ?>
-                                                <?= ($record['status'] === 'approved') ? 'bg-blue-100 text-blue-800' : '' ?>
-                                                <?= ($record['status'] === 'rejected') ? 'bg-gray-100 text-gray-800' : '' ?>">
-                                                    <?= htmlspecialchars($record['status'] ?? '-') ?>
-                                                </span>
-                                            </td>
-                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                                                <?= htmlspecialchars($record['keterangan'] ?? '-') ?>
-                                            </td>
-                                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                                                    class="text-xs font-bold text-slate-700"><?= htmlspecialchars($record['jam_masuk'] ?? '-') ?></span>
+                                            </div>
+                                            <div>
+                                                <span class="text-[9px] text-slate-400 block font-semibold uppercase">PULANG</span>
                                                 <span
-                                                    class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full 
-                                                <?= ($record['type'] === 'absen') ? 'bg-purple-100 text-purple-800' : 'bg-indigo-100 text-indigo-800' ?>">
-                                                    <?= htmlspecialchars($record['type'] ?? '-') ?>
-                                                </span>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                <?php endif; ?>
-                            </tbody>
-                        </table>
+                                                    class="text-xs font-bold text-slate-700"><?= htmlspecialchars($record['jam_pulang'] ?? '-') ?></span>
+                                            </div>
+                                            <div>
+                                                <span class="text-[9px] text-slate-400 block font-semibold uppercase">DURASI</span>
+                                                <span
+                                                    class="text-xs font-bold text-slate-700"><?= htmlspecialchars($record['durasi'] ?? '-') ?></span>
+                                            </div>
+                                        </div>
+                                    <?php endif; ?>
+
+                                    <!-- Notes/Keterangan -->
+                                    <?php if (!empty($record['keterangan'])): ?>
+                                        <div
+                                            class="text-[10px] text-slate-500 bg-white rounded-lg p-2.5 border border-slate-100 flex items-start gap-1.5">
+                                            <i class="far fa-comment-dots text-slate-400 text-xs mt-0.5"></i>
+                                            <span class="font-medium"><?= htmlspecialchars($record['keterangan']) ?></span>
+                                        </div>
+                                    <?php endif; ?>
+                                </div>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
+
         </div>
-    </div>
+    </main>
 
+    <!-- Config & External Scripts Area -->
     <script>
-        // Update live clock
-        function updateClock() {
-            const now = new Date();
-            const hours = now.getHours().toString().padStart(2, '0');
-            const minutes = now.getMinutes().toString().padStart(2, '0');
-            const seconds = now.getSeconds().toString().padStart(2, '0');
-            document.getElementById('liveClock').textContent = `${hours}:${minutes}:${seconds}`;
-        }
-        setInterval(updateClock, 1000);
-        updateClock();
-
-        // Constants from PHP
-        const SCHOOL_LAT = <?= $settings['latitude'] ?? -6.2 ?>;
-        const SCHOOL_LNG = <?= $settings['longitude'] ?? 106.8 ?>;
-        const RADIUS_METERS = <?= $radiusSetting ?? 100 ?>;
-
-        function showRadiusWarning(distance) {
-            const modal = document.getElementById('radiusWarningModal');
-            const distSpan = document.getElementById('warningDistance');
-            if (modal && distSpan) {
-                distSpan.textContent = Math.round(distance);
-                modal.classList.remove('hidden');
-            }
-        }
-
-        const SCHOOL_MARKER_ICON = L.icon({
-            iconUrl: 'https://cdn0.iconfinder.com/data/icons/small-n-flat/24/678111-map-marker-512.png',
-            iconSize: [32, 32],
-            iconAnchor: [16, 32],
-            popupAnchor: [0, -32]
-        });
-
-        function getDistanceFromLatLonInM(lat1, lon1, lat2, lon2) {
-            const R = 6371000;
-            const dLat = (lat2 - lat1) * Math.PI / 180;
-            const dLon = (lon2 - lon1) * Math.PI / 180;
-            const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                Math.sin(dLon / 2) * Math.sin(dLon / 2);
-            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-            return R * c;
-        }
-
-        let gpsRetryCount = {};
-
-        function setLocation(section, retryAttempt = 0) {
-            const statusEl = document.getElementById(`gpsStatus${section}`);
-            const infoEl = document.getElementById(`gpsInfo${section}`);
-            const maxRetries = 2;
-
-            // Initialize retry counter for this section
-            if (!gpsRetryCount[section]) {
-                gpsRetryCount[section] = 0;
-            }
-
-            console.log(`[GPS] Attempting to get location for ${section} (Attempt ${retryAttempt + 1}/${maxRetries + 1})`);
-
-            // Check HTTPS status (required for geolocation on mobile)
-            const isSecure = window.location.protocol === 'https:' || window.location.hostname === 'localhost';
-            if (!isSecure) {
-                console.warn('[GPS] Warning: Geolocation may not work reliably over HTTP on mobile devices');
-                if (infoEl) {
-                    infoEl.innerHTML = "⚠️ Peringatan: Untuk GPS di HP, gunakan HTTPS atau localhost";
-                    infoEl.className = "text-xs text-orange-600 mt-1 font-semibold";
-                }
-            }
-
-            // UI Loading state
-            if (statusEl) statusEl.textContent = retryAttempt > 0 ? "(Mencoba lagi...)" : "(Mencari...)";
-            if (infoEl) {
-                infoEl.textContent = retryAttempt > 0
-                    ? `Mencoba lagi mendapatkan GPS... (${retryAttempt + 1}/${maxRetries + 1})`
-                    : "Sedang mencari koordinat GPS... Pastikan GPS/Lokasi HP aktif";
-                infoEl.className = "text-xs text-blue-600 mt-1";
-            }
-
-            // Show Loading Modal
-            document.getElementById('loadingLocationModal').classList.remove('hidden');
-
-            // Check if geolocation is available
-            if (!navigator.geolocation) {
-                console.error('[GPS] Geolocation not supported');
-                if (infoEl) {
-                    infoEl.textContent = "❌ Browser Anda tidak mendukung GPS";
-                    infoEl.className = "text-xs text-red-600 mt-1 font-semibold";
-                }
-                if (statusEl) statusEl.textContent = "(Tidak Didukung)";
-                alert('Browser Anda tidak mendukung fitur GPS. Silakan gunakan browser yang lebih baru.');
-                return;
-            }
-
-            // Request current position with optimized settings for mobile
-            navigator.geolocation.getCurrentPosition(
-                // Success callback
-                function (position) {
-                    // Hide Loading Modal on Success
-                    document.getElementById('loadingLocationModal').classList.add('hidden');
-
-                    const lat = position.coords.latitude;
-                    const lng = position.coords.longitude;
-                    const acc = position.coords.accuracy;
-                    const distance = getDistanceFromLatLonInM(lat, lng, SCHOOL_LAT, SCHOOL_LNG);
-
-                    console.log(`[GPS] ✓ Location found: Lat=${lat}, Lng=${lng}, Accuracy=${acc}m, Distance=${distance}m`);
-                    gpsRetryCount[section] = 0; // Reset retry count on success
-
-                    // Hide retry button on success
-                    const retryBtn = document.getElementById(`retryGps${section}`);
-                    if (retryBtn) retryBtn.classList.add('hidden');
-
-                    // Update UI Messages
-                    if (statusEl) statusEl.textContent = "✓";
-                    if (infoEl) {
-                        infoEl.textContent = `✓ Lokasi ditemukan (Akurasi: ${Math.round(acc)}m) - Jarak: ${Math.round(distance)}m`;
-                        infoEl.classList.remove('text-gray-500', 'text-red-500', 'text-blue-600', 'text-orange-600');
-                        infoEl.classList.add('text-green-600', 'font-semibold');
-                    }
-
-                    // Update Hidden Inputs
-                    const latInput = document.getElementById(`lokasiLat${section}`);
-                    const lngInput = document.getElementById(`lokasiLng${section}`);
-                    const jarakInput = document.getElementById(`jarak${section}`);
-
-                    if (latInput) latInput.value = lat;
-                    if (lngInput) lngInput.value = lng;
-                    if (jarakInput) jarakInput.value = distance.toFixed(2);
-
-                    // Map Logic
-                    const mapId = `map${section}`;
-                    const mapElement = document.getElementById(mapId);
-
-                    if (mapElement) {
-                        console.log(`[GPS] Initializing map for ${section}`);
-                        let map;
-
-                        // Wait a bit to ensure DOM is ready for mobile
-                        setTimeout(() => {
-                            if (!mapElement._map) {
-                                // Init new map
-                                try {
-                                    map = L.map(mapElement, {
-                                        center: [lat, lng],
-                                        zoom: 16,
-                                        zoomControl: true,
-                                        attributionControl: false
-                                    });
-                                    mapElement._map = map;
-
-                                    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                                        maxZoom: 19,
-                                        attribution: '© OpenStreetMap'
-                                    }).addTo(map);
-
-                                    console.log('[GPS] Map initialized successfully');
-                                } catch (e) {
-                                    console.error('[GPS] Map initialization error:', e);
-                                    if (infoEl) {
-                                        infoEl.innerHTML = infoEl.textContent + "<br>⚠️ Peta gagal dimuat, tapi GPS berhasil";
-                                    }
-                                    return;
-                                }
-                            } else {
-                                // Use existing map
-                                map = mapElement._map;
-                                map.setView([lat, lng], 16);
-                            }
-
-                            // Clear existing layers
-                            map.eachLayer(layer => {
-                                if (layer instanceof L.Marker || layer instanceof L.Polyline || layer instanceof L.Circle) {
-                                    map.removeLayer(layer);
-                                }
-                            });
-
-                            // Add Markers
-                            const userMarker = L.marker([lat, lng], {
-                                title: 'Lokasi Anda'
-                            }).addTo(map);
-                            userMarker.bindPopup('<b>Lokasi Anda</b>').openPopup();
-
-                            const schoolMarker = L.marker([SCHOOL_LAT, SCHOOL_LNG], {
-                                icon: SCHOOL_MARKER_ICON,
-                                title: 'Lokasi Sekolah'
-                            }).addTo(map);
-                            schoolMarker.bindPopup('<b>Lokasi Sekolah</b>');
-
-                            // Add Polyline (connection line)
-                            L.polyline([[lat, lng], [SCHOOL_LAT, SCHOOL_LNG]], {
-                                color: 'blue',
-                                weight: 2,
-                                dashArray: '5, 5',
-                                opacity: 0.7
-                            }).addTo(map);
-
-                            // Add Circle (radius)
-                            L.circle([SCHOOL_LAT, SCHOOL_LNG], {
-                                color: '#3b82f6',
-                                fillColor: '#3b82f6',
-                                fillOpacity: 0.1,
-                                radius: RADIUS_METERS,
-                                weight: 2
-                            }).addTo(map);
-
-                            // Fit bounds to show both markers
-                            const bounds = L.latLngBounds([
-                                [lat, lng],
-                                [SCHOOL_LAT, SCHOOL_LNG]
-                            ]);
-                            map.fitBounds(bounds, {
-                                padding: [50, 50],
-                                maxZoom: 16
-                            });
-
-                            // Force redraw for mobile
-                            setTimeout(() => {
-                                map.invalidateSize();
-                                console.log('[GPS] Map redrawn');
-                            }, 300);
-                        }, 100);
-                    }
-
-                    // Button Logic
-                    let formId;
-                    if (section === 'Masuk') formId = 'absenMasukForm';
-                    else if (section === 'Pulang') formId = 'absenPulangForm';
-                    else if (section === 'Izin') formId = 'izinForm';
-
-                    const form = document.getElementById(formId);
-                    if (form) {
-                        const submitBtn = form.querySelector('button[type="submit"]');
-                        if (submitBtn) {
-                            if (section !== 'Izin') {
-                                if (distance > RADIUS_METERS) {
-                                    submitBtn.disabled = true;
-                                    submitBtn.classList.add('opacity-50', 'cursor-not-allowed', 'bg-gray-400');
-                                    submitBtn.classList.remove('btn-primary');
-
-                                    if (infoEl) {
-                                        infoEl.textContent += " - ⚠️ Di luar radius!";
-                                        infoEl.classList.remove('text-green-600');
-                                        infoEl.classList.add('text-red-600');
-                                    }
-                                    showRadiusWarning(distance);
-                                } else {
-                                    // Enable if inside radius
-                                    if (!submitBtn.hasAttribute('data-php-disabled')) {
-                                        submitBtn.disabled = false;
-                                        submitBtn.classList.remove('opacity-50', 'cursor-not-allowed', 'bg-gray-400');
-                                        submitBtn.classList.add('btn-primary');
-                                    }
-                                }
-                            } else {
-                                // Izin always enabled if loc found
-                                submitBtn.disabled = false;
-                                submitBtn.classList.remove('opacity-50', 'cursor-not-allowed', 'bg-gray-400');
-                                submitBtn.classList.add('btn-primary');
-                            }
-                        }
-                    }
-                },
-                // Error callback
-                function (error) {
-                    let errorMsg = "Gagal mendapatkan lokasi GPS";
-                    let detailMsg = "";
-
-                    // Hide Loading Modal on Error
-                    if (retryAttempt >= maxRetries) {
-                        document.getElementById('loadingLocationModal').classList.add('hidden');
-                    }
-
-                    console.error(`[GPS] Error (code ${error.code}): ${error.message}`);
-
-                    switch (error.code) {
-                        case error.PERMISSION_DENIED:
-                            errorMsg = "❌ Izin GPS ditolak";
-                            detailMsg = "Silakan izinkan akses Lokasi/GPS di pengaturan browser Anda, lalu refresh halaman ini.";
-                            console.error('[GPS] Permission denied by user');
-                            break;
-                        case error.POSITION_UNAVAILABLE:
-                            errorMsg = "❌ Lokasi tidak tersedia";
-                            detailMsg = "GPS tidak dapat menemukan posisi Anda. Pastikan GPS HP aktif dan Anda berada di area terbuka.";
-                            console.error('[GPS] Position unavailable');
-                            break;
-                        case error.TIMEOUT:
-                            errorMsg = "⏱️ Waktu habis mencari GPS";
-                            detailMsg = "GPS membutuhkan waktu terlalu lama. Coba lagi atau pindah ke area terbuka.";
-                            console.error('[GPS] Timeout');
-                            break;
-                        default:
-                            errorMsg = "❌ Error GPS tidak dikenal";
-                            detailMsg = error.message;
-                    }
-
-                    if (statusEl) statusEl.textContent = "(Error)";
-
-                    // Retry logic for timeout and position unavailable
-                    if ((error.code === error.TIMEOUT || error.code === error.POSITION_UNAVAILABLE) && retryAttempt < maxRetries) {
-                        console.log(`[GPS] Retrying... (${retryAttempt + 1}/${maxRetries})`);
-                        if (infoEl) {
-                            infoEl.textContent = `${errorMsg}. Mencoba lagi dalam 2 detik...`;
-                            infoEl.className = "text-xs text-orange-600 mt-1";
-                        }
-                        setTimeout(() => {
-                            setLocation(section, retryAttempt + 1);
-                        }, 2000);
-                        return;
-                    }
-
-                    // Final error display
-                    if (infoEl) {
-                        infoEl.innerHTML = `${errorMsg}<br><small>${detailMsg}</small>`;
-                        infoEl.className = "text-xs text-red-600 mt-1 font-semibold";
-                    }
-
-                    // Show retry button for user to manually retry
-                    const retryBtn = document.getElementById(`retryGps${section}`);
-                    if (retryBtn) {
-                        retryBtn.classList.remove('hidden');
-                    }
-
-                    // Show user-friendly alert ONLY for permission denied
-                    if (error.code === error.PERMISSION_DENIED) {
-                        let alertMsg = `${errorMsg}\n\n${detailMsg}`;
-                        alertMsg += "\n\nCara mengizinkan GPS:\n1. Buka Pengaturan browser\n2. Cari 'Izin Situs' atau 'Permissions'\n3. Aktifkan 'Lokasi' untuk situs ini\n4. Refresh halaman";
-                        alert(alertMsg);
-                    }
-                },
-                // Options - optimized for mobile
-                {
-                    enableHighAccuracy: true,  // Use GPS instead of network location
-                    timeout: 30000,            // Increased to 30 seconds for mobile
-                    maximumAge: 0              // Don't use cached position
-                }
-            );
-        }
-
-        function previewFoto(event, imgId) {
-            const input = event.target;
-            if (input.files && input.files[0]) {
-                const reader = new FileReader();
-                reader.onload = function (e) {
-                    const img = document.getElementById(imgId);
-                    img.src = e.target.result;
-                    img.classList.remove('hidden');
-                    const container = img.parentElement;
-                    const placeholder = container.querySelector('div.bg-gray-100');
-                    if (placeholder) placeholder.classList.add('hidden');
-                }
-                reader.readAsDataURL(input.files[0]);
-            }
-        }
-
-        function showTab(tabName) {
-            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
-            const content = document.getElementById(`${tabName}_content`);
-            if (content) content.classList.remove('hidden');
-
-            document.querySelectorAll('.tab-btn').forEach(btn => {
-                btn.classList.remove('tab-active', 'text-primary');
-                btn.classList.add('text-gray-500');
-            });
-            const activeBtn = document.getElementById(`tab_${tabName}`);
-            if (activeBtn) {
-                activeBtn.classList.add('tab-active', 'text-primary');
-                activeBtn.classList.remove('text-gray-500');
-            }
-
-            let section;
-            if (tabName === 'absen_masuk') section = 'Masuk';
-            else if (tabName === 'absen_pulang') section = 'Pulang';
-            else if (tabName === 'izin') section = 'Izin';
-
-            if (section) {
-                const mapId = `map${section}`;
-                const mapElement = document.getElementById(mapId);
-                if (mapElement && mapElement._map) {
-                    setTimeout(() => { mapElement._map.invalidateSize(); }, 200);
-                }
-
-                setLocation(section);
-            }
-
-
-        }
-
-        function switchToIzinFromRadius() {
-            document.getElementById('radiusWarningModal').classList.add('hidden');
-            showTab('izin');
-
-            const btnMasuk = document.getElementById('tab_absen_masuk');
-            if (btnMasuk) {
-                btnMasuk.disabled = true;
-                btnMasuk.classList.add('opacity-50', 'cursor-not-allowed');
-                btnMasuk.classList.remove('hover:text-primary');
-            }
-        }
-
-        window.onload = function () {
-            let activeTab = 'rekap';
-            if (document.getElementById('tab_absen_masuk') && document.getElementById('tab_absen_masuk').classList.contains('tab-active')) activeTab = 'absen_masuk';
-            else if (document.getElementById('tab_absen_pulang') && document.getElementById('tab_absen_pulang').classList.contains('tab-active')) activeTab = 'absen_pulang';
-            else if (document.getElementById('tab_izin') && document.getElementById('tab_izin').classList.contains('tab-active')) activeTab = 'izin';
-
-            showTab(activeTab);
-
-            const refreshButton = document.getElementById('refreshButton');
-            if (refreshButton) {
-                refreshButton.addEventListener('click', function () {
-                    location.reload();
-                });
-            }
+        window.ABSENSI_CONFIG = {
+            registeredDescriptorStr: <?= json_encode($registered_face_descriptor ?? '') ?>,
+            schoolLat: <?= $settings['latitude'] ?? -6.2 ?>,
+            schoolLng: <?= $settings['longitude'] ?? 106.8 ?>,
+            radiusMeters: <?= $radiusSetting ?? 100 ?>,
+            wajibFoto: <?= ($settings['wajib_foto'] ?? 0) == 1 ? 'true' : 'false' ?>
         };
     </script>
+    <script src="js/guru_absensi.js"></script>
 </body>
 
 </html>

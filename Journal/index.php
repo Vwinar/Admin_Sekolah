@@ -7,7 +7,7 @@ require_once '../laporan_harian/config/db_connect.php';
 
 // Authentication Check
 if (!isset($_SESSION['user_id'])) {
-    header('Location: ../laporan_harian/index.php');
+    header('Location: ../login.php');
     exit;
 }
 
@@ -188,7 +188,7 @@ $schedules = getAllSchedules($currentUserClass);
 $entryDate = isset($_POST['entry_date']) ? $_POST['entry_date'] : ($editEntry ? $editEntry['entry_date'] : date('Y-m-d'));
 $dayOfWeek = date('N', strtotime($entryDate)); // 1=Monday to 7=Sunday
 $scheduledSubjects = array_unique(array_column(array_filter($schedules, fn($s) => $s['day'] == $dayOfWeek), 'subject'));
-$subjects = !empty($scheduledSubjects) ? array_intersect($allSubjects, $scheduledSubjects) : [];
+$subjects = !empty($scheduledSubjects) ? array_values(array_intersect($allSubjects, $scheduledSubjects)) : [];
 $currentDate = $entryDate;
 
 // Jika sedang edit, set subject yang dipilih
@@ -227,7 +227,7 @@ if (isset($editEntry) && $editEntry) {
                         <h1>Journal Pembelajaran</h1>
                         <p style="color: var(--text-muted)">
                             <i class="fas fa-user-circle me-1"></i>
-                            <?php echo htmlspecialchars($_SESSION['full_name']); ?>
+                            <?php echo htmlspecialchars($_SESSION['full_name'] ?? ''); ?>
                             <?php if (!empty($current_user['assigned_class'])): ?>
                                 <span class="mx-2">|</span> <i class="fas fa-chalkboard me-1"></i> Kelas
                                 <?php echo htmlspecialchars($current_user['assigned_class']); ?>
@@ -331,7 +331,7 @@ if (isset($editEntry) && $editEntry) {
 
             <?php if (isset($error)): ?>
                 <div class="toast error show">
-                    <i class="fas fa-exclamation-circle"></i> <?php echo $error; ?>
+                    <i class="fas fa-exclamation-circle"></i> <?php echo htmlspecialchars($error); ?>
                     <span class="close-btn" onclick="this.parentElement.style.display='none'">&times;</span>
                 </div>
             <?php endif; ?>
@@ -525,12 +525,13 @@ if (isset($editEntry) && $editEntry) {
                                                     <div id="collapsible-${field}" class="collapsible-content">
                                                 `;
 
+                                                const escOpt = str => String(str ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
                                                 options.forEach(option => {
-                                                    const val = option.replace(/"/g, '&quot;');
+                                                    const val = escOpt(option);
                                                     html += `
                                                         <label style="font-size: 0.9rem; margin-bottom: 0.5rem; display: flex; gap: 0.5rem;">
-                                                            <input type="checkbox" name="${field}_checkbox[]" value="${val}">
-                                                            ${option}
+                                                            <input type="checkbox" name="${escOpt(field)}_checkbox[]" value="${val}">
+                                                            ${val}
                                                         </label>
                                                     `;
                                                 });
@@ -840,7 +841,7 @@ if (isset($editEntry) && $editEntry) {
                                                     style="color: var(--warning); padding: 4px;" title="Edit"><i
                                                         class="fas fa-edit"></i></a>
                                                 <a href="#"
-                                                    onclick="showDeleteModal(<?php echo $entry['id']; ?>, '<?php echo htmlspecialchars($entry['subject']); ?>', '<?php echo $entry['entry_date']; ?>')"
+                                                    onclick="showDeleteModal(<?php echo (int)$entry['id']; ?>, '<?php echo htmlspecialchars(addslashes($entry['subject']), ENT_QUOTES); ?>', '<?php echo htmlspecialchars($entry['entry_date'], ENT_QUOTES); ?>')"
                                                     style="color: var(--danger); padding: 4px;" title="Hapus"><i
                                                         class="fas fa-trash"></i></a>
                                             </div>
@@ -848,9 +849,10 @@ if (isset($editEntry) && $editEntry) {
                                         <div style="font-size: 0.875rem; color: var(--text-main);">
                                             <strong>Pokok Materi:</strong><br>
                                             <?php
-                                            // Show truncated materi
-                                            $materi = htmlspecialchars($entry['pokok_materi']);
-                                            echo (strlen($materi) > 100) ? substr($materi, 0, 100) . '...' : $materi;
+                                            // Show truncated materi safely (truncate before escaping)
+                                            $rawMateri = (string)($entry['pokok_materi'] ?? '');
+                                            $truncated = (mb_strlen($rawMateri, 'UTF-8') > 100) ? mb_substr($rawMateri, 0, 100, 'UTF-8') . '...' : $rawMateri;
+                                            echo htmlspecialchars($truncated);
                                             ?>
                                         </div>
                                     </div>

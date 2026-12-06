@@ -1,17 +1,17 @@
 <?php
-session_start();
-
-// Unset all session variables
-$_SESSION = array();
-
-// Delete the session cookie if it exists
-if (isset($_COOKIE[session_name()])) {
-    setcookie(session_name(), '', time() - 3600, '/');
+require_once __DIR__ . '/../config/app.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
 }
 
-// Destroy the session
+clear_remember_cookie();
+$_SESSION = [];
+if (ini_get('session.use_cookies')) {
+    $p = session_get_cookie_params();
+    setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
+}
 session_destroy();
 
-// Redirect to login page
-header('Location: index.php');
+header('Location: ' . login_url(['msg' => 'logout']));
 exit;
+

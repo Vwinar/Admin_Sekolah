@@ -21,6 +21,11 @@ $data = $stmt->fetch();
 if (!$data)
     die("Data tidak ditemukan.");
 
+if (($_SESSION['role'] ?? '') !== 'admin' && (int)$data['teacher_id'] !== (int)$_SESSION['user_id']) {
+    http_response_code(403);
+    die("Akses ditolak.");
+}
+
 // Fetch Supervisor/Headmaster Info
 $supervisor_id = $data['supervisor_id'] ?: $_SESSION['user_id'];
 $stmt_sup = $db->prepare("SELECT full_name, nip FROM users WHERE id = ?");

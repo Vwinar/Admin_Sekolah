@@ -2,12 +2,11 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
 
-session_start();
 require_once '../config/db_connect.php';
 
 // Validasi Role
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit();
 }
 
@@ -17,18 +16,104 @@ $success = '';
 $user_id = $_SESSION['user_id'];
 $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
 
-// Handle delete user
-if (isset($_GET['delete'])) {
-    $delete_id = intval($_GET['delete']);
-    if ($delete_id == $user_id) {
-        $error = 'You cannot delete yourself.';
-    } else {
-        $stmt_delete = $db->prepare('DELETE FROM users WHERE id = :id');
-        $stmt_delete->bindValue(':id', $delete_id, PDO::PARAM_INT);
-        if ($stmt_delete->execute()) {
-            $success = 'User deleted successfully.';
+// Handle Face Reference Approval/Rejection (POST + CSRF only)
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['approve_face'])) {
+    require_csrf_token();
+    $target_id = intval($_POST['approve_face']);
+    
+    // Fetch the pending data
+    $stmt_fetch = $db->prepare("SELECT pending_face_descriptor, pending_face_photo, face_photo FROM users WHERE id = ?");
+    $stmt_fetch->execute([$target_id]);
+    $pending_data = $stmt_fetch->fetch();
+    
+    if ($pending_data && !empty($pending_data['pending_face_descriptor'])) {
+        $faceUploadDir = __DIR__ . '/../uploads/face_references/';
+        if (!empty($pending_data['face_photo']) && $pending_data['face_photo'] !== $pending_data['pending_face_photo'] && file_exists($faceUploadDir . $pending_data['face_photo'])) {
+            @unlink($faceUploadDir . $pending_data['face_photo']);
+        }
+        
+        $stmt_approve = $db->prepare("UPDATE users SET face_descriptor = pending_face_descriptor, face_photo = pending_face_photo, pending_face_descriptor = NULL, pending_face_photo = NULL WHERE id = ?");
+        if ($stmt_approve->execute([$target_id])) {
+            $success = 'Pendaftaran wajah berhasil disetujui.';
         } else {
-            $error = 'Failed to delete user.';
+            $error = 'Gagal menyetujui pendaftaran wajah.';
+        }
+    } else {
+        $error = 'Tidak ada pendaftaran wajah pending untuk guru ini.';
+    }
+}
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['reject_face'])) {
+    require_csrf_token();
+    $target_id = intval($_POST['reject_face']);
+    
+    $stmt_fetch = $db->prepare("SELECT pending_face_photo FROM users WHERE id = ?");
+    $stmt_fetch->execute([$target_id]);
+    $pending_photo = $stmt_fetch->fetchColumn();
+    
+    if ($pending_photo) {
+        $faceUploadDir = __DIR__ . '/../uploads/face_references/';
+        if (file_exists($faceUploadDir . $pending_photo)) {
+            @unlink($faceUploadDir . $pending_photo);
+        }
+    }
+    
+    $stmt_reject = $db->prepare("UPDATE users SET pending_face_descriptor = NULL, pending_face_photo = NULL WHERE id = ?");
+    if ($stmt_reject->execute([$target_id])) {
+        $success = 'Pendaftaran wajah ditolak dan dihapus.';
+    } else {
+        $error = 'Gagal menolak pendaftaran wajah.';
+    }
+}
+
+// Handle Reset Face (Hapus Data & Foto Wajah Terdaftar)
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['reset_face'])) {
+    require_csrf_token();
+    $target_id = intval($_POST['reset_face']);
+    
+    $stmt_fetch = $db->prepare("SELECT face_photo, pending_face_photo FROM users WHERE id = ?");
+    $stmt_fetch->execute([$target_id]);
+    $user_photos = $stmt_fetch->fetch();
+    
+    if ($user_photos) {
+        $faceUploadDir = __DIR__ . '/../uploads/face_references/';
+        if (!empty($user_photos['face_photo']) && file_exists($faceUploadDir . $user_photos['face_photo'])) {
+            @unlink($faceUploadDir . $user_photos['face_photo']);
+        }
+        if (!empty($user_photos['pending_face_photo']) && file_exists($faceUploadDir . $user_photos['pending_face_photo'])) {
+            @unlink($faceUploadDir . $user_photos['pending_face_photo']);
+        }
+    }
+    
+    $stmt_reset = $db->prepare("UPDATE users SET face_descriptor = NULL, face_photo = NULL, pending_face_descriptor = NULL, pending_face_photo = NULL WHERE id = ?");
+    if ($stmt_reset->execute([$target_id])) {
+        $success = 'Data dan foto referensi wajah guru berhasil di-reset.';
+    } else {
+        $error = 'Gagal me-reset data wajah guru.';
+    }
+}
+
+// Handle delete user
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['delete'])) {
+    require_csrf_token();
+    $delete_id = intval($_POST['delete']);
+    if ($delete_id == $user_id) {
+        $error = 'Anda tidak dapat menghapus akun Anda sendiri.';
+    } else {
+        $db->beginTransaction();
+        try {
+            $db->prepare('DELETE FROM reports WHERE user_id = ?')->execute([$delete_id]);
+            $db->prepare('DELETE FROM attendance WHERE user_id = ?')->execute([$delete_id]);
+            $db->prepare('DELETE FROM izin WHERE user_id = ?')->execute([$delete_id]);
+            $db->prepare('DELETE FROM student_attendance WHERE teacher_id = ?')->execute([$delete_id]);
+            $stmt_delete = $db->prepare('DELETE FROM users WHERE id = :id');
+            $stmt_delete->bindValue(':id', $delete_id, PDO::PARAM_INT);
+            $stmt_delete->execute();
+            $db->commit();
+            $success = 'User dan data terkait berhasil dihapus.';
+        } catch (Exception $e) {
+            if ($db->inTransaction()) $db->rollBack();
+            $error = 'Gagal menghapus user.';
         }
     }
 }
@@ -43,15 +128,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $role = $_POST['role'] ?? 'guru';
 
     if ($full_name === '' || $username === '' || $role === '' || ($id === '' && $password === '') || $nip === '') {
-        $error = 'Please fill in all required fields.';
+        $error = 'Harap isi semua kolom wajib.';
     } else {
-        $stmt_check = $db->prepare('SELECT id FROM users WHERE username = :username');
-        $stmt_check->bindValue(':username', $username, PDO::PARAM_STR);
-        $stmt_check->execute();
-        $existing_user = $stmt_check->fetch(PDO::FETCH_ASSOC);
-
-        if ($existing_user && $existing_user['id'] != $id) {
-            $error = 'Username already exists.';
+        $current_school = $_SESSION['school_id'] ?? null;
+        $exclude_user_id = ($id !== '') ? (int)$id : null;
+        if (is_username_exists_globally($username, $current_school, $exclude_user_id)) {
+            $error = "Username '$username' sudah terdaftar di sistem (oleh sekolah lain atau superadmin).";
         } else {
             if ($id === '') {
                 $password_hash = password_hash($password, PASSWORD_DEFAULT);
@@ -63,9 +145,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt_insert->bindValue(':role', $role, PDO::PARAM_STR);
 
                 if ($stmt_insert->execute()) {
-                    $success = ucfirst($role) . ' added successfully.';
+                    $success = ucfirst($role) . ' berhasil ditambahkan.';
                 } else {
-                    $error = 'Failed to add user.';
+                    $error = 'Gagal menambahkan user.';
                 }
             } else {
                 if ($password !== '') {
@@ -82,9 +164,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt_update->bindValue(':id', $id, PDO::PARAM_INT);
 
                 if ($stmt_update->execute()) {
-                    $success = ucfirst($role) . ' updated successfully.';
+                    $success = ucfirst($role) . ' berhasil diperbarui.';
                 } else {
-                    $error = 'Failed to update user.';
+                    $error = 'Gagal memperbarui user.';
                 }
             }
         }
@@ -93,9 +175,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 // Fetch users - EXCLUDE siswa role
 $users = [];
-$result = $db->query("SELECT id, full_name, username, nip, role FROM users WHERE role IN ('guru', 'admin') ORDER BY id ASC");
+$result = $db->query("SELECT id, full_name, username, nip, role, face_descriptor, pending_face_descriptor, face_photo, pending_face_photo FROM users WHERE role IN ('guru', 'admin') ORDER BY id ASC");
 while ($row = $result->fetch(PDO::FETCH_ASSOC)) {
     $users[] = $row;
+}
+
+// Fetch users with pending face registration
+$pending_faces = [];
+$pending_result = $db->query("SELECT id, full_name, username, nip, pending_face_photo FROM users WHERE (pending_face_descriptor IS NOT NULL AND pending_face_descriptor != '') OR (pending_face_photo IS NOT NULL AND pending_face_photo != '') ORDER BY id ASC");
+while ($row = $pending_result->fetch(PDO::FETCH_ASSOC)) {
+    $pending_faces[] = $row;
 }
 
 // If editing, fetch user data
@@ -110,296 +199,528 @@ if (isset($_GET['edit'])) {
 ?>
 
 <!DOCTYPE html>
-<html lang="en">
+<html lang="id">
 
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Manage Users - Absen App</title>
+    <title>Kelola Guru &amp; Staff — Eduvay Presensi</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
     <script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#e6f1f4',
+                            100: '#cce3e9',
+                            200: '#99c7d3',
+                            300: '#66abbd',
+                            400: '#3d8ea3',
+                            500: '#1b6c80',
+                            600: '#1b6c80',
+                            700: '#145363',
+                            800: '#131416',
+                            900: '#131416',
+                            950: '#0a0b0c',
+                        },
+                        slate: {
+                            50: '#f5f7f6',
+                            100: '#eff1f2',
+                            200: '#e4e7e9',
+                            300: '#cdced1',
+                            400: '#676b6e',
+                            500: '#595d60',
+                            600: '#45494c',
+                            700: '#2d3033',
+                            800: '#131416',
+                            900: '#131416',
+                        }
+                    },
+                    boxShadow: {
+                        'premium': 'none',
+                        'premium-hover': 'none',
+                        'glass': 'none',
+                    }
+                }
+            }
+        }
+    </script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap');
+        :root {
+            --font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+            --font-display: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+        }
 
         body {
-            font-family: 'Poppins', sans-serif;
-            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            font-family: var(--font-sans);
+            background-color: #f5f7f6;
+            color: #131416;
         }
 
-        .card {
-            backdrop-filter: blur(16px) saturate(180%);
-            -webkit-backdrop-filter: blur(16px) saturate(180%);
-            background-color: rgba(255, 255, 255, 0.85);
-            border-radius: 12px;
-            border: 1px solid rgba(209, 213, 219, 0.3);
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        .font-display {
+            font-family: var(--font-display);
         }
 
-        .btn-primary {
-            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-            transition: all 0.3s ease;
+        /* Flat surface card */
+        .glass-card {
+            background: #ffffff;
+            border: 1px solid #e4e7e9;
         }
 
-        .btn-primary:hover {
-            background: linear-gradient(135deg, #4338ca 0%, #6d28d9 100%);
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(79, 70, 229, 0.3);
-        }
-
-        .btn-danger {
-            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-            transition: all 0.3s ease;
-        }
-
-        .btn-danger:hover {
-            background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
-            transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(239, 68, 68, 0.3);
-        }
-
-        .input-field {
-            transition: all 0.3s ease;
-            border-radius: 8px;
-        }
-
-        .input-field:focus {
-            border-color: #4f46e5;
-            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2);
-        }
-
-        .table-responsive {
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        .table {
-            min-width: 640px;
-        }
-
-        .toast {
-            animation: fadeIn 0.3s ease-in-out;
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(-10px);
+        /* Desktop Sidebar Collapse Transitions */
+        @media (min-width: 768px) {
+            #sidebar-container {
+                transition: width 0.3s ease, padding 0.3s ease, opacity 0.3s ease;
             }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .action-buttons {
-            white-space: nowrap;
-        }
-
-        @media (max-width: 768px) {
-            .form-grid {
-                grid-template-columns: 1fr;
-                gap: 1rem;
+            .sidebar-hidden #sidebar-container {
+                width: 0 !important;
+                padding: 0 !important;
+                opacity: 0 !important;
+                overflow: hidden !important;
             }
         }
     </style>
 </head>
 
-<body class="min-h-screen p-4 md:p-6">
-    <div class="card w-full max-w-6xl mx-auto p-6">
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
+<body class="min-h-screen text-slate-800 antialiased selection:bg-brand-500 selection:text-white">
+    <script>
+        // Pre-checking collapse state to avoid layout flashing
+        if (localStorage.getItem('sidebar-collapsed') === 'true') {
+            document.write('<style>@media (min-width: 768px) { #sidebar-container { width: 0 !important; padding: 0 !important; opacity: 0 !important; overflow: hidden !important; } }</style>');
+        }
+    </script>
+    <div class="min-h-screen flex flex-col md:flex-row" id="app-layout">
+        <!-- Sidebar Navigation (Framed Sheet) -->
+        <div id="sidebar-container" class="bg-[#f5f7f6] text-[#131416] w-full md:w-[232px] p-4 md:min-h-screen z-20 flex flex-col justify-between flex-shrink-0 transition-all duration-200">
             <div>
-                <h1 class="text-2xl md:text-3xl font-bold text-gray-800">Manage Users,
-                    <?= htmlspecialchars($fullname) ?>
-                </h1>
-                <p class="text-gray-600">Add, edit or remove system users</p>
+                <!-- Brand Title -->
+                <div class="flex items-center justify-between md:justify-start md:space-x-2.5 mb-4 pb-3.5 border-b border-[#e4e7e9]">
+                    <div class="flex items-center space-x-2.5 min-w-0">
+                        <div class="w-7 h-7 rounded-md border border-[#1b6c80] flex items-center justify-center flex-shrink-0 text-[#1b6c80]">
+                            <i class="fas fa-calendar-check text-xs"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-sm font-semibold text-[#131416] truncate">Eduvay Presensi</div>
+                            <div class="text-xs text-[#595d60]">Panel Admin</div>
+                        </div>
+                    </div>
+                    <button class="md:hidden text-[#131416] focus:outline-none hover:bg-[#e8eceb] p-1.5 rounded-md border border-[#cdced1]" id="menu-toggle" aria-label="Buka menu">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                </div>
+
+                <!-- Navigation List -->
+                <nav class="space-y-0.5 hidden md:block" id="sidebar-menu">
+                    <!-- User Profile Row -->
+                    <div class="flex items-center gap-2.5 px-2 py-2.5 mb-3 border-b border-[#e4e7e9]">
+                        <div class="w-8 h-8 rounded-full bg-[#e6f1f4] text-[#1b6c80] flex items-center justify-center text-xs font-semibold flex-shrink-0">
+                            <?= htmlspecialchars(strtoupper(substr($fullname, 0, 2))) ?>
+                        </div>
+                        <div class="min-w-0">
+                            <p class="font-semibold text-[13px] text-[#131416] truncate"><?= htmlspecialchars($fullname) ?></p>
+                            <p class="text-xs text-[#595d60]">Administrator</p>
+                        </div>
+                    </div>
+
+                    <div class="text-xs font-medium text-[#595d60] px-2.5 pt-1 pb-1.5">Absensi</div>
+
+                    <a href="admin_absensi.php" class="flex items-center space-x-2.5 px-2.5 py-2 hover:bg-[#e8eceb] rounded-md text-[#595d60] hover:text-[#131416] text-[13.5px] font-normal transition-colors">
+                        <i class="fas fa-table-columns text-xs w-4 text-center"></i>
+                        <span>Dashboard Absensi</span>
+                    </a>
+                    <a href="rekap_absensi.php"
+                        class="flex items-center space-x-2.5 px-2.5 py-2 hover:bg-[#e8eceb] rounded-md text-[#595d60] hover:text-[#131416] text-[13.5px] font-normal transition-colors">
+                        <i class="fas fa-clipboard-list text-xs w-4 text-center"></i>
+                        <span>Rekap Absensi</span>
+                    </a>
+                    <a href="manage_guru_absensi.php"
+                        class="flex items-center space-x-2.5 px-2.5 py-2 bg-[#e8eceb] rounded-md text-[#131416] text-[13.5px] font-medium">
+                        <i class="fas fa-users text-xs w-4 text-center text-[#1b6c80]"></i>
+                        <span>Kelola Guru</span>
+                    </a>
+                    <a href="settings_absensi.php"
+                        class="flex items-center space-x-2.5 px-2.5 py-2 hover:bg-[#e8eceb] rounded-md text-[#595d60] hover:text-[#131416] text-[13.5px] font-normal transition-colors">
+                        <i class="fas fa-sliders text-xs w-4 text-center"></i>
+                        <span>Pengaturan Presensi</span>
+                    </a>
+                </nav>
             </div>
-            <a href="admin_absensi.php"
-                class="mt-4 md:mt-0 inline-flex items-center justify-center bg-gray-800 text-white py-2 px-4 rounded-lg hover:bg-gray-700 transition">
-                <i class="fas fa-arrow-left mr-2"></i> Back to Dashboard
-            </a>
+
+            <!-- Sidebar Bottom Action -->
+            <div class="hidden md:block space-y-0.5 pt-4 border-t border-[#e4e7e9]" id="sidebar-bottom">
+                <a href="dashboard_admin.php"
+                    class="flex items-center space-x-2.5 px-2.5 py-2 hover:bg-[#e8eceb] rounded-md text-[#595d60] hover:text-[#131416] text-[13.5px] font-normal transition-colors">
+                    <i class="fas fa-arrow-left text-xs w-4 text-center"></i>
+                    <span>Kembali ke Admin</span>
+                </a>
+                <a href="../logout.php"
+                    class="flex items-center space-x-2.5 px-2.5 py-2 hover:bg-[#ffedea] rounded-md text-[#595d60] hover:text-[#831c1e] text-[13.5px] font-normal transition-colors">
+                    <i class="fas fa-right-from-bracket text-xs w-4 text-center"></i>
+                    <span>Keluar</span>
+                </a>
+            </div>
         </div>
 
-        <?php if ($error): ?>
-            <div class="toast mb-6 p-4 bg-red-100 border-l-4 border-red-500 text-red-700 rounded">
-                <div class="flex items-center">
-                    <i class="fas fa-exclamation-circle mr-2"></i>
+        <!-- Main Content Panel (White Framed Sheet) -->
+        <div class="flex-1 bg-white md:border md:border-[#e4e7e9] md:rounded-2xl md:my-2 md:mr-2 p-4 sm:p-6 lg:p-7 overflow-y-auto md:max-h-[calc(100vh-16px)]">
+            <!-- Header Title Row -->
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6">
+                <div class="flex items-start gap-3">
+                    <button id="desktop-sidebar-toggle" class="hidden md:flex items-center justify-center w-8 h-8 bg-white rounded-md border border-[#cdced1] hover:bg-[#f4f6f8] text-[#131416] transition-colors text-xs flex-shrink-0 mt-0.5" title="Toggle Sidebar" aria-label="Toggle Sidebar">
+                        <i class="fas fa-bars"></i>
+                    </button>
+                    <div>
+                        <h1 class="text-[22px] font-semibold text-[#131416] leading-snug tracking-tight">Manajemen Guru &amp; Akun</h1>
+                        <p class="text-[#595d60] text-[13.5px] mt-0.5">Daftarkan akun guru baru, perbarui profil/NIP, dan kelola verifikasi pengenalan wajah.</p>
+                    </div>
+                </div>
+                <a href="admin_absensi.php"
+                    class="inline-flex items-center gap-1.5 bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] py-1.5 px-3 rounded-md text-[13px] font-medium transition-colors self-start md:self-auto">
+                    <i class="fas fa-arrow-left text-xs text-[#595d60]"></i> Dashboard Absensi
+                </a>
+            </div>
+
+            <!-- Notifications Toast -->
+            <?php if ($error): ?>
+                <div class="toast mb-6 p-3.5 bg-rose-50 border-l-4 border-rose-500 text-rose-700 rounded-xl flex items-center gap-3 text-xs font-semibold shadow-sm transition-opacity duration-300">
+                    <i class="fas fa-exclamation-circle text-rose-500 text-sm"></i>
                     <p><?= htmlspecialchars($error) ?></p>
                 </div>
-            </div>
-        <?php endif; ?>
+            <?php endif; ?>
 
-        <?php if ($success): ?>
-            <div class="toast mb-6 p-4 bg-green-100 border-l-4 border-green-500 text-green-700 rounded">
-                <div class="flex items-center">
-                    <i class="fas fa-check-circle mr-2"></i>
+            <?php if ($success): ?>
+                <div class="toast mb-6 p-3.5 bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 rounded-xl flex items-center gap-3 text-xs font-semibold shadow-sm transition-opacity duration-300">
+                    <i class="fas fa-check-circle text-emerald-500 text-sm"></i>
                     <p><?= htmlspecialchars($success) ?></p>
                 </div>
-            </div>
-        <?php endif; ?>
+            <?php endif; ?>
 
-        <div class="bg-white rounded-xl shadow-sm p-6 mb-8">
-            <h2 class="text-xl font-semibold mb-4 text-gray-800"><?= $edit_user ? 'Edit User' : 'Add New User' ?></h2>
-            <form method="POST" class="space-y-4">
-                <input type="hidden" name="id" value="<?= $edit_user['id'] ?? '' ?>" />
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1" for="full_name">Full Name</label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <i class="fas fa-user text-gray-400"></i>
+            <!-- Pending Registrations Panel -->
+            <?php if (!empty($pending_faces)): ?>
+                <div class="bg-amber-50/40 rounded-2xl p-5 mb-6 border border-amber-200/60">
+                    <h2 class="text-sm font-bold text-amber-800 font-display flex items-center gap-2 mb-4">
+                        <i class="fas fa-user-shield text-amber-600"></i> Persetujuan Registrasi Wajah Baru
+                        <span class="bg-amber-100/80 text-amber-800 text-[10px] px-2 py-0.5 rounded-full font-bold">
+                            <?= count($pending_faces) ?> Antrean
+                        </span>
+                    </h2>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <?php foreach ($pending_faces as $pending): ?>
+                            <div class="bg-white rounded-xl p-4 border border-slate-200/60 flex flex-col items-center justify-between gap-4 group">
+                                <div class="flex items-center gap-3.5 w-full">
+                                    <div class="w-14 h-14 rounded-full overflow-hidden bg-slate-100 border border-slate-200/50 flex-shrink-0 flex items-center justify-center relative shadow-sm">
+                                        <?php
+                                        $pPhoto = $pending['pending_face_photo'] ?? '';
+                                        $pExists = !empty($pPhoto) && file_exists(__DIR__ . '/../uploads/face_references/' . $pPhoto);
+                                        if (!empty($pPhoto) && !$pExists) {
+                                            $allRefFiles = glob(__DIR__ . '/../uploads/face_references/*');
+                                            if ($allRefFiles) {
+                                                $pLower = strtolower($pPhoto);
+                                                foreach ($allRefFiles as $rf) {
+                                                    if (strtolower(basename($rf)) === $pLower) {
+                                                        $pPhoto = basename($rf);
+                                                        $pExists = true;
+                                                        break;
+                                                    }
+                                                }
+                                            }
+                                        }
+                                        ?>
+                                        <?php if ($pExists): ?>
+                                            <img src="../uploads/face_references/<?= htmlspecialchars($pPhoto) ?>" alt="Pending Face" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                        <?php else: ?>
+                                            <div class="text-slate-400 flex flex-col items-center justify-center text-[9px]">
+                                                <i class="fas fa-user text-base mb-0.5"></i>
+                                                <span>No Image</span>
+                                            </div>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="min-w-0">
+                                        <h3 class="font-bold text-slate-800 text-xs truncate" title="<?= htmlspecialchars($pending['full_name']) ?>"><?= htmlspecialchars($pending['full_name']) ?></h3>
+                                        <p class="text-[10px] text-slate-400 mt-0.5">Username: <span class="font-mono text-slate-600 font-semibold"><?= htmlspecialchars($pending['username']) ?></span></p>
+                                        <p class="text-[10px] text-slate-400">NIP: <span class="font-semibold text-slate-600"><?= htmlspecialchars($pending['nip'] ?? '-') ?></span></p>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2 w-full pt-1.5 border-t border-slate-100">
+                                    <button type="button" 
+                                       class="flex-1 inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-1.5 px-3 rounded-lg shadow-sm transition-all text-[10px]"
+                                       onclick="confirmApproveFace(<?= $pending['id'] ?>, '<?= htmlspecialchars(addslashes($pending['full_name'])) ?>')">
+                                        <i class="fas fa-check mr-1.5"></i> Setujui
+                                    </button>
+                                    <button type="button" 
+                                       class="flex-1 inline-flex items-center justify-center bg-rose-600 hover:bg-rose-700 text-white font-semibold py-1.5 px-3 rounded-lg shadow-sm transition-all text-[10px]"
+                                       onclick="confirmRejectFace(<?= $pending['id'] ?>, '<?= htmlspecialchars(addslashes($pending['full_name'])) ?>')">
+                                        <i class="fas fa-times mr-1.5"></i> Tolak
+                                    </button>
+                                </div>
                             </div>
-                            <input type="text" id="full_name" name="full_name"
-                                value="<?= htmlspecialchars($edit_user['full_name'] ?? '') ?>" placeholder="Full name"
-                                class="input-field w-full pl-10 pr-3 py-2 border border-gray-300" required />
-                        </div>
+                        <?php endforeach; ?>
                     </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1" for="username">Username</label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <i class="fas fa-at text-gray-400"></i>
-                            </div>
-                            <input type="text" id="username" name="username"
-                                value="<?= htmlspecialchars($edit_user['username'] ?? '') ?>" placeholder="Username"
-                                class="input-field w-full pl-10 pr-3 py-2 border border-gray-300" required />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1" for="nip">NIP</label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <i class="fas fa-id-card text-gray-400"></i>
-                            </div>
-                            <input type="text" id="nip" name="nip"
-                                value="<?= htmlspecialchars($edit_user['nip'] ?? '') ?>" placeholder="NIP"
-                                class="input-field w-full pl-10 pr-3 py-2 border border-gray-300" required />
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1" for="role">Role</label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <i class="fas fa-user-tag text-gray-400"></i>
-                            </div>
-                            <select id="role" name="role"
-                                class="input-field w-full pl-10 pr-3 py-2 border border-gray-300 appearance-none"
-                                required>
-                                <option value="guru" <?= (isset($edit_user['role']) && $edit_user['role'] === 'guru') ? 'selected' : '' ?>>Guru</option>
-                                <option value="admin" <?= (isset($edit_user['role']) && $edit_user['role'] === 'admin') ? 'selected' : '' ?>>Admin</option>
-                            </select>
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1" for="password">
-                            Password
-                            <?= $edit_user ? '<span class="text-gray-500 text-xs">(leave blank to keep current)</span>' : '' ?>
-                        </label>
-                        <div class="relative">
-                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                                <i class="fas fa-lock text-gray-400"></i>
-                            </div>
-                            <input type="password" id="password" name="password" placeholder="Password"
-                                class="input-field w-full pl-10 pr-3 py-2 border border-gray-300" <?= $edit_user ? '' : 'required' ?> />
-                        </div>
-                    </div>
-                </div>
-
-                <div class="flex items-center space-x-4 pt-2">
-                    <button type="submit" class="btn-primary text-white py-2.5 px-6 rounded-lg font-medium">
-                        <i class="fas fa-save mr-2"></i><?= $edit_user ? 'Update User' : 'Add User' ?>
-                    </button>
-                    <?php if ($edit_user): ?>
-                        <a href="manage_guru_absensi.php" class="text-gray-600 hover:text-gray-800 hover:underline">
-                            <i class="fas fa-times mr-1"></i> Cancel
-                        </a>
-                    <?php endif; ?>
-                </div>
-            </form>
-        </div>
-
-        <div class="bg-white rounded-xl shadow-sm p-6">
-            <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-4">
-                <h2 class="text-xl font-semibold text-gray-800">User List</h2>
-                <div class="mt-2 md:mt-0 text-sm text-gray-500">
-                    Total: <?= count($users) ?> user(s)
-                </div>
-            </div>
-
-            <?php if (!empty($users)): ?>
-                <div class="table-responsive">
-                    <table class="table w-full border-collapse">
-                        <thead>
-                            <tr class="bg-gray-100 text-left">
-                                <th class="p-3 font-medium text-gray-700 rounded-tl-lg">No</th>
-                                <th class="p-3 font-medium text-gray-700">Full Name</th>
-                                <th class="p-3 font-medium text-gray-700">Username</th>
-                                <th class="p-3 font-medium text-gray-700">NIP</th>
-                                <th class="p-3 font-medium text-gray-700">Role</th>
-                                <th class="p-3 font-medium text-gray-700 rounded-tr-lg">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php foreach ($users as $index => $user): ?>
-                                <tr class="<?= $index % 2 === 0 ? 'bg-white' : 'bg-gray-50' ?> hover:bg-gray-100">
-                                    <td class="p-3 border-b border-gray-200"><?= $index + 1 ?></td>
-                                    <td class="p-3 border-b border-gray-200"><?= htmlspecialchars($user['full_name']) ?></td>
-                                    <td class="p-3 border-b border-gray-200"><?= htmlspecialchars($user['username']) ?></td>
-                                    <td class="p-3 border-b border-gray-200"><?= htmlspecialchars($user['nip'] ?? '-') ?></td>
-                                    <td class="p-3 border-b border-gray-200">
-                                        <span
-                                            class="inline-block px-2 py-1 text-xs rounded-full 
-                                        <?= $user['role'] === 'admin' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' ?>">
-                                            <?= htmlspecialchars($user['role']) ?>
-                                        </span>
-                                    </td>
-                                    <td class="p-3 border-b border-gray-200 action-buttons">
-                                        <a href="manage_guru_absensi.php?edit=<?= $user['id'] ?>"
-                                            class="inline-flex items-center text-blue-600 hover:text-blue-800 mr-4">
-                                            <i class="fas fa-edit mr-1"></i> Edit
-                                        </a>
-                                        <button class="inline-flex items-center btn-danger text-white py-1 px-3 rounded text-sm"
-                                            onclick="showDeleteConfirmation(<?= $user['id'] ?>)">
-                                            <i class="fas fa-trash-alt mr-1"></i> Delete
-                                        </button>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            <?php else: ?>
-                <div class="text-center py-8">
-                    <i class="fas fa-users-slash text-4xl text-gray-300 mb-3"></i>
-                    <p class="text-gray-500">No users found. Add your first user above.</p>
                 </div>
             <?php endif; ?>
+
+            <!-- Add/Edit Form -->
+            <div class="glass-card rounded-2xl p-6 mb-6">
+                <h2 class="text-base font-bold font-display text-slate-800 mb-4 flex items-center gap-2">
+                    <i class="fas <?= $edit_user ? 'fa-user-edit text-brand-600' : 'fa-user-plus text-brand-600' ?>"></i>
+                    <?= $edit_user ? 'Ubah Informasi Guru / Staf' : 'Daftarkan Guru / Staf Baru' ?>
+                </h2>
+                <form method="POST" class="space-y-4">
+                    <input type="hidden" name="id" value="<?= $edit_user['id'] ?? '' ?>" />
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                        <!-- Full Name -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="full_name">Nama Lengkap</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fas fa-user text-xs"></i>
+                                </span>
+                                <input type="text" id="full_name" name="full_name"
+                                    value="<?= htmlspecialchars($edit_user['full_name'] ?? '') ?>" placeholder="Nama lengkap & gelar"
+                                    class="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all bg-white/70" required />
+                            </div>
+                        </div>
+
+                        <!-- Username -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="username">Username</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fas fa-at text-xs"></i>
+                                </span>
+                                <input type="text" id="username" name="username"
+                                    value="<?= htmlspecialchars($edit_user['username'] ?? '') ?>" placeholder="Username login"
+                                    class="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all bg-white/70" required />
+                            </div>
+                        </div>
+
+                        <!-- NIP -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="nip">NIP</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fas fa-id-card text-xs"></i>
+                                </span>
+                                <input type="text" id="nip" name="nip"
+                                    value="<?= htmlspecialchars($edit_user['nip'] ?? '') ?>" placeholder="Nomor Induk Pegawai"
+                                    class="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all bg-white/70" required />
+                            </div>
+                        </div>
+
+                        <!-- Role select -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="role">Hak Akses (Role)</label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fas fa-user-tag text-xs"></i>
+                                </span>
+                                <select id="role" name="role"
+                                    class="w-full pl-9 pr-8 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 appearance-none bg-white/70"
+                                    required>
+                                    <option value="guru" <?= (isset($edit_user['role']) && $edit_user['role'] === 'guru') ? 'selected' : '' ?>>Guru</option>
+                                    <option value="admin" <?= (isset($edit_user['role']) && $edit_user['role'] === 'admin') ? 'selected' : '' ?>>Admin</option>
+                                </select>
+                                <span class="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fas fa-chevron-down text-[10px]"></i>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- Password -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="password">
+                                Kata Sandi (Password)
+                                <?php if ($edit_user): ?>
+                                    <span class="text-slate-400 font-normal lowercase">(kosongkan jika tetap)</span>
+                                <?php endif; ?>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+                                    <i class="fas fa-lock text-xs"></i>
+                                </span>
+                                <input type="password" id="password" name="password" placeholder="Password akun"
+                                    class="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all bg-white/70" <?= $edit_user ? '' : 'required' ?> />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-3 pt-3 border-t border-slate-100/50 mt-4">
+                        <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white py-2 px-5 rounded-xl font-semibold text-xs shadow-sm transition-all">
+                            <i class="fas fa-save mr-1.5"></i> <?= $edit_user ? 'Simpan Perubahan' : 'Daftarkan User' ?>
+                        </button>
+                        <?php if ($edit_user): ?>
+                            <a href="manage_guru_absensi.php" class="text-slate-400 hover:text-slate-600 text-xs font-semibold py-2">
+                                <i class="fas fa-times mr-1"></i> Batal
+                            </a>
+                        <?php endif; ?>
+                    </div>
+                </form>
+            </div>
+
+            <!-- User List Table Card -->
+            <div class="glass-card rounded-2xl p-6">
+                <!-- Search & Header bar -->
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+                    <h2 class="text-base font-bold font-display text-slate-800">Daftar Akun Guru & Staf</h2>
+                    <div class="flex items-center gap-3 self-end sm:self-auto w-full sm:w-auto">
+                        <div class="relative w-full sm:w-auto">
+                            <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fas fa-search text-slate-400 text-[10px]"></i>
+                            </span>
+                            <input type="text" id="teacher-search" placeholder="Cari Nama atau NIP..."
+                                class="w-full sm:w-56 pl-8 pr-3.5 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 bg-white/70">
+                        </div>
+                        <div class="text-[10px] text-slate-400 font-bold whitespace-nowrap bg-slate-100 py-1.5 px-3 rounded-xl border border-slate-200/30">
+                            Total: <span id="active-count" class="text-slate-700"><?= count($users) ?></span> / <?= count($users) ?> Guru
+                        </div>
+                    </div>
+                </div>
+
+                <?php if (!empty($users)): ?>
+                    <div class="overflow-x-auto rounded-xl border border-slate-200/50">
+                        <table class="w-full border-collapse text-left" id="teacher-table">
+                            <thead>
+                                <tr class="bg-slate-50 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-200/60">
+                                    <th class="p-3 text-center">No</th>
+                                    <th class="p-3">Nama Lengkap</th>
+                                    <th class="p-3">Username</th>
+                                    <th class="p-3">NIP</th>
+                                    <th class="p-3">Role</th>
+                                    <th class="p-3">Referensi Wajah</th>
+                                    <th class="p-3 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100 text-xs" id="teacher-table-body">
+                                <?php foreach ($users as $index => $user): ?>
+                                    <tr class="hover:bg-slate-50/50 transition-colors">
+                                        <td class="p-3 text-center text-slate-400 font-medium"><?= $index + 1 ?></td>
+                                        <td class="p-3 font-bold text-slate-800 search-name"><?= htmlspecialchars($user['full_name']) ?></td>
+                                        <td class="p-3 text-slate-500 font-mono"><?= htmlspecialchars($user['username']) ?></td>
+                                        <td class="p-3 text-slate-500 font-medium search-nip"><?= htmlspecialchars($user['nip'] ?? '-') ?></td>
+                                        <td class="p-3">
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold <?= $user['role'] === 'admin' ? 'bg-purple-50 text-purple-700 border border-purple-100' : 'bg-blue-50 text-blue-700 border border-blue-100' ?>">
+                                                <?= htmlspecialchars(strtoupper($user['role'])) ?>
+                                            </span>
+                                        </td>
+                                        <td class="p-3">
+                                            <?php if ($user['role'] === 'admin'): ?>
+                                                <span class="text-slate-300 text-[10px] font-medium">-</span>
+                                            <?php else: ?>
+                                                <div class="flex items-center gap-2">
+                                                    <?php
+                                                    $isRegistered = !empty($user['face_descriptor']) || !empty($user['face_photo']);
+                                                    $isPending = !empty($user['pending_face_descriptor']) || !empty($user['pending_face_photo']);
+                                                    $uPhoto = $user['face_photo'] ?? '';
+                                                    $uPhotoExists = !empty($uPhoto) && file_exists(__DIR__ . '/../uploads/face_references/' . $uPhoto);
+                                                    if (!empty($uPhoto) && !$uPhotoExists) {
+                                                        $allRefFiles = glob(__DIR__ . '/../uploads/face_references/*');
+                                                        if ($allRefFiles) {
+                                                            $uLower = strtolower($uPhoto);
+                                                            foreach ($allRefFiles as $rf) {
+                                                                if (strtolower(basename($rf)) === $uLower) {
+                                                                    $uPhoto = basename($rf);
+                                                                    $uPhotoExists = true;
+                                                                    break;
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                    ?>
+                                                    <?php if ($isRegistered): ?>
+                                                        <?php if ($uPhotoExists): ?>
+                                                            <div class="w-7 h-7 rounded-full overflow-hidden border border-emerald-300 shadow-sm flex-shrink-0">
+                                                                <img src="../uploads/face_references/<?= htmlspecialchars($uPhoto) ?>" class="w-full h-full object-cover">
+                                                            </div>
+                                                        <?php else: ?>
+                                                            <div class="w-7 h-7 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center font-bold text-[10px] flex-shrink-0 border border-emerald-200" title="Vektor Biometrik Terdaftar">
+                                                                <i class="fas fa-user-check"></i>
+                                                            </div>
+                                                        <?php endif; ?>
+                                                        <span class="text-[10px] text-emerald-600 font-bold"><i class="fas fa-check-circle"></i> Terdaftar</span>
+                                                    <?php elseif ($isPending): ?>
+                                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] bg-amber-50 text-amber-700 font-bold border border-amber-100">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Pending
+                                                        </span>
+                                                    <?php else: ?>
+                                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[9px] bg-rose-50 text-rose-700 font-bold border border-rose-100">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>Belum Terdaftar
+                                                        </span>
+                                                    <?php endif; ?>
+                                                </div>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="p-3 action-buttons text-center">
+                                            <div class="inline-flex items-center gap-2">
+                                                <a href="manage_guru_absensi.php?edit=<?= $user['id'] ?>"
+                                                    class="inline-flex items-center text-blue-600 hover:text-blue-800 font-semibold transition-colors">
+                                                    <i class="fas fa-edit mr-1"></i> Edit
+                                                </a>
+                                                <?php if (!empty($user['face_descriptor']) || !empty($user['pending_face_descriptor'])): ?>
+                                                    <button type="button"
+                                                        onclick="confirmResetFace(<?= $user['id'] ?>, '<?= htmlspecialchars(addslashes($user['full_name'])) ?>')"
+                                                        class="inline-flex items-center bg-amber-50 hover:bg-amber-100 text-amber-700 py-1 px-2.5 rounded-lg border border-amber-200 text-[10px] font-semibold transition-all shadow-sm">
+                                                        <i class="fas fa-undo mr-1"></i> Reset Wajah
+                                                    </button>
+                                                <?php endif; ?>
+                                                <button type="button" class="inline-flex items-center bg-rose-50 hover:bg-rose-100 text-rose-600 py-1 px-2.5 rounded-lg border border-rose-100 text-[10px] font-semibold transition-all shadow-sm"
+                                                    onclick="showDeleteConfirmation(<?= $user['id'] ?>, '<?= htmlspecialchars(addslashes($user['full_name'])) ?>')">
+                                                    <i class="fas fa-trash-alt mr-1"></i> Hapus
+                                                </button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                <?php else: ?>
+                    <div class="text-center py-10">
+                        <i class="fas fa-users-slash text-4xl text-slate-300 mb-3"></i>
+                        <p class="text-slate-400 text-xs">Belum ada akun guru atau admin terdaftar.</p>
+                    </div>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 
-    <script>
-        setTimeout(() => {
-            const toasts = document.querySelectorAll('.toast');
-            toasts.forEach(toast => {
-                toast.style.opacity = '0';
-                setTimeout(() => {
-                    toast.style.display = 'none';
-                }, 300);
-            });
-        }, 5000);
-    </script>
-    <script>
-        function showDeleteConfirmation(userId) {
-            const confirmation = confirm('Are you sure you want to delete this user?');
-            if (confirmation) {
-                window.location.href = 'manage_guru_absensi.php?delete=' + userId;
-            }
-        }
-    </script>
+    <!-- Reusable Custom Confirmation Modal -->
+    <div id="customConfirmModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 hidden p-4">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full border border-slate-200 transform scale-95 transition-all duration-200" id="confirmModalContent">
+            <div class="mb-4 flex justify-center">
+                <div id="confirmIconBg" class="w-12 h-12 rounded-full flex items-center justify-center bg-indigo-50 text-indigo-600 border">
+                    <i id="confirmIcon" class="fas fa-question-circle text-xl"></i>
+                </div>
+            </div>
+            <h3 id="confirmTitle" class="text-lg font-bold font-display text-slate-800 text-center mb-1.5">Konfirmasi</h3>
+            <p id="confirmMessage" class="text-xs text-slate-500 text-center leading-relaxed mb-6">Apakah Anda yakin ingin melakukan tindakan ini?</p>
+            <div class="flex items-center gap-2.5">
+                <button id="confirmCancelBtn" class="flex-1 border border-slate-200 hover:bg-slate-50 text-slate-600 font-semibold py-2 rounded-xl text-xs transition-all">
+                    Batal
+                </button>
+                <button id="confirmYesBtn" class="flex-1 text-white font-semibold py-2 rounded-xl text-xs transition-all shadow-sm">
+                    Ya, Lanjutkan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripting controls -->
+    <!-- Scripting controls -->
+    <script>window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;</script>
+    <script src="js/admin_absensi.js"></script>
+    <script src="js/admin_manage_guru_absensi.js"></script>
 </body>
 
 </html>
+</body>
+
+</html>
+
+
+

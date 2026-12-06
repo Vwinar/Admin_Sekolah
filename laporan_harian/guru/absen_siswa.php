@@ -3,7 +3,7 @@ session_start();
 require_once '../config/db_connect.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'guru') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -46,9 +46,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $class = $_POST['student_class'];
 
         if (!empty($id) && !empty($name) && !empty($class)) {
+            if (($_SESSION['role'] ?? '') !== 'admin' && !empty($teacher['assigned_class'])) {
+                $class = $teacher['assigned_class'];
+            }
             try {
-                $stmt = $db->prepare("UPDATE students SET name = ?, class_name = ? WHERE id = ?");
-                $stmt->execute([$name, $class, $id]);
+                if (($_SESSION['role'] ?? '') !== 'admin' && !empty($teacher['assigned_class'])) {
+                    $stmt = $db->prepare("UPDATE students SET name = ?, class_name = ? WHERE id = ? AND class_name = ?");
+                    $stmt->execute([$name, $class, $id, $teacher['assigned_class']]);
+                } else {
+                    $stmt = $db->prepare("UPDATE students SET name = ?, class_name = ? WHERE id = ?");
+                    $stmt->execute([$name, $class, $id]);
+                }
                 // Redirect
                 header("Location: absen_siswa.php?class=" . urlencode($class) . "&date=" . urlencode($selected_date) . "&subject=" . urlencode($selected_subject) . "&msg=edited");
                 exit;
@@ -79,6 +87,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['action'])) {
         // Delete records for these students on this date.
 
         foreach ($attendance_data as $student_id => $status) {
+            if (($_SESSION['role'] ?? '') !== 'admin' && !empty($teacher['assigned_class'])) {
+                $stOwn = $db->prepare("SELECT id FROM students WHERE id = ? AND class_name = ?");
+                $stOwn->execute([$student_id, $teacher['assigned_class']]);
+                if (!$stOwn->fetchColumn()) {
+                    continue;
+                }
+            }
             // Check if record exists for this student on this date (ignoring subject to prevent duplicates)
             $check = $db->prepare("SELECT id FROM student_attendance WHERE student_id = ? AND date = ?");
             $check->execute([$student_id, $date_post]);
@@ -774,3 +789,6 @@ if ($selected_class && $selected_subject && !empty($students)) {
 </body>
 
 </html>
+
+
+

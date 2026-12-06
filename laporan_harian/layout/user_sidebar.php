@@ -1,153 +1,142 @@
 <?php
 /**
- * Unified Sidebar for Guru Role
- * Include this file in all guru pages for consistent navigation
- * 
- * Required: $db connection and $_SESSION variables must be set before including
+ * Unified Sidebar for Guru Role — Eduvay Framed-Sheet Design System
+ * Include this file in all guru pages for consistent navigation & anti-slop theme.
  */
 
-// Get current user data for sidebar
-// Get current user data for sidebar
-// Check for database connection from Linum context (where $db might be $laporanPdo)
 if (!isset($db) && isset($laporanPdo)) {
     $db = $laporanPdo;
 }
 
-if (!isset($current_user) && isset($db)) {
+if (!isset($current_user) && isset($db) && !empty($_SESSION['user_id'])) {
     $stmt_user = $db->prepare("SELECT * FROM users WHERE id = ?");
     $stmt_user->execute([$_SESSION['user_id']]);
     $current_user = $stmt_user->fetch(PDO::FETCH_ASSOC);
 }
 
-// Determine current page for active menu highlighting
 $current_page = basename($_SERVER['PHP_SELF']);
-$current_dir = basename(dirname($_SERVER['PHP_SELF']));
+$current_dir  = basename(dirname($_SERVER['PHP_SELF']));
 
-// Function to check if a menu item should be active
-function isActive($page, $dir = null)
-{
-    global $current_page, $current_dir;
-    if ($dir && $current_dir === $dir) {
-        return true;
-    }
-    if (is_array($page)) {
-        return in_array($current_page, $page);
-    }
-    return $current_page === $page;
-}
-?>
-<aside class="sidebar" id="sidebar">
-    <a href="#" class="sidebar-brand">LaporanApp</a>
-
-    <!-- Profile Photo Section -->
-    <div class="sidebar-profile">
-        <?php
-        // Determine the path prefix for profile photos
-        // This logic ensures the path is correct regardless of the current script's directory depth
-        $photo_path_prefix = '';
-        $current_script_dir = dirname($_SERVER['PHP_SELF']);
-
-        // If the current script is not directly in '/laporan_harian', we need to go up one level
-        // or more depending on the directory structure.
-        // For example, if in /laporan_harian/Journal, need '../laporan_harian/'
-        // If in /laporan_harian/linum/admin, need '../../laporan_harian/'
-        
-        // A more robust way is to check the path parts as done for navigation links
-        $current_script_path = str_replace('\\', '/', dirname($_SERVER['PHP_SELF']));
-        $path_parts_for_photo = explode('/', trim($current_script_path, '/'));
-
-        // Default to relative root if in laporan_harian root
-        $uploads_base_url = 'uploads/';
-
-        if (in_array('linum', $path_parts_for_photo) && in_array('admin', $path_parts_for_photo)) {
-            $uploads_base_url = '../../laporan_harian/uploads/';
-        } elseif (in_array('Journal', $path_parts_for_photo)) {
-            $uploads_base_url = '../laporan_harian/uploads/';
-        } elseif (in_array('guru', $path_parts_for_photo)) {
-            $uploads_base_url = '../uploads/';
+if (!function_exists('isActive')) {
+    function isActive($page, $dir = null)
+    {
+        global $current_page, $current_dir;
+        if ($dir && $current_dir === $dir) {
+            return true;
         }
-        ?>
-        <?php if (!empty($current_user['profile_photo']) && file_exists(__DIR__ . '/../uploads/profile/' . $current_user['profile_photo'])): ?>
-            <img src="<?= $uploads_base_url ?>profile/<?= htmlspecialchars($current_user['profile_photo']) ?>" alt="Profile"
-                class="profile-photo">
+        if (is_array($page)) {
+            return in_array($current_page, $page, true);
+        }
+        return $current_page === $page;
+    }
+}
+
+$path_parts     = explode('/', trim(str_replace('\\', '/', dirname($_SERVER['PHP_SELF'])), '/'));
+$in_linum_admin = in_array('linum', $path_parts, true) && in_array('admin', $path_parts, true);
+$in_journal     = in_array('Journal', $path_parts, true);
+$in_guru_folder = in_array('guru', $path_parts, true);
+
+if ($in_linum_admin) {
+    $base_path        = '../../laporan_harian/guru/';
+    $uploads_base_url = '../../laporan_harian/uploads/';
+    $assets_base_url  = '../../laporan_harian/assets/';
+    $journal_path     = '../../Journal/';
+    $linum_path       = '';
+    $logout_path      = '../logout.php';
+} elseif ($in_journal) {
+    $base_path        = '../laporan_harian/guru/';
+    $uploads_base_url = '../laporan_harian/uploads/';
+    $assets_base_url  = '../laporan_harian/assets/';
+    $journal_path     = '';
+    $linum_path       = '../linum/admin/';
+    $logout_path      = '../laporan_harian/logout.php';
+} elseif ($in_guru_folder) {
+    $base_path        = '';
+    $uploads_base_url = '../uploads/';
+    $assets_base_url  = '../assets/';
+    $journal_path     = '../../Journal/';
+    $linum_path       = '../../linum/admin/';
+    $logout_path      = '../logout.php';
+} else {
+    $base_path        = 'guru/';
+    $uploads_base_url = 'uploads/';
+    $assets_base_url  = 'assets/';
+    $journal_path     = '../Journal/';
+    $linum_path       = '../linum/admin/';
+    $logout_path      = 'logout.php';
+}
+
+$guru_name  = $_SESSION['full_name'] ?? 'Guru';
+$guru_role  = ucfirst($_SESSION['role'] ?? 'guru');
+$guru_class = $current_user['assigned_class'] ?? ($_SESSION['assigned_class'] ?? '');
+$guru_init  = strtoupper(substr($guru_name, 0, 2));
+$has_photo  = !empty($current_user['profile_photo']) && file_exists(__DIR__ . '/../uploads/profile/' . $current_user['profile_photo']);
+?>
+<link rel="stylesheet" href="<?= htmlspecialchars($assets_base_url) ?>admin_antislop.css">
+<aside class="sidebar" id="sidebar" aria-label="Navigasi Guru">
+    <a href="<?= htmlspecialchars($base_path) ?>dashboard_guru.php" class="sidebar-school-badge" style="text-decoration:none;">
+        <div class="school-badge-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="1.5" y="1.5" width="23" height="23" rx="6" stroke="#1b6c80" stroke-width="2"/>
+                <path d="M8 9.5H18M8 13H15M8 16.5H18" stroke="#1b6c80" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+        </div>
+        <div class="school-badge-info">
+            <div class="school-badge-name">Eduvay Guru</div>
+            <div class="school-badge-level">Laporan &amp; Presensi</div>
+        </div>
+    </a>
+
+    <div class="sidebar-profile">
+        <?php if ($has_photo): ?>
+            <img src="<?= htmlspecialchars($uploads_base_url) ?>profile/<?= htmlspecialchars($current_user['profile_photo']) ?>" alt="Profil" class="sidebar-profile-img">
         <?php else: ?>
-            <div class="profile-photo-placeholder">
-                <?= strtoupper(substr($_SESSION['full_name'], 0, 1)) ?>
-            </div>
+            <div class="sidebar-profile-avatar"><?= htmlspecialchars($guru_init) ?></div>
         <?php endif; ?>
-        <div class="profile-name"><?= htmlspecialchars($_SESSION['full_name']) ?></div>
-        <div
-            style="margin-top: 0.5rem; display: inline-flex; align-items: center; justify-content: center; background: #e0f2fe; color: #0369a1; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600; border: 1px solid #bae6fd;">
-            <?= ucfirst($_SESSION['role']) ?>
-            <?php if (!empty($current_user['assigned_class'])): ?>
-                <span style="margin: 0 4px; opacity: 0.6;">|</span>
-                <?= htmlspecialchars($current_user['assigned_class']) ?>
-            <?php endif; ?>
+        <div class="sidebar-profile-info">
+            <div class="sidebar-profile-name"><?= htmlspecialchars($guru_name) ?></div>
+            <div class="sidebar-profile-role">
+                <?= htmlspecialchars($guru_role) ?><?= $guru_class ? ' · ' . htmlspecialchars($guru_class) : '' ?>
+            </div>
         </div>
     </div>
 
     <nav>
-        <?php
-        // Determine relative path depth
-        // laporan_harian files -> depth check not needed (same dir) or check context
-        // Journal files -> ../laporan_harian/ (1 level up then down)
-        // linum/admin -> ../../laporan_harian/ (2 levels up then down)
-        // guru files -> ../laporan_harian/ (but included from guru folder)
-        
-        $path_parts = explode('/', trim(dirname($_SERVER['PHP_SELF']), '/'));
-        // Example: ['laporan_harian'] or ['laporan_harian', 'guru'] or ['Journal'] or ['linum', 'admin']
-        
-        $in_linum_admin = in_array('linum', $path_parts) && in_array('admin', $path_parts);
-        $in_journal = in_array('Journal', $path_parts);
-        $in_guru_folder = in_array('guru', $path_parts);
-        $in_laporan = in_array('laporan_harian', $path_parts);
+        <div class="sidebar-group-label">Utama</div>
+        <a href="<?= htmlspecialchars($base_path) ?>dashboard_guru.php" class="nav-link <?= isActive('dashboard_guru.php') ? 'active' : '' ?>">
+            <span>Dashboard</span>
+        </a>
+        <a href="<?= htmlspecialchars($base_path) ?>absensi.php" class="nav-link <?= isActive('absensi.php') ? 'active' : '' ?>">
+            <span>Absensi Saya</span>
+        </a>
+        <a href="<?= htmlspecialchars($base_path) ?>laporan_baru.php" class="nav-link <?= isActive(['laporan_baru.php', 'laporan_detail.php']) ? 'active' : '' ?>">
+            <span>Buat Laporan</span>
+        </a>
+        <a href="<?= htmlspecialchars($base_path) ?>riwayat.php" class="nav-link <?= isActive('riwayat.php') ? 'active' : '' ?>">
+            <span>Riwayat Laporan</span>
+        </a>
 
-        // Define base paths
-        if ($in_linum_admin) {
-            $base_path = '../../laporan_harian/guru/'; // 2 levels up then into guru
-            $journal_path = '../../Journal/';
-            $linum_path = ''; // Current dir
-            $logout_path = '../logout.php'; // linum/admin -> linum/logout.php
-        } elseif ($in_journal) {
-            $base_path = '../laporan_harian/guru/'; // 1 level up then into guru
-            $journal_path = ''; // Current dir
-            $linum_path = '../linum/admin/';
-            $logout_path = '../laporan_harian/logout.php'; // Journal -> laporan_harian/logout.php
-        } elseif ($in_guru_folder) {
-            // Files are in guru/ folder
-            $base_path = ''; // Same directory (guru/)
-            $journal_path = '../../Journal/';
-            $linum_path = '../../linum/admin/';
-            $logout_path = '../logout.php'; // guru/ -> laporan_harian/logout.php
-        } else {
-            // Assume in laporan_harian root (shouldn't happen for guru sidebar)
-            $base_path = 'guru/';
-            $journal_path = '../Journal/';
-            $linum_path = '../linum/admin/';
-            $logout_path = 'logout.php'; // Same directory
-        }
-        ?>
+        <div class="sidebar-group-label">Kelas &amp; Modul</div>
+        <a href="<?= htmlspecialchars($base_path) ?>absen_siswa.php" class="nav-link <?= isActive('absen_siswa.php') ? 'active' : '' ?>">
+            <span>Absen Siswa</span>
+        </a>
+        <a href="<?= htmlspecialchars($base_path) ?>administrasi.php" class="nav-link <?= isActive('administrasi.php') ? 'active' : '' ?>">
+            <span>Administrasi Kelas</span>
+        </a>
+        <a href="<?= htmlspecialchars($journal_path) ?>index.php" class="nav-link <?= isActive('index.php', 'Journal') || isActive('templates.php', 'Journal') || isActive('print.php', 'Journal') ? 'active' : '' ?>">
+            <span>Jurnal Pembelajaran</span>
+        </a>
+        <a href="<?= htmlspecialchars($linum_path) ?>dashboard.php" class="nav-link <?= $in_linum_admin ? 'active' : '' ?>">
+            <span>Literasi &amp; Numerasi</span>
+        </a>
 
-        <a href="<?= $base_path ?>dashboard_guru.php"
-            class="nav-link <?= isActive('dashboard_guru.php') ? 'active' : '' ?>">Dashboard</a>
-        <a href="<?= $base_path ?>absensi.php" class="nav-link <?= isActive('absensi.php') ? 'active' : '' ?>">Absensi
-            Saya</a>
-        <a href="<?= $base_path ?>laporan_baru.php"
-            class="nav-link <?= isActive(['laporan_baru.php', 'laporan_detail.php']) ? 'active' : '' ?>">Buat
-            Laporan</a>
-        <a href="<?= $base_path ?>riwayat.php" class="nav-link <?= isActive('riwayat.php') ? 'active' : '' ?>">Riwayat
-            Laporan</a>
-        <a href="<?= $base_path ?>absen_siswa.php"
-            class="nav-link <?= isActive('absen_siswa.php') ? 'active' : '' ?>">Absen Siswa</a>
-        <a href="<?= $base_path ?>administrasi.php"
-            class="nav-link <?= isActive('administrasi.php') ? 'active' : '' ?>">Administrasi Kelas</a>
-        <a href="<?= $journal_path ?>index.php"
-            class="nav-link <?= isActive('index.php', 'Journal') || isActive('templates.php', 'Journal') || isActive('print.php', 'Journal') ? 'active' : '' ?>">Journal
-            Pembelajaran</a>
-        <a href="<?= $linum_path ?>dashboard.php" class="nav-link <?= $in_linum_admin ? 'active' : '' ?>">Literasi &
-            Numerasi</a>
-        <a href="<?= $base_path ?>profil.php" class="nav-link <?= isActive('profil.php') ? 'active' : '' ?>">Profil
-            Saya</a>
-        <a href="<?= $logout_path ?>" class="nav-link" style="color: var(--danger);">Keluar</a>
+        <div class="sidebar-group-label">Akun</div>
+        <a href="<?= htmlspecialchars($base_path) ?>profil.php" class="nav-link <?= isActive('profil.php') ? 'active' : '' ?>">
+            <span>Profil Saya</span>
+        </a>
+        <div class="nav-divider"></div>
+        <a href="<?= htmlspecialchars($logout_path) ?>" class="nav-link nav-link-danger">
+            <span>Keluar</span>
+        </a>
     </nav>
 </aside>

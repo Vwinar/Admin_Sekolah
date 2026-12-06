@@ -7,17 +7,25 @@ ensureSession();
 
 
 // Fetch subjects for dropdown
-$stmt = $pdo->query("SELECT * FROM subjects ORDER BY name");
-$subjects = $stmt->fetchAll();
+try {
+    $stmt = $pdo->query("SELECT * FROM subjects ORDER BY name");
+    $subjects = $stmt->fetchAll();
+} catch (Exception $e) {
+    $subjects = [];
+}
 
 // Fetch student's summaries
-$stmt = $pdo->prepare("SELECT s.*, sub.name as subject_name 
-                       FROM summaries s 
-                       JOIN subjects sub ON s.subject_id = sub.id 
-                       WHERE s.user_id = ? 
-                       ORDER BY s.created_at DESC");
-$stmt->execute([$_SESSION['user_id']]);
-$summaries = $stmt->fetchAll();
+try {
+    $stmt = $pdo->prepare("SELECT s.*, sub.name as subject_name 
+                           FROM summaries s 
+                           LEFT JOIN subjects sub ON s.subject_id = sub.id 
+                           WHERE s.user_id = ? 
+                           ORDER BY s.created_at DESC");
+    $stmt->execute([$_SESSION['user_id']]);
+    $summaries = $stmt->fetchAll();
+} catch (Exception $e) {
+    $summaries = [];
+}
 
 $materiList = [];
 ?>
@@ -43,6 +51,7 @@ $materiList = [];
             --success-color: #4bb543;
             --danger-color: #f44336;
             --warning-color: #ff9800;
+            --radius-lg: 0.75rem;
         }
 
         body {
@@ -78,7 +87,7 @@ $materiList = [];
 
         .card {
             border: none;
-            border-radius: 12px;
+            border-radius: var(--radius-lg, 0.75rem);
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
             transition: transform 0.3s ease, box-shadow 0.3s ease;
             margin-bottom: 1.5rem;

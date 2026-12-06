@@ -3,7 +3,7 @@ session_start();
 require_once '../config/db_connect.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'guru') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit;
 }
 
@@ -47,12 +47,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([$my_class, $guest_name, $purpose, $user_id]);
         $msg = "Tamu berhasil dicatat.";
     } elseif ($action === 'update_guest') {
-        $stmt = $db->prepare("UPDATE class_guest_book SET guest_name=?, purpose=? WHERE id=?");
-        $stmt->execute([$_POST['guest_name'], $_POST['purpose'], $_POST['id']]);
+        $stmt = $db->prepare("UPDATE class_guest_book SET guest_name=?, purpose=? WHERE id=? AND class_name=?");
+        $stmt->execute([$_POST['guest_name'], $_POST['purpose'], $_POST['id'], $my_class]);
         $msg = "Data tamu berhasil diperbarui.";
     } elseif ($action === 'delete_guest') {
-        $stmt = $db->prepare("DELETE FROM class_guest_book WHERE id=?");
-        $stmt->execute([$_POST['id']]);
+        $stmt = $db->prepare("DELETE FROM class_guest_book WHERE id=? AND class_name=?");
+        $stmt->execute([$_POST['id'], $my_class]);
         $msg = "Data tamu berhasil dihapus.";
     }
     // 2. INVENTARIS
@@ -61,70 +61,84 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([$my_class, $_POST['item_name'], $_POST['quantity'], $_POST['condition'], $_POST['notes']]);
         $msg = "Barang berhasil ditambahkan.";
     } elseif ($action === 'update_inventory') {
-        $stmt = $db->prepare("UPDATE class_inventory SET item_name=?, quantity=?, condition=?, notes=? WHERE id=?");
-        $stmt->execute([$_POST['item_name'], $_POST['quantity'], $_POST['condition'], $_POST['notes'], $_POST['id']]);
+        $stmt = $db->prepare("UPDATE class_inventory SET item_name=?, quantity=?, condition=?, notes=? WHERE id=? AND class_name=?");
+        $stmt->execute([$_POST['item_name'], $_POST['quantity'], $_POST['condition'], $_POST['notes'], $_POST['id'], $my_class]);
         $msg = "Data barang berhasil diperbarui.";
     } elseif ($action === 'delete_inventory') {
-        $stmt = $db->prepare("DELETE FROM class_inventory WHERE id=?");
-        $stmt->execute([$_POST['id']]);
+        $stmt = $db->prepare("DELETE FROM class_inventory WHERE id=? AND class_name=?");
+        $stmt->execute([$_POST['id'], $my_class]);
         $msg = "Data barang berhasil dihapus.";
     }
     // 3. MUTASI
     elseif ($action === 'add_mutation') {
-        $stmt = $db->prepare("INSERT INTO student_mutation (student_id, type, date, reason, from_school, to_school) VALUES (?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$_POST['student_id'], $_POST['type'], $_POST['date'], $_POST['reason'], $_POST['from_school'], $_POST['to_school']]);
-        $msg = "Data mutasi berhasil disimpan.";
+        $stOwn = $db->prepare("SELECT id FROM students WHERE id = ? AND class_name = ?");
+        $stOwn->execute([$_POST['student_id'], $my_class]);
+        if ($stOwn->fetchColumn()) {
+            $stmt = $db->prepare("INSERT INTO student_mutation (student_id, type, date, reason, from_school, to_school) VALUES (?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$_POST['student_id'], $_POST['type'], $_POST['date'], $_POST['reason'], $_POST['from_school'], $_POST['to_school']]);
+            $msg = "Data mutasi berhasil disimpan.";
+        }
     } elseif ($action === 'update_mutation') {
-        $stmt = $db->prepare("UPDATE student_mutation SET student_id=?, type=?, date=?, reason=?, from_school=?, to_school=? WHERE id=?");
-        $stmt->execute([$_POST['student_id'], $_POST['type'], $_POST['date'], $_POST['reason'], $_POST['from_school'], $_POST['to_school'], $_POST['id']]);
+        $stmt = $db->prepare("UPDATE student_mutation SET student_id=?, type=?, date=?, reason=?, from_school=?, to_school=? WHERE id=? AND student_id IN (SELECT id FROM students WHERE class_name = ?)");
+        $stmt->execute([$_POST['student_id'], $_POST['type'], $_POST['date'], $_POST['reason'], $_POST['from_school'], $_POST['to_school'], $_POST['id'], $my_class]);
         $msg = "Data mutasi berhasil diperbarui.";
     } elseif ($action === 'delete_mutation') {
-        $stmt = $db->prepare("DELETE FROM student_mutation WHERE id=?");
-        $stmt->execute([$_POST['id']]);
+        $stmt = $db->prepare("DELETE FROM student_mutation WHERE id=? AND student_id IN (SELECT id FROM students WHERE class_name = ?)");
+        $stmt->execute([$_POST['id'], $my_class]);
         $msg = "Data mutasi berhasil dihapus.";
     }
     // 4. PRESTASI / PELANGGARAN
     elseif ($action === 'add_note') {
-        $stmt = $db->prepare("INSERT INTO student_notes (student_id, type, category, description, date, point) VALUES (?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$_POST['student_id'], $_POST['type'], $_POST['category'], $_POST['description'], $_POST['date'], $_POST['point'] ?? 0]);
-        $msg = "Catatan berhasil disimpan.";
+        $stOwn = $db->prepare("SELECT id FROM students WHERE id = ? AND class_name = ?");
+        $stOwn->execute([$_POST['student_id'], $my_class]);
+        if ($stOwn->fetchColumn()) {
+            $stmt = $db->prepare("INSERT INTO student_notes (student_id, type, category, description, date, point) VALUES (?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$_POST['student_id'], $_POST['type'], $_POST['category'], $_POST['description'], $_POST['date'], $_POST['point'] ?? 0]);
+            $msg = "Catatan berhasil disimpan.";
+        }
     } elseif ($action === 'update_note') {
-        $stmt = $db->prepare("UPDATE student_notes SET student_id=?, type=?, category=?, description=?, date=? WHERE id=?");
-        $stmt->execute([$_POST['student_id'], $_POST['type'], $_POST['category'], $_POST['description'], $_POST['date'], $_POST['id']]);
+        $stmt = $db->prepare("UPDATE student_notes SET student_id=?, type=?, category=?, description=?, date=? WHERE id=? AND student_id IN (SELECT id FROM students WHERE class_name = ?)");
+        $stmt->execute([$_POST['student_id'], $_POST['type'], $_POST['category'], $_POST['description'], $_POST['date'], $_POST['id'], $my_class]);
         $msg = "Catatan berhasil diperbarui.";
     } elseif ($action === 'delete_note') {
-        $stmt = $db->prepare("DELETE FROM student_notes WHERE id=?");
-        $stmt->execute([$_POST['id']]);
+        $stmt = $db->prepare("DELETE FROM student_notes WHERE id=? AND student_id IN (SELECT id FROM students WHERE class_name = ?)");
+        $stmt->execute([$_POST['id'], $my_class]);
         $msg = "Catatan berhasil dihapus.";
     }
     // 5. DETAIL SISWA (Update)
     elseif ($action === 'update_student_detail') {
         $sid = $_POST['student_id'];
-        // Check if exists
-        $check = $db->prepare("SELECT student_id FROM student_details WHERE student_id = ?");
-        $check->execute([$sid]);
-        if ($check->fetch()) {
-            $sql = "UPDATE student_details SET nis=?, birth_place=?, birth_date=?, address=?, parent_name=?, parent_contact=? WHERE student_id=?";
-            $start_idx = 0;
-        } else {
-            $sql = "INSERT INTO student_details (nis, birth_place, birth_date, address, parent_name, parent_contact, student_id) VALUES (?, ?, ?, ?, ?, ?, ?)";
+        $stOwn = $db->prepare("SELECT id FROM students WHERE id = ? AND class_name = ?");
+        $stOwn->execute([$sid, $my_class]);
+        if ($stOwn->fetchColumn()) {
+            $check = $db->prepare("SELECT student_id FROM student_details WHERE student_id = ?");
+            $check->execute([$sid]);
+            if ($check->fetch()) {
+                $sql = "UPDATE student_details SET nis=?, birth_place=?, birth_date=?, address=?, parent_name=?, parent_contact=? WHERE student_id=?";
+            } else {
+                $sql = "INSERT INTO student_details (nis, birth_place, birth_date, address, parent_name, parent_contact, student_id) VALUES (?, ?, ?, ?, ?, ?, ?)";
+            }
+            $stmt = $db->prepare($sql);
+            $stmt->execute([$_POST['nis'], $_POST['birth_place'], $_POST['birth_date'], $_POST['address'], $_POST['parent_name'], $_POST['parent_contact'], $sid]);
+            $msg = "Data siswa berhasil diperbarui.";
         }
-        $stmt = $db->prepare($sql);
-        $stmt->execute([$_POST['nis'], $_POST['birth_place'], $_POST['birth_date'], $_POST['address'], $_POST['parent_name'], $_POST['parent_contact'], $sid]);
-        $msg = "Data siswa berhasil diperbarui.";
     }
     // 6. KESEHATAN
     elseif ($action === 'save_health') {
         $sid = $_POST['student_id'];
-        $check = $db->prepare("SELECT id FROM student_health WHERE student_id = ?");
-        $check->execute([$sid]);
-        if ($check->fetch()) {
-            $stmt = $db->prepare("UPDATE student_health SET history=?, allergy=?, vaccination=?, recent_illness=? WHERE student_id=?");
-        } else {
-            $stmt = $db->prepare("INSERT INTO student_health (history, allergy, vaccination, recent_illness, student_id) VALUES (?, ?, ?, ?, ?)");
+        $stOwn = $db->prepare("SELECT id FROM students WHERE id = ? AND class_name = ?");
+        $stOwn->execute([$sid, $my_class]);
+        if ($stOwn->fetchColumn()) {
+            $check = $db->prepare("SELECT id FROM student_health WHERE student_id = ?");
+            $check->execute([$sid]);
+            if ($check->fetch()) {
+                $stmt = $db->prepare("UPDATE student_health SET history=?, allergy=?, vaccination=?, recent_illness=? WHERE student_id=?");
+            } else {
+                $stmt = $db->prepare("INSERT INTO student_health (history, allergy, vaccination, recent_illness, student_id) VALUES (?, ?, ?, ?, ?)");
+            }
+            $stmt->execute([$_POST['history'], $_POST['allergy'], $_POST['vaccination'], $_POST['recent_illness'], $sid]);
+            $msg = "Data kesehatan berhasil disimpan.";
         }
-        $stmt->execute([$_POST['history'], $_POST['allergy'], $_POST['vaccination'], $_POST['recent_illness'], $sid]);
-        $msg = "Data kesehatan berhasil disimpan.";
     }
     // 7. BUKU
     elseif ($action === 'add_book') {
@@ -132,26 +146,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([$my_class, $_POST['type'], $_POST['title'], $_POST['author'], $_POST['publisher'], $_POST['subject']]);
         $msg = "Buku berhasil ditambahkan.";
     } elseif ($action === 'update_book') {
-        $stmt = $db->prepare("UPDATE class_books SET type=?, title=?, author=?, publisher=?, subject=? WHERE id=?");
-        $stmt->execute([$_POST['type'], $_POST['title'], $_POST['author'], $_POST['publisher'], $_POST['subject'], $_POST['id']]);
+        $stmt = $db->prepare("UPDATE class_books SET type=?, title=?, author=?, publisher=?, subject=? WHERE id=? AND class_name=?");
+        $stmt->execute([$_POST['type'], $_POST['title'], $_POST['author'], $_POST['publisher'], $_POST['subject'], $_POST['id'], $my_class]);
         $msg = "Data buku berhasil diperbarui.";
     } elseif ($action === 'delete_book') {
-        $stmt = $db->prepare("DELETE FROM class_books WHERE id=?");
-        $stmt->execute([$_POST['id']]);
+        $stmt = $db->prepare("DELETE FROM class_books WHERE id=? AND class_name=?");
+        $stmt->execute([$_POST['id'], $my_class]);
         $msg = "Data buku berhasil dihapus.";
     }
     // 8. BIMBINGAN / KONSULTASI
     elseif ($action === 'add_consultation') {
-        $stmt = $db->prepare("INSERT INTO consultations (student_id, type, date, problem, solution) VALUES (?, ?, ?, ?, ?)");
-        $stmt->execute([$_POST['student_id'], $_POST['type'], $_POST['date'], $_POST['problem'], $_POST['solution']]);
-        $msg = "Data konsultasi berhasil disimpan.";
+        $stOwn = $db->prepare("SELECT id FROM students WHERE id = ? AND class_name = ?");
+        $stOwn->execute([$_POST['student_id'], $my_class]);
+        if ($stOwn->fetchColumn()) {
+            $stmt = $db->prepare("INSERT INTO consultations (student_id, type, date, problem, solution) VALUES (?, ?, ?, ?, ?)");
+            $stmt->execute([$_POST['student_id'], $_POST['type'], $_POST['date'], $_POST['problem'], $_POST['solution']]);
+            $msg = "Data konsultasi berhasil disimpan.";
+        }
     } elseif ($action === 'update_consultation') {
-        $stmt = $db->prepare("UPDATE consultations SET student_id=?, type=?, date=?, problem=?, solution=? WHERE id=?");
-        $stmt->execute([$_POST['student_id'], $_POST['type'], $_POST['date'], $_POST['problem'], $_POST['solution'], $_POST['id']]);
+        $stmt = $db->prepare("UPDATE consultations SET student_id=?, type=?, date=?, problem=?, solution=? WHERE id=? AND student_id IN (SELECT id FROM students WHERE class_name = ?)");
+        $stmt->execute([$_POST['student_id'], $_POST['type'], $_POST['date'], $_POST['problem'], $_POST['solution'], $_POST['id'], $my_class]);
         $msg = "Data konsultasi berhasil diperbarui.";
     } elseif ($action === 'delete_consultation') {
-        $stmt = $db->prepare("DELETE FROM consultations WHERE id=?");
-        $stmt->execute([$_POST['id']]);
+        $stmt = $db->prepare("DELETE FROM consultations WHERE id=? AND student_id IN (SELECT id FROM students WHERE class_name = ?)");
+        $stmt->execute([$_POST['id'], $my_class]);
         $msg = "Data konsultasi berhasil dihapus.";
     }
     // 9. PIKET
@@ -182,26 +200,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $msg = "Analisis nilai berhasil disimpan.";
     } elseif ($action === 'update_exam_analysis') {
         $data = json_encode(['avg' => $_POST['avg'], 'target' => $_POST['target'], 'absorption' => $_POST['absorption']]);
-        $stmt = $db->prepare("UPDATE exam_analysis SET semester=?, subject=?, data_values=? WHERE id=?");
-        $stmt->execute([$_POST['semester'], $_POST['subject'], $data, $_POST['id']]);
+        $stmt = $db->prepare("UPDATE exam_analysis SET semester=?, subject=?, data_values=? WHERE id=? AND class_name=?");
+        $stmt->execute([$_POST['semester'], $_POST['subject'], $data, $_POST['id'], $my_class]);
         $msg = "Analisis nilai berhasil diperbarui.";
     } elseif ($action === 'delete_exam_analysis') {
-        $stmt = $db->prepare("DELETE FROM exam_analysis WHERE id=?");
-        $stmt->execute([$_POST['id']]);
+        $stmt = $db->prepare("DELETE FROM exam_analysis WHERE id=? AND class_name=?");
+        $stmt->execute([$_POST['id'], $my_class]);
         $msg = "Analisis nilai berhasil dihapus.";
     }
     // 12. BAKAT / EKSTRAKURIKULER
     elseif ($action === 'add_activity') {
-        $stmt = $db->prepare("INSERT INTO student_activities (student_id, activity_name, role, achievement) VALUES (?, ?, ?, ?)");
-        $stmt->execute([$_POST['student_id'], $_POST['activity_name'], $_POST['role'], $_POST['achievement']]);
-        $msg = "Data kegiatan siswa berhasil disimpan.";
+        $stOwn = $db->prepare("SELECT id FROM students WHERE id = ? AND class_name = ?");
+        $stOwn->execute([$_POST['student_id'], $my_class]);
+        if ($stOwn->fetchColumn()) {
+            $stmt = $db->prepare("INSERT INTO student_activities (student_id, activity_name, role, achievement) VALUES (?, ?, ?, ?)");
+            $stmt->execute([$_POST['student_id'], $_POST['activity_name'], $_POST['role'], $_POST['achievement']]);
+            $msg = "Data kegiatan siswa berhasil disimpan.";
+        }
     } elseif ($action === 'update_activity') {
-        $stmt = $db->prepare("UPDATE student_activities SET student_id=?, activity_name=?, role=?, achievement=? WHERE id=?");
-        $stmt->execute([$_POST['student_id'], $_POST['activity_name'], $_POST['role'], $_POST['achievement'], $_POST['id']]);
+        $stmt = $db->prepare("UPDATE student_activities SET student_id=?, activity_name=?, role=?, achievement=? WHERE id=? AND student_id IN (SELECT id FROM students WHERE class_name = ?)");
+        $stmt->execute([$_POST['student_id'], $_POST['activity_name'], $_POST['role'], $_POST['achievement'], $_POST['id'], $my_class]);
         $msg = "Data kegiatan berhasil diperbarui.";
     } elseif ($action === 'delete_activity') {
-        $stmt = $db->prepare("DELETE FROM student_activities WHERE id=?");
-        $stmt->execute([$_POST['id']]);
+        $stmt = $db->prepare("DELETE FROM student_activities WHERE id=? AND student_id IN (SELECT id FROM students WHERE class_name = ?)");
+        $stmt->execute([$_POST['id'], $my_class]);
         $msg = "Data kegiatan berhasil dihapus.";
     }
     // 13. TATA TERTIB
@@ -210,12 +232,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $stmt->execute([$my_class, $_POST['content']]);
         $msg = "Aturan kelas berhasil ditambahkan.";
     } elseif ($action === 'update_rule') {
-        $stmt = $db->prepare("UPDATE class_rules SET content=? WHERE id=?");
-        $stmt->execute([$_POST['content'], $_POST['id']]);
+        $stmt = $db->prepare("UPDATE class_rules SET content=? WHERE id=? AND class_name=?");
+        $stmt->execute([$_POST['content'], $_POST['id'], $my_class]);
         $msg = "Aturan kelas berhasil diperbarui.";
     } elseif ($action === 'delete_rule') {
-        $stmt = $db->prepare("DELETE FROM class_rules WHERE id=?");
-        $stmt->execute([$_POST['id']]);
+        $stmt = $db->prepare("DELETE FROM class_rules WHERE id=? AND class_name=?");
+        $stmt->execute([$_POST['id'], $my_class]);
         $msg = "Aturan kelas berhasil dihapus.";
     }
     // 14. DENAH DUDUK
@@ -241,26 +263,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $msg = "Kelompok belajar berhasil ditambahkan.";
     } elseif ($action === 'update_group') {
         $sids = isset($_POST['student_ids']) ? implode(',', $_POST['student_ids']) : '';
-        $stmt = $db->prepare("UPDATE class_study_groups SET group_name=?, student_ids=? WHERE id=?");
-        $stmt->execute([$_POST['group_name'], $sids, $_POST['id']]);
+        $stmt = $db->prepare("UPDATE class_study_groups SET group_name=?, student_ids=? WHERE id=? AND class_name=?");
+        $stmt->execute([$_POST['group_name'], $sids, $_POST['id'], $my_class]);
         $msg = "Kelompok belajar berhasil diperbarui.";
     } elseif ($action === 'delete_group') {
-        $stmt = $db->prepare("DELETE FROM class_study_groups WHERE id=?");
-        $stmt->execute([$_POST['id']]);
+        $stmt = $db->prepare("DELETE FROM class_study_groups WHERE id=? AND class_name=?");
+        $stmt->execute([$_POST['id'], $my_class]);
         $msg = "Kelompok belajar berhasil dihapus.";
     }
     // 16. NILAI SISWA (STUDENT GRADES)
     elseif ($action === 'add_grade') {
-        $stmt = $db->prepare("INSERT INTO student_grades (student_id, subject, semester, exam_type, nilai, ranking, year) VALUES (?, ?, ?, ?, ?, ?, ?)");
-        $stmt->execute([$_POST['student_id'], $_POST['subject'], $_POST['semester'], $_POST['exam_type'], $_POST['nilai'], $_POST['ranking'] ?? null, $_POST['year']]);
-        $msg = "Nilai siswa berhasil disimpan.";
+        $stOwn = $db->prepare("SELECT id FROM students WHERE id = ? AND class_name = ?");
+        $stOwn->execute([$_POST['student_id'], $my_class]);
+        if ($stOwn->fetchColumn()) {
+            $stmt = $db->prepare("INSERT INTO student_grades (student_id, subject, semester, exam_type, nilai, ranking, year) VALUES (?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$_POST['student_id'], $_POST['subject'], $_POST['semester'], $_POST['exam_type'], $_POST['nilai'], $_POST['ranking'] ?? null, $_POST['year']]);
+            $msg = "Nilai siswa berhasil disimpan.";
+        }
     } elseif ($action === 'update_grade') {
-        $stmt = $db->prepare("UPDATE student_grades SET student_id=?, subject=?, semester=?, exam_type=?, nilai=?, ranking=?, year=? WHERE id=?");
-        $stmt->execute([$_POST['student_id'], $_POST['subject'], $_POST['semester'], $_POST['exam_type'], $_POST['nilai'], $_POST['ranking'] ?? null, $_POST['year'], $_POST['id']]);
+        $stmt = $db->prepare("UPDATE student_grades SET student_id=?, subject=?, semester=?, exam_type=?, nilai=?, ranking=?, year=? WHERE id=? AND student_id IN (SELECT id FROM students WHERE class_name = ?)");
+        $stmt->execute([$_POST['student_id'], $_POST['subject'], $_POST['semester'], $_POST['exam_type'], $_POST['nilai'], $_POST['ranking'] ?? null, $_POST['year'], $_POST['id'], $my_class]);
         $msg = "Nilai siswa berhasil diperbarui.";
     } elseif ($action === 'delete_grade') {
-        $stmt = $db->prepare("DELETE FROM student_grades WHERE id=?");
-        $stmt->execute([$_POST['id']]);
+        $stmt = $db->prepare("DELETE FROM student_grades WHERE id=? AND student_id IN (SELECT id FROM students WHERE class_name = ?)");
+        $stmt->execute([$_POST['id'], $my_class]);
         $msg = "Nilai siswa berhasil dihapus.";
     }
     // 17. ADMINISTRASI GURU (Kurikulum Merdeka)
@@ -271,63 +297,94 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         $file_path = '';
         if (isset($_FILES['file_upload']) && $_FILES['file_upload']['error'] === UPLOAD_ERR_OK) {
-            $fileName = time() . '_' . basename($_FILES['file_upload']['name']);
-            move_uploaded_file($_FILES['file_upload']['tmp_name'], $uploadDir . $fileName);
-            $file_path = $uploadDir . $fileName;
+            if ($_FILES['file_upload']['size'] > 1.5 * 1024 * 1024) {
+                $msg = "Gagal: Ukuran file PDF maksimal adalah 1.5 MB.";
+            } else {
+                $ext = strtolower(pathinfo($_FILES['file_upload']['name'], PATHINFO_EXTENSION));
+                if ($ext !== 'pdf') {
+                    $msg = "Gagal: Dokumen harus berformat PDF.";
+                } else {
+                    $fileName = time() . '_' . basename($_FILES['file_upload']['name']);
+                    if (move_uploaded_file($_FILES['file_upload']['tmp_name'], $uploadDir . $fileName)) {
+                        $file_path = $uploadDir . $fileName;
+                        $stmt = $db->prepare("INSERT INTO school_documents (type, title, class_name, related_user_id, file_path, description) VALUES ('admin_guru', ?, ?, ?, ?, ?)");
+                        $stmt->execute([$_POST['doc_type'], $my_class, $user_id, $file_path, $_POST['description']]);
+                        $msg = "Dokumen administrasi berhasil diupload.";
+                    } else {
+                        $msg = "Gagal: Gagal mengunggah file.";
+                    }
+                }
+            }
+        } else {
+            $msg = "Gagal: Silakan pilih file PDF.";
         }
-
-        // Use school_documents table with type='admin_guru'
-        // Fields: title (Doc Type), class_name, related_user_id, file_path, description, type
-        $stmt = $db->prepare("INSERT INTO school_documents (type, title, class_name, related_user_id, file_path, description) VALUES ('admin_guru', ?, ?, ?, ?, ?)");
-        $stmt->execute([$_POST['doc_type'], $my_class, $user_id, $file_path, $_POST['description']]);
-        $msg = "Dokumen administrasi berhasil diupload.";
 
     } elseif ($action === 'edit_admin_guru') {
         $uploadDir = '../uploads/administrasi/';
         if (!is_dir($uploadDir))
             mkdir($uploadDir, 0777, true);
 
-        // Update fields
-        $sql = "UPDATE school_documents SET title = ?, description = ?";
-        $params = [$_POST['doc_type'], $_POST['description']];
-
-        // Handle File Update
+        $fileError = false;
+        $file_path = null;
         if (isset($_FILES['file_upload']) && $_FILES['file_upload']['error'] === UPLOAD_ERR_OK) {
-            $fileName = time() . '_' . basename($_FILES['file_upload']['name']);
-            move_uploaded_file($_FILES['file_upload']['tmp_name'], $uploadDir . $fileName);
-            $file_path = $uploadDir . $fileName;
-
-            // Delete old file if exists
-            $stmt = $db->prepare("SELECT file_path FROM school_documents WHERE id = ?");
-            $stmt->execute([$_POST['id']]);
-            $oldRow = $stmt->fetch();
-            if ($oldRow && file_exists($oldRow['file_path'])) {
-                unlink($oldRow['file_path']);
+            if ($_FILES['file_upload']['size'] > 1.5 * 1024 * 1024) {
+                $msg = "Gagal: Ukuran file PDF maksimal adalah 1.5 MB.";
+                $fileError = true;
+            } else {
+                $ext = strtolower(pathinfo($_FILES['file_upload']['name'], PATHINFO_EXTENSION));
+                if ($ext !== 'pdf') {
+                    $msg = "Gagal: Dokumen harus berformat PDF.";
+                    $fileError = true;
+                } else {
+                    $fileName = time() . '_' . basename($_FILES['file_upload']['name']);
+                    if (move_uploaded_file($_FILES['file_upload']['tmp_name'], $uploadDir . $fileName)) {
+                        $file_path = $uploadDir . $fileName;
+                    } else {
+                        $msg = "Gagal: Gagal mengunggah file.";
+                        $fileError = true;
+                    }
+                }
             }
-
-            $sql .= ", file_path = ?";
-            $params[] = $file_path;
         }
 
-        $sql .= " WHERE id = ? AND related_user_id = ?";
-        $params[] = $_POST['id'];
-        $params[] = $user_id;
+        if (!$fileError) {
+            // Update fields
+            $sql = "UPDATE school_documents SET title = ?, description = ?";
+            $params = [$_POST['doc_type'], $_POST['description']];
 
-        $stmt = $db->prepare($sql);
-        $stmt->execute($params);
-        $msg = "Dokumen berhasil diperbarui.";
+            if ($file_path) {
+                // Delete old file if exists (scoped to owner)
+                $stmt = $db->prepare("SELECT file_path FROM school_documents WHERE id = ? AND related_user_id = ?");
+                $stmt->execute([$_POST['id'], $user_id]);
+                $oldRow = $stmt->fetch();
+                if ($oldRow && file_exists($oldRow['file_path'])) {
+                    unlink($oldRow['file_path']);
+                }
+
+                $sql .= ", file_path = ?";
+                $params[] = $file_path;
+            }
+
+            $sql .= " WHERE id = ? AND related_user_id = ?";
+            $params[] = $_POST['id'];
+            $params[] = $user_id;
+
+            $stmt = $db->prepare($sql);
+            $stmt->execute($params);
+            $msg = "Dokumen berhasil diperbarui.";
+        }
 
     } elseif ($action === 'delete_admin_guru') {
-        // Get file path to delete file
-        $stmt = $db->prepare("SELECT file_path FROM school_documents WHERE id = ?");
-        $stmt->execute([$_POST['id']]);
+        // Get file path to delete file (scoped to owner)
+        $stmt = $db->prepare("SELECT file_path FROM school_documents WHERE id = ? AND related_user_id = ?");
+        $stmt->execute([$_POST['id'], $user_id]);
         $row = $stmt->fetch();
         if ($row && file_exists($row['file_path'])) {
             unlink($row['file_path']);
         }
 
-        $stmt = $db->prepare("DELETE FROM school_documents WHERE id = ?");
-        $stmt->execute([$_POST['id']]);
+        $stmt = $db->prepare("DELETE FROM school_documents WHERE id = ? AND related_user_id = ?");
+        $stmt->execute([$_POST['id'], $user_id]);
         $msg = "Dokumen administrasi berhasil dihapus.";
     }
 }
@@ -355,8 +412,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             width: 100%;
             height: 100%;
             overflow: auto;
-            background-color: rgba(0, 0, 0, 0.85);
-            backdrop-filter: blur(5px);
+            background-color: rgba(19, 20, 22, 0.75);
         }
 
         /* Admin Grid & Cards */
@@ -583,10 +639,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 </div>
             </header>
 
-            <?php if ($msg): ?>
-                <div class="alert alert-success"
-                    style="background:#d1fae5; color:#065f46; padding:1rem; border-radius:8px; margin-bottom:1rem;">
-                    <?= $msg ?>
+            <?php if ($msg): 
+                $isError = (strpos($msg, 'Gagal') !== false || strpos($msg, 'gagal') !== false || strpos($msg, 'error') !== false);
+                $bgColor = $isError ? '#fee2e2' : '#d1fae5';
+                $textColor = $isError ? '#991b1b' : '#065f46';
+            ?>
+                <div class="alert alert-info"
+                    style="background:<?= $bgColor ?>; color:<?= $textColor ?>; padding:1rem; border-radius:8px; margin-bottom:1rem;">
+                    <?= htmlspecialchars($msg) ?>
                 </div>
             <?php endif; ?>
 
@@ -1972,17 +2032,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <input type="hidden" name="id" id="del_act_id">
                 </form>
 
-                <script>
-                    function editActivity(data) {
-                        document.getElementById('editActForm').style.display = 'block';
-                        document.getElementById('act_id').value = data.id;
-                        document.getElementById('edit_act_sid').value = data.student_id;
-                        document.getElementById('edit_act_name').value = data.activity_name;
-                        document.getElementById('edit_act_role').value = data.role;
-                        document.getElementById('edit_act_ach').value = data.achievement;
-                        window.scrollTo(0, document.body.scrollHeight);
-                    }
-                </script>
+
 
             <?php // --- VIEW: TATA TERTIB ---
             elseif ($view === 'rules'): ?>
@@ -2055,14 +2105,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <input type="hidden" name="id" id="del_rule_id">
                 </form>
 
-                <script>
-                    function editRule(data) {
-                        document.getElementById('editRuleForm').style.display = 'block';
-                        document.getElementById('rule_id').value = data.id;
-                        document.getElementById('edit_rule_content').value = data.content;
-                        window.scrollTo(0, document.body.scrollHeight);
-                    }
-                </script>
+
 
             <?php elseif ($view === 'inventaris'): ?>
                 <div class="card">
@@ -2148,17 +2191,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <input type="hidden" name="id" id="del_inv_id">
                 </form>
 
-                <script>
-                    function editInventory(data) {
-                        document.getElementById('editInvForm').style.display = 'block';
-                        document.getElementById('inv_id').value = data.id;
-                        document.getElementById('edit_inv_name').value = data.item_name;
-                        document.getElementById('edit_inv_qty').value = data.quantity;
-                        document.getElementById('edit_inv_cond').value = data.condition;
-                        document.getElementById('edit_inv_notes').value = data.notes;
-                        window.scrollTo(0, document.body.scrollHeight);
-                    }
-                </script>
+
             <?php // --- VIEW: DENAH TEMPAT DUDUK ---
             elseif ($view === 'denah'):
                 $plan_q = $db->prepare("SELECT layout_data FROM class_seating_plans WHERE class_name = ?");
@@ -2409,20 +2442,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     </form>
                 </div>
 
-                <script>
-                    function editAdminGuru(data) {
-                        document.getElementById('editAdminGuruForm').style.display = 'block';
-                        document.getElementById('edit_adm_id').value = data.id;
-                        document.getElementById('edit_adm_type').value = data.title;
-                        document.getElementById('edit_adm_desc').value = data.description;
-                    }
-                </script>
+
 
             <?php endif; ?>
 
             <!-- Global Delete Confirmation Modal -->
             <div id="deleteModal"
-                style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.5); z-index:9999; align-items:center; justify-content:center; backdrop-filter: blur(2px);">
+                style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(19,20,22,0.45); z-index:9999; align-items:center; justify-content:center;">
                 <div
                     style="background:white; padding:2rem; border-radius:16px; max-width:400px; width:90%; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.1); animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
                     <div
@@ -2457,232 +2483,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             </style>
 
-            <script>
-                let deleteTargetForm = null;
-                let deleteTargetInput = null;
-                let deleteTargetValue = null;
-
-                function confirmDelete(formId, inputId, value, message) {
-                    deleteTargetForm = document.getElementById(formId);
-                    deleteTargetInput = document.getElementById(inputId);
-                    deleteTargetValue = value;
-
-                    document.getElementById('deleteModalMessage').innerText = message || "Apakah Anda yakin ingin menghapus data ini? Tindakan ini tidak dapat dibatalkan.";
-                    document.getElementById('deleteModal').style.display = 'flex';
-                }
-
-                document.getElementById('confirmDeleteBtn').addEventListener('click', function () {
-                    if (deleteTargetForm && deleteTargetInput) {
-                        deleteTargetInput.value = deleteTargetValue;
-                        deleteTargetForm.submit();
-                    }
-                });
-
-                function closeDeleteModal() {
-                    document.getElementById('deleteModal').style.display = 'none';
-                }
-
-                // Close modal on click outside
-                document.getElementById('deleteModal').addEventListener('click', function (e) {
-                    if (e.target === this) closeDeleteModal();
-                });
-            </script>
-        </main>
-    </div>
-    <!-- PDF MODAL -->
-    <div id="pdfModal">
-        <div class="modal-content-pdf">
-            <div class="modal-header-pdf">
-                <div>
-                    <span style="font-weight: 600; font-size: 1.1rem;">Preview Dokumen</span>
-                    <span id="page_info"
-                        style="font-size: 0.85rem; margin-left: 1rem; color: #9ca3af; background: rgba(255,255,255,0.1); padding: 2px 8px; border-radius: 4px;"></span>
-                </div>
-                <button type="button" onclick="closePdfModal()"
-                    style="background:none; border:none; color:#9ca3af; font-size:1.5rem; cursor:pointer; padding: 0 0.5rem; transition: color 0.2s;">&times;</button>
-            </div>
-            <div class="modal-body-pdf">
-                <div id="loading" style="display:none;">Memuat Dokumen...</div>
-                <div id="pdf-container"></div>
-            </div>
-        </div>
-    </div>
-
-    <!-- PDF JS LOGIC -->
-    <script>
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-
-        let pdfDoc = null;
-        let pageNum = 1;
-        let pageRendering = false;
-        let pageNumPending = null;
-        const scale = 1.5;
-        const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-
-        function renderPage(num) {
-            pageRendering = true;
-            pdfDoc.getPage(num).then(function (page) {
-                const viewport = page.getViewport({ scale: scale });
-                canvas.height = viewport.height;
-                canvas.width = viewport.width;
-
-                const renderTask = page.render({
-                    canvasContext: ctx,
-                    viewport: viewport
-                });
-
-                renderTask.promise.then(function () {
-                    pageRendering = false;
-                    const numDisplay = document.getElementById('page_num_display');
-                    if (numDisplay) numDisplay.textContent = num;
-                    const infoDisplay = document.getElementById('page_info');
-                    if (infoDisplay) infoDisplay.textContent = `Halaman ${num} dari ${pdfDoc.numPages}`;
-
-                    if (pageNumPending !== null) {
-                        renderPage(pageNumPending);
-                        pageNumPending = null;
-                    }
-                });
-            });
-        }
-
-        function queueRenderPage(num) {
-            if (pageRendering) {
-                pageNumPending = num;
-            } else {
-                renderPage(num);
-            }
-        }
-
-        function onPrevPage() {
-            if (pageNum <= 1) return;
-            pageNum--;
-            queueRenderPage(pageNum);
-        }
-
-        function onNextPage() {
-            if (pageNum >= pdfDoc.numPages) return;
-            pageNum++;
-            queueRenderPage(pageNum);
-        }
-
-        async function viewPdf(filename) {
-            const modal = document.getElementById('pdfModal');
-            const container = document.getElementById('pdf-container');
-            const loading = document.getElementById('loading');
-
-            modal.style.display = 'block';
-            loading.style.display = 'block';
-            loading.innerText = 'Memuat Dokumen...';
-            container.innerHTML = '';
-            container.appendChild(canvas);
-
-            // Controls
-            const controls = document.createElement('div');
-            controls.id = 'pdf-controls';
-            controls.style.position = 'absolute';
-            controls.style.bottom = '20px';
-            controls.style.left = '50%';
-            controls.style.transform = 'translateX(-50%)';
-            controls.style.background = 'rgba(0,0,0,0.6)';
-            controls.style.padding = '8px 16px';
-            controls.style.borderRadius = '20px';
-            controls.style.display = 'none';
-            controls.style.zIndex = '10';
-
-            controls.innerHTML = `
-                <div style="display:flex; align-items:center; gap:15px;">
-                    <button id="prevBtn" type="button" style="padding: 4px 12px; background: rgba(255,255,255,0.2); color: white; border: none; border-radius: 4px; cursor: pointer; transition: background 0.2s;">&larr;</button>
-                    <span style="color:white; font-size:0.9rem; font-weight:500;"><span id="page_num_display">1</span> / <span id="page_count">--</span></span>
-                    <button id="nextBtn" type="button" style="padding: 4px 12px; background: rgba(255,255,255,0.2); color: white; border: none; border-radius: 4px; cursor: pointer; transition: background 0.2s;">&rarr;</button>
-                </div>
-            `;
-            container.appendChild(controls);
-
-            try {
-                loading.innerText = 'Mengunduh data...';
-                const response = await fetch('../utils/get_pdf_content.php?file=' + encodeURIComponent(filename));
-                if (!response.ok) throw new Error('Gagal menghubungi server');
-
-                const json = await response.json();
-                if (json.error) throw new Error(json.error);
-
-                loading.innerText = 'Memproses data...';
-                const binaryString = atob(json.content);
-                const len = binaryString.length;
-                const bytes = new Uint8Array(len);
-                for (let i = 0; i < len; i++) {
-                    bytes[i] = binaryString.charCodeAt(i);
-                }
-
-                const loadingTask = pdfjsLib.getDocument({ data: bytes });
-                pdfDoc = await loadingTask.promise;
-
-                document.getElementById('page_count').textContent = pdfDoc.numPages;
-                document.getElementById('pdf-controls').style.display = 'block';
-                loading.style.display = 'none';
-
-                document.getElementById('prevBtn').onclick = onPrevPage;
-                document.getElementById('nextBtn').onclick = onNextPage;
-
-                pageNum = 1;
-                renderPage(pageNum);
-
-            } catch (err) {
-                console.error("PDF Load Error:", err);
-                loading.style.display = 'block';
-                loading.style.color = '#ef4444';
-                loading.innerText = 'Gagal memuat PDF: ' + err.message;
-            }
-        }
-
-        function closePdfModal() {
-            document.getElementById('pdfModal').style.display = 'none';
-            if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-            pdfDoc = null;
-            pageNum = 1;
-        }
-
-        // Close PDF Modal on outside click
-        window.addEventListener('click', function (event) {
-            const pdfModal = document.getElementById('pdfModal');
-            if (event.target == pdfModal) {
-                closePdfModal();
-            }
-        });
-    </script>
-    <script>
-        const sidebar = document.getElementById('sidebar');
-        const sidebarToggle = document.getElementById('sidebarToggle');
-        const dashboardLayout = document.querySelector('.dashboard-layout');
-
-        // Initial state logic
-        const isMobile = window.innerWidth <= 768;
-        const storedState = localStorage.getItem('sidebarCollapsed');
-
-        // Default to collapsed on mobile if not set, otherwise follow storage or default open on desktop
-        if (storedState === 'true' || (isMobile && storedState === null)) {
-            dashboardLayout.classList.add('sidebar-collapsed');
-        }
-
-        sidebarToggle.addEventListener('click', function (e) {
-            e.stopPropagation(); // Prevent immediate closing by document listener
-            dashboardLayout.classList.toggle('sidebar-collapsed');
-            localStorage.setItem('sidebarCollapsed', dashboardLayout.classList.contains('sidebar-collapsed'));
-        });
-
-        // Close sidebar when clicking outside on mobile (overlay click)
-        document.addEventListener('click', function (e) {
-            if (window.innerWidth <= 768 && !dashboardLayout.classList.contains('sidebar-collapsed')) {
-                // If click is not inside sidebar and not on the toggle button
-                if (!sidebar.contains(e.target) && !sidebarToggle.contains(e.target)) {
-                    dashboardLayout.classList.add('sidebar-collapsed');
-                    localStorage.setItem('sidebarCollapsed', 'true');
-                }
-            }
-        });
-    </script>
+    <!-- External Script Area -->
+    <script src="js/guru_administrasi.js"></script>
 </body>
 
 </html>
+
+

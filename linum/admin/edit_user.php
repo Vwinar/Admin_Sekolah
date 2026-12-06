@@ -27,6 +27,14 @@ try {
         header("Location: manage_users.php");
         exit();
     }
+
+    if ($_SESSION['role'] === 'guru') {
+        $guruClass = getGuruClass($_SESSION['user_id']);
+        if ($user['role'] !== 'siswa' || !$guruClass || $user['assigned_class'] !== $guruClass) {
+            header("Location: manage_users.php");
+            exit();
+        }
+    }
 } catch (PDOException $e) {
     die("Database error: " . $e->getMessage());
 }
@@ -47,6 +55,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $password = !empty($_POST['password']) ? $_POST['password'] : null;
     $assigned_class = isset($_POST['assigned_class']) ? $_POST['assigned_class'] : null;
 
+    if ($_SESSION['role'] === 'guru') {
+        $role = 'siswa';
+        $assigned_class = getGuruClass($_SESSION['user_id']);
+    }
+
     // Validate required fields
     if (empty($username))
         $errors[] = "Username wajib diisi.";
@@ -55,12 +68,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($role))
         $errors[] = "Role wajib dipilih.";
 
-    // Check if username already exists (excluding current user)
+    // Check if username already exists globally (excluding current user)
     if (!empty($username)) {
-        $stmt = $laporanPdo->prepare("SELECT id FROM users WHERE username = ? AND id != ?");
-        $stmt->execute([$username, $userId]);
-        if ($stmt->fetch()) {
-            $errors[] = "Username sudah digunakan.";
+        $current_school = $_SESSION['school_id'] ?? null;
+        if (is_username_exists_globally($username, $current_school, (int)$userId)) {
+            $errors[] = "Username '$username' sudah digunakan di sistem (oleh sekolah lain atau superadmin).";
         }
     }
 
@@ -153,9 +165,10 @@ require_once 'include_header.php';
     }
 
     .card-header {
-        background: linear-gradient(135deg, #4361ee 0%, #3f37c9 100%);
-        color: white;
-        border-radius: 0.5rem 0.5rem 0 0 !important;
+        background: #f4f6f8;
+        color: #131416;
+        border-bottom: 1px solid #e4e7e9;
+        border-radius: 8px 8px 0 0 !important;
         padding: 1rem 1.5rem;
     }
 
@@ -170,14 +183,14 @@ require_once 'include_header.php';
     }
 
     .btn-primary {
-        background: linear-gradient(135deg, #4361ee 0%, #3f37c9 100%);
-        border: none;
+        background: #131416;
+        border: 1px solid #131416;
+        color: #ffffff;
     }
 
     .btn-primary:hover {
-        background: linear-gradient(135deg, #3f37c9 0%, #4361ee 100%);
-        transform: translateY(-2px);
-        box-shadow: 0 4px 12px rgba(67, 97, 238, 0.4);
+        background: #292c30;
+        border-color: #292c30;
     }
 </style>
 

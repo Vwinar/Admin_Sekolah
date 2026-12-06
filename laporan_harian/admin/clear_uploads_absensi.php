@@ -4,9 +4,15 @@ require_once '../config/db_connect.php';
 
 // Validasi Admin
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
-    header('Location: ../index.php');
+    header('Location: ' . login_url());
     exit();
 }
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+    http_response_code(405);
+    exit('Method Not Allowed');
+}
+require_csrf_token();
 
 /**
  * Recursively delete a directory and its contents
@@ -59,3 +65,5 @@ $_SESSION['flash_message'] = "All attendance photos have been cleared.";
 header('Location: admin_absensi.php');
 exit();
 ?>
+
+
