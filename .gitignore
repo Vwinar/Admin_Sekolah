@@ -1,0 +1,6 @@
+# Temporary UI inspection artifacts
+.taste-skill/
+
+# Runtime user uploads (per-deployment data, not source code)
+laporan_harian/uploads/
+linum/uploads/
