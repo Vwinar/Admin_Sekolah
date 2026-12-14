@@ -1,7 +1,9 @@
 <?php
 // Include auth and DB logic from laporan_harian ecosystem
 require_once '../config/db_connect.php';
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'guru') {
     header('Location: ' . login_url());
