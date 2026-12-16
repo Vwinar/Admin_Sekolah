@@ -7,9 +7,15 @@
 // Load konfigurasi pusat (BASE_URL, helper functions)
 require_once __DIR__ . '/app.php';
 
-define('SAAS_DATA_DIR', __DIR__ . '/../saas_data/');
-define('SUPERADMIN_DB_PATH', SAAS_DATA_DIR . 'superadmin.db');
-define('SCHOOL_ID_PATTERN', '/^school_\d{3,6}$/');
+if (!defined('SAAS_DATA_DIR')) {
+    define('SAAS_DATA_DIR', __DIR__ . '/../saas_data/');
+}
+if (!defined('SUPERADMIN_DB_PATH')) {
+    define('SUPERADMIN_DB_PATH', SAAS_DATA_DIR . 'superadmin.db');
+}
+if (!defined('SCHOOL_ID_PATTERN')) {
+    define('SCHOOL_ID_PATTERN', '/^school_\d{3,6}$/');
+}
 
 
 /**
@@ -33,7 +39,7 @@ function get_school_db_path(string $school_id, string $db_type): string
     // Fallback ke path lama (instalasi single-tenant)
     if (!$school_id || $school_id === 'default') {
         switch ($db_type) {
-            case 'laporan':  return __DIR__ . '/../laporan_harian/database/laporan.db';
+            case 'laporan':  return defined('DEFAULT_LAPORAN_DB_PATH') ? DEFAULT_LAPORAN_DB_PATH : (__DIR__ . '/../laporan_harian/database/laporan.db');
             case 'journal':  return __DIR__ . '/../Journal/journal.db';
             case 'linum':    return __DIR__ . '/../linum/database.sqlite';
             default:         throw new InvalidArgumentException("Invalid db_type: $db_type");
@@ -349,83 +355,489 @@ function init_linum_db(string $path): bool
 }
 
 /**
- * Cek apakah username sudah digunakan di database mana pun (superadmin & seluruh tenant DB)
- * 
- * @param string $username          Username yang akan dicek
- * @param string|null $exclude_school School code yang dikecualikan (misal saat edit user di sekolah sendiri)
- * @param int|null $exclude_user_id ID user yang dikecualikan (misal saat edit user sendiri)
- * @return bool True jika username sudah terpakai, False jika belum
+ * Normalisasi school_code: null atau string kosong dipetakan ke 'default'.
  */
-function is_username_exists_globally(string $username, ?string $exclude_school = null, ?int $exclude_user_id = null): bool
+function normalize_tenant_school_code(?string $school_code): string
 {
-    $username = trim(strtolower($username));
-    if ($username === '') return false;
+    $sc = trim((string)$school_code);
+    return $sc === '' ? 'default' : $sc;
+}
 
-    // 1. Cek di tabel superadmins (superadmin.db)
+/**
+ * Pastikan tabel global_usernames tersedia di superadmin.db dan ter-sinkronisasi
+ * dengan seluruh akun eksisting saat pertama kali digunakan.
+ */
+function ensure_global_usernames_registry(?PDO $sdb = null): ?PDO
+{
+    if (!defined('SUPERADMIN_DB_PATH')) {
+        return null;
+    }
+
+    try {
+        if ($sdb === null) {
+            $dir = dirname(SUPERADMIN_DB_PATH);
+            if (!is_dir($dir)) {
+                @mkdir($dir, 0755, true);
+            }
+            $sdb = new PDO('sqlite:' . SUPERADMIN_DB_PATH);
+            $sdb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            $sdb->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        }
+
+        $sdb->exec('PRAGMA busy_timeout = 5000');
+        $sdb->exec("CREATE TABLE IF NOT EXISTS global_usernames (
+            username TEXT PRIMARY KEY NOT NULL,
+            school_code TEXT NOT NULL,
+            user_id INTEGER NOT NULL DEFAULT 0,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )");
+
+        // Backfill otomatis jika registry masih kosong
+        $count = (int)$sdb->query("SELECT COUNT(*) FROM global_usernames")->fetchColumn();
+        if ($count === 0) {
+            $sdb->exec('BEGIN IMMEDIATE');
+            try {
+                $countAgain = (int)$sdb->query("SELECT COUNT(*) FROM global_usernames")->fetchColumn();
+                if ($countAgain === 0) {
+                    $ins = $sdb->prepare("INSERT OR IGNORE INTO global_usernames (username, school_code, user_id) VALUES (?, ?, ?)");
+
+                    // 1. Superadmins
+                    try {
+                        $saRows = $sdb->query("SELECT id, username FROM superadmins")->fetchAll(PDO::FETCH_ASSOC);
+                        foreach ($saRows as $r) {
+                            $u = trim(strtolower((string)$r['username']));
+                            if ($u !== '') {
+                                $ins->execute([$u, 'superadmin', (int)$r['id']]);
+                            }
+                        }
+                    } catch (Exception $e) {}
+
+                    // 2. Semua tenant school_*
+                    if (defined('SAAS_DATA_DIR') && is_dir(SAAS_DATA_DIR)) {
+                        $dirs = glob(SAAS_DATA_DIR . 'school_*', GLOB_ONLYDIR) ?: [];
+                        foreach ($dirs as $d) {
+                            $sc = basename($d);
+                            $dbp = $d . '/laporan.db';
+                            if (!file_exists($dbp)) continue;
+                            try {
+                                $udb = new PDO('sqlite:' . $dbp);
+                                $udb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+                                $udb->exec('PRAGMA busy_timeout = 3000');
+                                $rows = $udb->query("SELECT id, username FROM users")->fetchAll(PDO::FETCH_ASSOC);
+                                foreach ($rows as $r) {
+                                    $u = trim(strtolower((string)$r['username']));
+                                    if ($u !== '') {
+                                        $ins->execute([$u, $sc, (int)$r['id']]);
+                                    }
+                                }
+                            } catch (Exception $e) {
+                                error_log("[Tenant] Backfill skip $sc: " . $e->getMessage());
+                            }
+                        }
+                    }
+
+                    // 3. Default / fallback DB
+                    if (function_exists('get_school_db_path')) {
+                        $defPath = get_school_db_path('default', 'laporan');
+                        if (file_exists($defPath)) {
+                            try {
+                                $udb = new PDO('sqlite:' . $defPath);
+                                $udb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+                                $udb->exec('PRAGMA busy_timeout = 3000');
+                                $rows = $udb->query("SELECT id, username FROM users")->fetchAll(PDO::FETCH_ASSOC);
+                                foreach ($rows as $r) {
+                                    $u = trim(strtolower((string)$r['username']));
+                                    if ($u !== '') {
+                                        $ins->execute([$u, 'default', (int)$r['id']]);
+                                    }
+                                }
+                            } catch (Exception $e) {
+                                error_log("[Tenant] Backfill skip default: " . $e->getMessage());
+                            }
+                        }
+                    }
+                }
+                $sdb->exec('COMMIT');
+            } catch (Exception $e) {
+                if ($sdb->inTransaction()) {
+                    $sdb->exec('ROLLBACK');
+                }
+                throw $e;
+            }
+        }
+
+        return $sdb;
+    } catch (Exception $e) {
+        error_log("[Tenant] ensure_global_usernames_registry error: " . $e->getMessage());
+        return null;
+    }
+}
+
+/**
+ * Cek ketersediaan username secara global dengan detail sumber konflik & sifat fail-closed.
+ *
+ * @return array{exists: bool, scope: string, owner_school: ?string, message: string}
+ */
+function check_username_availability_globally(string $username, ?string $exclude_school = null, ?int $exclude_user_id = null): array
+{
+    $normUsername = trim(strtolower($username));
+    if ($normUsername === '') {
+        return ['exists' => false, 'scope' => 'none', 'owner_school' => null, 'message' => 'Username kosong.'];
+    }
+
+    $normExcludeSchool = normalize_tenant_school_code($exclude_school);
+
+    // 0. Cek di registry terpusat global_usernames terlebih dahulu (O(1))
+    $sdb = ensure_global_usernames_registry();
+    if ($sdb !== null) {
+        try {
+            $stmtReg = $sdb->prepare("SELECT school_code, user_id FROM global_usernames WHERE username = ?");
+            $stmtReg->execute([$normUsername]);
+            $regRow = $stmtReg->fetch(PDO::FETCH_ASSOC);
+            if ($regRow) {
+                $isOwnUser = (
+                    $exclude_user_id !== null &&
+                    $regRow['school_code'] === $normExcludeSchool &&
+                    (int)$regRow['user_id'] === $exclude_user_id
+                );
+                if (!$isOwnUser) {
+                    $owner = $regRow['school_code'];
+                    if ($owner === 'superadmin') {
+                        return [
+                            'exists' => true,
+                            'scope' => 'superadmin',
+                            'owner_school' => 'superadmin',
+                            'message' => "Username '$username' sudah digunakan oleh superadmin!"
+                        ];
+                    }
+                    if ($owner === $normExcludeSchool) {
+                        return [
+                            'exists' => true,
+                            'scope' => 'same_school',
+                            'owner_school' => $owner,
+                            'message' => "Username '$username' sudah digunakan oleh pengguna lain di sekolah ini!"
+                        ];
+                    }
+                    return [
+                        'exists' => true,
+                        'scope' => 'other_school',
+                        'owner_school' => $owner,
+                        'message' => "Username '$username' sudah digunakan oleh sekolah lain di sistem!"
+                    ];
+                }
+            }
+        } catch (Exception $e) {
+            error_log("[Tenant] Error checking global_usernames registry: " . $e->getMessage());
+            return [
+                'exists' => true,
+                'scope' => 'error',
+                'owner_school' => null,
+                'message' => 'Sistem sedang memverifikasi database pusat. Silakan coba lagi.'
+            ];
+        }
+    }
+
+    // 1. Cek di tabel superadmins (superadmin.db) — fail-closed
     if (defined('SUPERADMIN_DB_PATH') && file_exists(SUPERADMIN_DB_PATH)) {
         try {
-            $sdb = new PDO('sqlite:' . SUPERADMIN_DB_PATH);
-            $stmt = $sdb->prepare("SELECT COUNT(*) FROM superadmins WHERE LOWER(username) = ?");
-            $stmt->execute([$username]);
+            $saPdo = $sdb ?: new PDO('sqlite:' . SUPERADMIN_DB_PATH);
+            $saPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            $saPdo->exec('PRAGMA busy_timeout = 3000');
+            $stmt = $saPdo->prepare("SELECT COUNT(*) FROM superadmins WHERE LOWER(username) = ?");
+            $stmt->execute([$normUsername]);
             if ((int)$stmt->fetchColumn() > 0) {
-                return true;
+                return [
+                    'exists' => true,
+                    'scope' => 'superadmin',
+                    'owner_school' => 'superadmin',
+                    'message' => "Username '$username' sudah digunakan oleh superadmin!"
+                ];
             }
         } catch (Exception $e) {
             error_log("[Tenant] Error checking superadmin username: " . $e->getMessage());
+            return [
+                'exists' => true,
+                'scope' => 'error',
+                'owner_school' => null,
+                'message' => 'Gagal memverifikasi database superadmin. Silakan coba lagi.'
+            ];
         }
     }
 
-    // 2. Loop & Cek di seluruh database tenant di folder saas_data/
+    // 2. Loop & Cek di seluruh database tenant di folder saas_data/ — fail-closed
     if (defined('SAAS_DATA_DIR') && is_dir(SAAS_DATA_DIR)) {
-        $dirs = glob(SAAS_DATA_DIR . 'school_*', GLOB_ONLYDIR);
-        if (!empty($dirs)) {
-            foreach ($dirs as $dir) {
-                $school_code = basename($dir);
-                $db_path = $dir . '/laporan.db';
-                if (!file_exists($db_path)) continue;
+        $dirs = glob(SAAS_DATA_DIR . 'school_*', GLOB_ONLYDIR) ?: [];
+        foreach ($dirs as $dir) {
+            $school_code = basename($dir);
+            $db_path = $dir . '/laporan.db';
+            if (!file_exists($db_path)) continue;
 
-                try {
-                    $udb = new PDO('sqlite:' . $db_path);
-                    $udb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            try {
+                $udb = new PDO('sqlite:' . $db_path);
+                $udb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+                $udb->exec('PRAGMA busy_timeout = 3000');
 
-                    if ($exclude_school === $school_code && $exclude_user_id !== null) {
-                        $stmt = $udb->prepare("SELECT COUNT(*) FROM users WHERE LOWER(username) = ? AND id != ?");
-                        $stmt->execute([$username, $exclude_user_id]);
-                    } else {
-                        $stmt = $udb->prepare("SELECT COUNT(*) FROM users WHERE LOWER(username) = ?");
-                        $stmt->execute([$username]);
-                    }
-
-                    if ((int)$stmt->fetchColumn() > 0) {
-                        return true;
-                    }
-                } catch (Exception $e) {
-                    error_log("[Tenant] Error checking username in $school_code: " . $e->getMessage());
+                if ($normExcludeSchool === $school_code && $exclude_user_id !== null) {
+                    $stmt = $udb->prepare("SELECT COUNT(*) FROM users WHERE LOWER(username) = ? AND id != ?");
+                    $stmt->execute([$normUsername, $exclude_user_id]);
+                } else {
+                    $stmt = $udb->prepare("SELECT COUNT(*) FROM users WHERE LOWER(username) = ?");
+                    $stmt->execute([$normUsername]);
                 }
+
+                if ((int)$stmt->fetchColumn() > 0) {
+                    $isSame = ($school_code === $normExcludeSchool);
+                    return [
+                        'exists' => true,
+                        'scope' => $isSame ? 'same_school' : 'other_school',
+                        'owner_school' => $school_code,
+                        'message' => $isSame
+                            ? "Username '$username' sudah digunakan oleh pengguna lain di sekolah ini!"
+                            : "Username '$username' sudah digunakan oleh sekolah lain di sistem!"
+                    ];
+                }
+            } catch (Exception $e) {
+                error_log("[Tenant] Error checking username in $school_code: " . $e->getMessage());
+                return [
+                    'exists' => true,
+                    'scope' => 'error',
+                    'owner_school' => null,
+                    'message' => 'Gagal memverifikasi salah satu database sekolah karena sedang sibuk/tidak dapat diakses. Silakan coba lagi.'
+                ];
             }
         }
     }
 
-    // 3. Cek juga database single-tenant fallback (default) jika ada
+    // 3. Cek juga database single-tenant fallback (default) jika ada — fail-closed
     if (function_exists('get_school_db_path')) {
         $default_laporan = get_school_db_path('default', 'laporan');
         if (file_exists($default_laporan)) {
             try {
                 $udb = new PDO('sqlite:' . $default_laporan);
-                if ($exclude_school === 'default' && $exclude_user_id !== null) {
+                $udb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+                $udb->exec('PRAGMA busy_timeout = 3000');
+                if ($normExcludeSchool === 'default' && $exclude_user_id !== null) {
                     $stmt = $udb->prepare("SELECT COUNT(*) FROM users WHERE LOWER(username) = ? AND id != ?");
-                    $stmt->execute([$username, $exclude_user_id]);
+                    $stmt->execute([$normUsername, $exclude_user_id]);
                 } else {
                     $stmt = $udb->prepare("SELECT COUNT(*) FROM users WHERE LOWER(username) = ?");
-                    $stmt->execute([$username]);
+                    $stmt->execute([$normUsername]);
                 }
                 if ((int)$stmt->fetchColumn() > 0) {
-                    return true;
+                    $isSame = ($normExcludeSchool === 'default');
+                    return [
+                        'exists' => true,
+                        'scope' => $isSame ? 'same_school' : 'other_school',
+                        'owner_school' => 'default',
+                        'message' => $isSame
+                            ? "Username '$username' sudah digunakan oleh pengguna lain di sekolah ini!"
+                            : "Username '$username' sudah digunakan oleh sekolah lain di sistem!"
+                    ];
                 }
-            } catch (Exception $e) {}
+            } catch (Exception $e) {
+                error_log("[Tenant] Error checking username in default DB: " . $e->getMessage());
+                return [
+                    'exists' => true,
+                    'scope' => 'error',
+                    'owner_school' => null,
+                    'message' => 'Gagal memverifikasi database default. Silakan coba lagi.'
+                ];
+            }
         }
     }
 
-    return false;
+    return ['exists' => false, 'scope' => 'none', 'owner_school' => null, 'message' => 'Username tersedia.'];
+}
+
+/**
+ * Cek apakah username sudah digunakan di database mana pun (superadmin & seluruh tenant DB)
+ * 
+ * @param string $username          Username yang akan dicek
+ * @param string|null $exclude_school School code yang dikecualikan (misal saat edit user di sekolah sendiri)
+ * @param int|null $exclude_user_id ID user yang dikecualikan (misal saat edit user sendiri)
+ * @return bool True jika username sudah terpakai (atau gagal verifikasi / fail-closed), False jika tersedia
+ */
+function is_username_exists_globally(string $username, ?string $exclude_school = null, ?int $exclude_user_id = null): bool
+{
+    $result = check_username_availability_globally($username, $exclude_school, $exclude_user_id);
+    return (bool)$result['exists'];
+}
+
+/**
+ * Reservasi username secara atomik di tabel pusat global_usernames (anti race-condition lintas-tenant).
+ * Menggunakan transaksi BEGIN IMMEDIATE pada superadmin.db.
+ *
+ * @return array{ok: bool, reason: string, owner_school: ?string, message: string, reserved_new: bool}
+ */
+function reserve_global_username(string $username, ?string $school_code, ?int $exclude_user_id = null): array
+{
+    $normUsername = trim(strtolower($username));
+    if ($normUsername === '') {
+        return ['ok' => false, 'reason' => 'empty', 'owner_school' => null, 'message' => 'Username tidak boleh kosong.', 'reserved_new' => false];
+    }
+
+    $normSchool = normalize_tenant_school_code($school_code);
+    $sdb = ensure_global_usernames_registry();
+    if ($sdb === null) {
+        return [
+            'ok' => false,
+            'reason' => 'locked',
+            'owner_school' => null,
+            'message' => 'Database pusat tidak dapat diakses untuk verifikasi username. Silakan coba lagi.',
+            'reserved_new' => false
+        ];
+    }
+
+    // Lakukan pengecekan fail-closed terhadap seluruh DB terlebih dahulu
+    $avail = check_username_availability_globally($username, $normSchool, $exclude_user_id);
+    if ($avail['exists']) {
+        $reasonMap = [
+            'same_school'  => 'exists_same_school',
+            'other_school' => 'exists_other_school',
+            'superadmin'   => 'exists_superadmin',
+            'error'        => 'locked',
+        ];
+        return [
+            'ok' => false,
+            'reason' => $reasonMap[$avail['scope']] ?? 'exists_other_school',
+            'owner_school' => $avail['owner_school'],
+            'message' => $avail['message'],
+            'reserved_new' => false
+        ];
+    }
+
+    try {
+        $sdb->exec('BEGIN IMMEDIATE');
+        $stmt = $sdb->prepare("SELECT school_code, user_id FROM global_usernames WHERE username = ?");
+        $stmt->execute([$normUsername]);
+        $existing = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if ($existing) {
+            $isOwnUser = (
+                $exclude_user_id !== null &&
+                $existing['school_code'] === $normSchool &&
+                (int)$existing['user_id'] === $exclude_user_id
+            );
+            if ($isOwnUser) {
+                $sdb->exec('COMMIT');
+                return ['ok' => true, 'reason' => 'ok', 'owner_school' => $normSchool, 'message' => 'OK', 'reserved_new' => false];
+            }
+
+            $sdb->exec('ROLLBACK');
+            $owner = $existing['school_code'];
+            if ($owner === 'superadmin') {
+                $reason = 'exists_superadmin';
+                $msg = "Username '$username' sudah digunakan oleh superadmin!";
+            } elseif ($owner === $normSchool) {
+                $reason = 'exists_same_school';
+                $msg = "Username '$username' sudah digunakan oleh pengguna lain di sekolah ini!";
+            } else {
+                $reason = 'exists_other_school';
+                $msg = "Username '$username' sudah digunakan oleh sekolah lain di sistem!";
+            }
+            return ['ok' => false, 'reason' => $reason, 'owner_school' => $owner, 'message' => $msg, 'reserved_new' => false];
+        }
+
+        $ins = $sdb->prepare("INSERT INTO global_usernames (username, school_code, user_id) VALUES (?, ?, ?)");
+        $ins->execute([$normUsername, $normSchool, $exclude_user_id ?? 0]);
+        $sdb->exec('COMMIT');
+
+        return ['ok' => true, 'reason' => 'ok', 'owner_school' => $normSchool, 'message' => 'OK', 'reserved_new' => true];
+    } catch (Exception $e) {
+        if ($sdb->inTransaction()) {
+            $sdb->exec('ROLLBACK');
+        }
+        error_log("[Tenant] reserve_global_username failed: " . $e->getMessage());
+        $isConstraint = str_contains($e->getMessage(), 'UNIQUE') || str_contains($e->getMessage(), 'PRIMARY KEY') || str_contains($e->getMessage(), '23000');
+        return [
+            'ok' => false,
+            'reason' => $isConstraint ? 'exists_other_school' : 'locked',
+            'owner_school' => null,
+            'message' => $isConstraint
+                ? "Username '$username' baru saja digunakan oleh pengguna lain di sistem!"
+                : 'Database pusat sedang sibuk. Silakan coba lagi.',
+            'reserved_new' => false
+        ];
+    }
+}
+
+/**
+ * Finalisasi user_id di global_usernames setelah INSERT/UPDATE tenant berhasil,
+ * serta hapus username lama jika terjadi perubahan username.
+ */
+function finalize_global_username(string $username, ?string $school_code, int $user_id, ?string $old_username = null): void
+{
+    $normUsername = trim(strtolower($username));
+    if ($normUsername === '') return;
+
+    $normSchool = normalize_tenant_school_code($school_code);
+    $sdb = ensure_global_usernames_registry();
+    if ($sdb === null) return;
+
+    try {
+        $sdb->exec('BEGIN IMMEDIATE');
+        $upd = $sdb->prepare("UPDATE global_usernames SET user_id = ? WHERE username = ? AND school_code = ?");
+        $upd->execute([$user_id, $normUsername, $normSchool]);
+        if ($upd->rowCount() === 0) {
+            $ins = $sdb->prepare("INSERT OR IGNORE INTO global_usernames (username, school_code, user_id) VALUES (?, ?, ?)");
+            $ins->execute([$normUsername, $normSchool, $user_id]);
+        }
+
+        if ($old_username !== null) {
+            $normOld = trim(strtolower($old_username));
+            if ($normOld !== '' && $normOld !== $normUsername) {
+                $del = $sdb->prepare("DELETE FROM global_usernames WHERE username = ? AND school_code = ? AND (user_id = ? OR user_id = 0)");
+                $del->execute([$normOld, $normSchool, $user_id]);
+            }
+        }
+        $sdb->exec('COMMIT');
+    } catch (Exception $e) {
+        if ($sdb->inTransaction()) {
+            $sdb->exec('ROLLBACK');
+        }
+        error_log("[Tenant] finalize_global_username error: " . $e->getMessage());
+    }
+}
+
+/**
+ * Lepaskan reservasi/kepemilikan username dari global_usernames (saat rollback gagal simpan atau hapus user).
+ */
+function release_global_username(string $username, ?string $school_code, ?int $user_id = null): void
+{
+    $normUsername = trim(strtolower($username));
+    if ($normUsername === '') return;
+
+    $normSchool = normalize_tenant_school_code($school_code);
+    $sdb = ensure_global_usernames_registry();
+    if ($sdb === null) return;
+
+    try {
+        if ($user_id !== null) {
+            $stmt = $sdb->prepare("DELETE FROM global_usernames WHERE username = ? AND school_code = ? AND (user_id = ? OR user_id = 0)");
+            $stmt->execute([$normUsername, $normSchool, $user_id]);
+        } else {
+            $stmt = $sdb->prepare("DELETE FROM global_usernames WHERE username = ? AND school_code = ?");
+            $stmt->execute([$normUsername, $normSchool]);
+        }
+    } catch (Exception $e) {
+        error_log("[Tenant] release_global_username error: " . $e->getMessage());
+    }
+}
+
+/**
+ * Hapus seluruh username milik suatu sekolah dari global_usernames saat sekolah dihapus.
+ */
+function release_school_global_usernames(string $school_code): void
+{
+    $normSchool = normalize_tenant_school_code($school_code);
+    $sdb = ensure_global_usernames_registry();
+    if ($sdb === null) return;
+
+    try {
+        $stmt = $sdb->prepare("DELETE FROM global_usernames WHERE school_code = ?");
+        $stmt->execute([$normSchool]);
+    } catch (Exception $e) {
+        error_log("[Tenant] release_school_global_usernames error: " . $e->getMessage());
+    }
 }
 

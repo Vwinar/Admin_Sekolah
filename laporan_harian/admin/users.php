@@ -21,7 +21,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
             $db->beginTransaction();
 
             // Get user info before deletion
-            $userInfo = $db->prepare("SELECT full_name, role FROM users WHERE id = ?");
+            $userInfo = $db->prepare("SELECT username, full_name, role, assigned_class FROM users WHERE id = ?");
             $userInfo->execute([$user_id_to_delete]);
             $user = $userInfo->fetch();
 
@@ -162,6 +162,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
             // Commit transaction
             $db->commit();
 
+            if (!empty($user['username'])) {
+                release_global_username((string)$user['username'], $_SESSION['school_id'] ?? null, (int)$user_id_to_delete);
+            }
+
             if ($deletedReports > 0)
                 $deletedInfo[] = "$deletedReports laporan";
             if ($deletedAttendance > 0)
@@ -201,10 +205,16 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
     $ekstrakurikuler = $_POST['ekstrakurikuler'] ?? [];
 
     if ($user_id_to_edit) {
+        $current_school = $_SESSION['school_id'] ?? null;
+        $reservation = ['reserved_new' => false];
         try {
-            $current_school = $_SESSION['school_id'] ?? null;
-            if (is_username_exists_globally($username, $current_school, (int)$user_id_to_edit)) {
-                $error = "Username '$username' sudah digunakan di sistem (oleh sekolah lain atau superadmin)!";
+            $stmtOldUser = $db->prepare("SELECT username FROM users WHERE id = ?");
+            $stmtOldUser->execute([$user_id_to_edit]);
+            $oldUsername = $stmtOldUser->fetchColumn() ?: null;
+
+            $reservation = reserve_global_username($username, $current_school, (int)$user_id_to_edit);
+            if (!$reservation['ok']) {
+                $error = $reservation['message'];
             } else {
                 $db->beginTransaction();
 
@@ -251,11 +261,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
                 }
 
                 $db->commit();
+                finalize_global_username($username, $current_school, (int)$user_id_to_edit, $oldUsername);
                 $success = "User berhasil diperbarui.";
             }
         } catch (Exception $e) {
             if ($db->inTransaction()) {
                 $db->rollBack();
+            }
+            if (!empty($reservation['reserved_new'])) {
+                release_global_username($username, $current_school, (int)$user_id_to_edit);
             }
             $error = "Gagal memperbarui user: " . $e->getMessage();
         }
@@ -275,8 +289,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
     $ekstrakurikuler = $_POST['ekstrakurikuler'] ?? [];
 
     $current_school = $_SESSION['school_id'] ?? null;
-    if (is_username_exists_globally($username, $current_school)) {
-        $error = "Username '$username' sudah digunakan di sistem (oleh sekolah lain atau superadmin)!";
+    $reservation = reserve_global_username($username, $current_school);
+    if (!$reservation['ok']) {
+        $error = $reservation['message'];
     } else {
         try {
             $db->beginTransaction();
@@ -284,7 +299,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
             $hashed = password_hash($password, PASSWORD_DEFAULT);
             $stmt = $db->prepare("INSERT INTO users (username, password, role, full_name, subject, assigned_class, nip) VALUES (?, ?, ?, ?, ?, ?, ?)");
             $stmt->execute([$username, $hashed, $role, $full_name, $subject, $assigned_class, $nip]);
-            $userId = $db->lastInsertId();
+            $userId = (int)$db->lastInsertId();
 
             if ($role === 'siswa') {
                 $stmtStudent = $db->prepare("INSERT INTO students (name, class_name) VALUES (?, ?)");
@@ -305,9 +320,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
             }
 
             $db->commit();
+            finalize_global_username($username, $current_school, $userId);
             $success = "User berhasil ditambahkan.";
         } catch (Exception $e) {
-            $db->rollBack();
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            if (!empty($reservation['reserved_new'])) {
+                release_global_username($username, $current_school, 0);
+            }
             $error = "Gagal menambahkan user: " . $e->getMessage();
         }
     }
@@ -1211,7 +1232,8 @@ if (!function_exists('tgl_indo')) {
                         
                         <div class="form-group">
                             <label class="form-label">Username</label>
-                            <input type="text" name="username" class="form-control" placeholder="Username untuk login" required>
+                            <input type="text" name="username" id="addUsername" class="form-control" placeholder="Username untuk login" required autocomplete="off">
+                            <small id="addUsernameFeedback" style="display: none; font-size: 0.72rem; margin-top: 0.3rem; font-weight: 600;"></small>
                         </div>
                         
                         <div class="form-group">
@@ -1279,7 +1301,7 @@ if (!function_exists('tgl_indo')) {
                             </select>
                         </div>
 
-                        <button type="submit" class="btn-submit-brand">
+                        <button type="submit" id="addSubmitBtn" class="btn-submit-brand">
                             <i class="fas fa-plus-circle"></i> Tambah Pengguna
                         </button>
                     </form>
@@ -1344,7 +1366,8 @@ if (!function_exists('tgl_indo')) {
 
                 <div class="form-group">
                     <label class="form-label">Username</label>
-                    <input type="text" name="username" id="editUsername" class="form-control" required>
+                    <input type="text" name="username" id="editUsername" class="form-control" required autocomplete="off">
+                    <small id="editUsernameFeedback" style="display: none; font-size: 0.72rem; margin-top: 0.3rem; font-weight: 600;"></small>
                 </div>
 
                 <div class="form-group">
@@ -1412,7 +1435,7 @@ if (!function_exists('tgl_indo')) {
 
                 <div class="modal-buttons">
                     <button type="button" class="btn-cancel" onclick="closeEditModal()">Batal</button>
-                    <button type="submit" class="btn-submit-brand" style="width: auto; padding: 0.5rem 1.25rem; margin-top: 0;">
+                    <button type="submit" id="editSubmitBtn" class="btn-submit-brand" style="width: auto; padding: 0.5rem 1.25rem; margin-top: 0;">
                         Simpan Perubahan
                     </button>
                 </div>
@@ -1421,6 +1444,9 @@ if (!function_exists('tgl_indo')) {
     </div>
 
     <!-- Scripts -->
+    <script>
+        window.CURRENT_SCHOOL_ID = <?= json_encode($_SESSION['school_id'] ?? 'default') ?>;
+    </script>
     <script src="js/admin_sidebar.js"></script>
     <script src="js/admin_users.js"></script>
     <script>

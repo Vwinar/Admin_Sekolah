@@ -10,12 +10,12 @@ if (!file_exists(SUPERADMIN_DB_PATH)) {
 
 $error = '';
 
-// Ambil daftar sekolah aktif untuk selector
+// Ambil daftar semua sekolah terdaftar beserta statusnya
 $schools = [];
 if (file_exists(SUPERADMIN_DB_PATH)) {
     try {
         $sdb   = new PDO('sqlite:' . SUPERADMIN_DB_PATH);
-        $stmt  = $sdb->query("SELECT school_code, school_name, school_level FROM schools WHERE status='active' ORDER BY school_name");
+        $stmt  = $sdb->query("SELECT school_code, school_name, school_level, status FROM schools ORDER BY school_name");
         $schools = $stmt->fetchAll(PDO::FETCH_ASSOC);
     } catch (Exception $e) {}
 }
@@ -63,18 +63,19 @@ foreach ($schools as &$s) {
 }
 unset($s);
 
-// Tentukan school_id aktif dari URL / session / satu-satunya sekolah
-$school_id = trim($_GET['school'] ?? $_SESSION['school_id'] ?? '');
-if ($school_id && $school_id !== 'superadmin' && !preg_match(SCHOOL_ID_PATTERN, $school_id)) {
+// Tentukan school_id opsional dari URL (?school=school_XXX) khusus untuk branding logo/nama
+$school_id = trim($_GET['school'] ?? '');
+if ($school_id && !preg_match(SCHOOL_ID_PATTERN, $school_id)) {
     $school_id = '';
 }
-// Jika hanya ada 1 sekolah terdaftar, pilih otomatis (kecuali mode superadmin)
-if (!$school_id && count($schools) === 1) {
-    $school_id = $schools[0]['school_code'];
+// Jika hanya ada 1 sekolah aktif terdaftar dan URL tidak menyertakan ?school=, tampilkan logonya
+$active_schools = array_values(array_filter($schools, static fn($s) => ($s['status'] ?? 'active') === 'active'));
+if (!$school_id && count($active_schools) === 1) {
+    $school_id = $active_schools[0]['school_code'];
 }
 
-// Info sekolah yang sedang dipilih & logonya
-$selected_school_name = $school_id === 'superadmin' ? 'Superadmin' : '';
+// Info sekolah untuk branding awal (logo & nama)
+$selected_school_name = '';
 $selected_school_logo = '';
 foreach ($schools as $s) {
     if ($s['school_code'] === $school_id) {
@@ -158,7 +159,6 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } else {
     $username    = trim($_POST['username'] ?? '');
     $password    = $_POST['password'] ?? '';
-    $post_school = trim($_POST['school_id'] ?? $school_id);
     $remember_me = !empty($_POST['remember_me']);
 
     if (!$username || !$password) {
@@ -166,129 +166,73 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     } else {
 
         $matching_accounts = [];
+        $blocked_school_match = null;
 
-        // 1. Jika sekolah spesifik atau superadmin dipilih secara langsung via post_school
-        if ($post_school === 'superadmin') {
-            if (file_exists(SUPERADMIN_DB_PATH)) {
-                try {
-                    $sdb  = new PDO('sqlite:' . SUPERADMIN_DB_PATH);
-                    $stmt = $sdb->prepare("SELECT * FROM superadmins WHERE LOWER(username) = LOWER(?)");
-                    $stmt->execute([$username]);
-                    $sa_list = $stmt->fetchAll(PDO::FETCH_ASSOC);
-                    foreach ($sa_list as $sa) {
-                        if ($sa && password_verify($password, $sa['password'])) {
-                            session_regenerate_id(true);
-                            $_SESSION['superadmin_id']       = $sa['id'];
-                            $_SESSION['superadmin_username']  = $sa['username'];
-                            $_SESSION['superadmin_name']      = $sa['full_name'] ?? $sa['username'];
-
-                            if ($remember_me) {
-                                create_remember_cookie($sa['id'], 'superadmin');
-                            }
-
-                            $sdb->prepare("INSERT INTO school_activity_log (school_id, action, details, ip_address) VALUES (NULL, 'superadmin_login', ?, ?)")
-                                ->execute(["Login superadmin: $username", $_SERVER['REMOTE_ADDR'] ?? '']);
-
-                            header('Location: ' . app_url('superadmin/dashboard.php'));
-                            exit;
-                        }
+        // Pemindaian otomatis seluruh DB (Superadmin + Semua Tenant + Default) berdasarkan username
+        if (file_exists(SUPERADMIN_DB_PATH)) {
+            try {
+                $sdb  = new PDO('sqlite:' . SUPERADMIN_DB_PATH);
+                $stmt = $sdb->prepare("SELECT * FROM superadmins WHERE LOWER(username) = LOWER(?)");
+                $stmt->execute([$username]);
+                $sa_list = $stmt->fetchAll(PDO::FETCH_ASSOC);
+                foreach ($sa_list as $sa) {
+                    if ($sa && password_verify($password, $sa['password'])) {
+                        $matching_accounts[] = [
+                            'type'        => 'superadmin',
+                            'school_code' => 'superadmin',
+                            'school_name' => 'Platform Superadmin',
+                            'role'        => 'superadmin',
+                            'full_name'   => $sa['full_name'] ?? $sa['username'],
+                            'user'        => $sa
+                        ];
                     }
-                } catch (Exception $e) {}
-            }
-        } elseif ($post_school && preg_match(SCHOOL_ID_PATTERN, $post_school)) {
-            // Sekolah spesifik dipilih — pastikan sekolah aktif
-            if (validate_school_access($post_school)) {
-                $db_path = get_school_db_path($post_school, 'laporan');
-                if (file_exists($db_path)) {
-                    try {
-                        $udb  = new PDO('sqlite:' . $db_path);
-                        $udb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-                        $stmt = $udb->prepare("SELECT * FROM users WHERE LOWER(username) = LOWER(?)");
-                        $stmt->execute([$username]);
-                        $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-                        foreach ($users as $user) {
-                            if ($user && password_verify($password, $user['password'])) {
-                                session_regenerate_id(true);
-                                $_SESSION['user_id']        = $user['id'];
-                                $_SESSION['role']           = $user['role'];
-                                $_SESSION['full_name']      = $user['full_name'];
-                                $_SESSION['photo']          = $user['profile_photo'] ?? '';
-                                $_SESSION['assigned_class'] = $user['assigned_class'] ?? '';
-                                $_SESSION['school_id']      = $post_school;
-
-                                if ($remember_me) {
-                                    create_remember_cookie($user['id'], 'tenant', $post_school);
-                                }
-
-                                switch ($user['role']) {
-                                    case 'admin': redirect(app_url('laporan_harian/admin/dashboard_admin.php'));
-                                    case 'guru':  redirect(app_url('laporan_harian/guru/dashboard_guru.php'));
-                                    case 'siswa': redirect(app_url('linum/siswa/dashboard.php'));
-                                    default:      redirect(app_url('laporan_harian/guru/dashboard_guru.php'));
-                                }
-                            }
-                        }
-                    } catch (Exception $e) {}
                 }
-            }
-        } else {
-            // Pemindaian otomatis seluruh DB (Superadmin + Semua Tenant)
-            if (file_exists(SUPERADMIN_DB_PATH)) {
-                try {
-                    $sdb  = new PDO('sqlite:' . SUPERADMIN_DB_PATH);
-                    $stmt = $sdb->prepare("SELECT * FROM superadmins WHERE LOWER(username) = LOWER(?)");
-                    $stmt->execute([$username]);
-                    $sa_list = $stmt->fetchAll(PDO::FETCH_ASSOC);
-                    foreach ($sa_list as $sa) {
-                        if ($sa && password_verify($password, $sa['password'])) {
-                            $matching_accounts[] = [
-                                'type'        => 'superadmin',
-                                'school_code' => 'superadmin',
-                                'school_name' => 'Platform Superadmin',
-                                'role'        => 'superadmin',
-                                'full_name'   => $sa['full_name'] ?? $sa['username'],
-                                'user'        => $sa
+            } catch (Exception $e) {}
+        }
+
+        $schools_map = [];
+        $schools_status_map = [];
+        foreach ($schools as $s) {
+            $schools_map[$s['school_code']] = $s['school_name'];
+            $schools_status_map[$s['school_code']] = $s['status'] ?? 'active';
+        }
+        $schools_to_check = array_keys($schools_map);
+        if (!in_array('default', $schools_to_check)) {
+            $schools_to_check[] = 'default';
+        }
+
+        foreach ($schools_to_check as $sc) {
+            $db_path = get_school_db_path($sc, 'laporan');
+            if (!file_exists($db_path)) continue;
+
+            try {
+                $udb  = new PDO('sqlite:' . $db_path);
+                $udb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+                $stmt = $udb->prepare("SELECT * FROM users WHERE LOWER(username) = LOWER(?)");
+                $stmt->execute([$username]);
+                $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+                foreach ($users as $user) {
+                    if ($user && password_verify($password, $user['password'])) {
+                        $scStatus = $schools_status_map[$sc] ?? 'active';
+                        if ($sc !== 'default' && $scStatus !== 'active') {
+                            $blocked_school_match = [
+                                'school_name' => $schools_map[$sc] ?? $sc,
+                                'status'      => $scStatus,
                             ];
+                            continue;
                         }
+                        $matching_accounts[] = [
+                            'type'        => 'tenant',
+                            'school_code' => $sc,
+                            'school_name' => $schools_map[$sc] ?? ($sc === 'default' ? 'Sekolah Utama' : $sc),
+                            'role'        => $user['role'],
+                            'full_name'   => $user['full_name'],
+                            'user'        => $user
+                        ];
                     }
-                } catch (Exception $e) {}
-            }
-
-            $schools_map = [];
-            foreach ($schools as $s) {
-                $schools_map[$s['school_code']] = $s['school_name'];
-            }
-            $schools_to_check = array_keys($schools_map);
-            if (!in_array('default', $schools_to_check)) {
-                $schools_to_check[] = 'default';
-            }
-
-            foreach ($schools_to_check as $sc) {
-                $db_path = get_school_db_path($sc, 'laporan');
-                if (!file_exists($db_path)) continue;
-
-                try {
-                    $udb  = new PDO('sqlite:' . $db_path);
-                    $udb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-                    $stmt = $udb->prepare("SELECT * FROM users WHERE LOWER(username) = LOWER(?)");
-                    $stmt->execute([$username]);
-                    $users = $stmt->fetchAll(PDO::FETCH_ASSOC);
-
-                    foreach ($users as $user) {
-                        if ($user && password_verify($password, $user['password'])) {
-                            $matching_accounts[] = [
-                                'type'        => 'tenant',
-                                'school_code' => $sc,
-                                'school_name' => $schools_map[$sc] ?? ($sc === 'default' ? 'Sekolah Utama' : $sc),
-                                'role'        => $user['role'],
-                                'full_name'   => $user['full_name'],
-                                'user'        => $user
-                            ];
-                        }
-                    }
-                } catch (Exception $e) {}
-            }
+                }
+            } catch (Exception $e) {}
         }
 
         if (count($matching_accounts) === 1) {
@@ -337,6 +281,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 'remember' => $remember_me,
                 'expires'  => time() + 300,
             ];
+        } elseif ($blocked_school_match !== null) {
+            $statusLabel = ($blocked_school_match['status'] === 'suspended') ? 'ditangguhkan' : 'dinonaktifkan';
+            $error = 'Akses untuk sekolah ' . $blocked_school_match['school_name'] . ' sedang ' . $statusLabel . '. Silakan hubungi Superadmin.';
         } else {
             $error = 'Username atau password salah.';
         }
@@ -852,7 +799,7 @@ if (empty($multiple_accounts_found)) {
             padding: 12px 14px 12px 42px;
             background: var(--input-bg);
             border: 1.5px solid var(--input-border);
-            border-radius: 11px;
+            border-radius: 6px;
             color: var(--text);
             font-family: inherit;
             font-size: 14px;
@@ -936,57 +883,105 @@ if (empty($multiple_accounts_found)) {
             background: var(--primary-subtle);
             border: 1px solid var(--primary-border);
             padding: 2px 8px;
-            border-radius: 12px;
+            border-radius: 6px;
             font-weight: 600;
             display: inline-flex;
             align-items: center;
             gap: 4px;
         }
 
-        /* Submit button */
-        .btn-login {
-            width: 100%;
-            height: 48px;
-            padding: 0 20px;
-            border: none;
-            border-radius: 11px;
-            background: linear-gradient(180deg, #4f46e5 0%, #4338ca 100%);
-            color: #ffffff;
-            font-family: inherit;
-            font-size: 15px;
-            font-weight: 700;
-            letter-spacing: -0.2px;
-            cursor: pointer;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        /* Action buttons row (kiri-kanan di desktop & HP) */
+        .login-actions {
             display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 10px;
+            width: 100%;
+        }
+
+        /* Secondary soft button (Beranda) */
+        .btn-back {
+            flex: 0 0 auto;
+            height: 46px;
+            padding: 0 16px;
+            border: 1.5px solid var(--border);
+            border-radius: 6px;
+            background: var(--surface-subtle);
+            color: var(--text-secondary);
+            font-family: inherit;
+            font-size: 13.5px;
+            font-weight: 600;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 9px;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 4px 14px rgba(67, 56, 202, 0.25);
+            gap: 7px;
+            white-space: nowrap;
+        }
+        .btn-back:hover {
+            background: var(--surface-hover);
+            border-color: var(--border-hover);
+            color: var(--text);
+        }
+
+        /* Primary soft button with border (Masuk untuk Absen) */
+        .btn-login {
+            flex: 1;
+            min-width: 0;
+            height: 46px;
+            padding: 0 16px;
+            border: 1.5px solid var(--primary-border);
+            border-radius: 6px;
+            background: var(--primary-subtle);
+            color: var(--primary);
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 700;
+            letter-spacing: -0.1px;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            white-space: nowrap;
+            box-shadow: none;
         }
         .btn-login:hover {
-            background: linear-gradient(180deg, #4338ca 0%, #3730a3 100%);
-            transform: translateY(-1px);
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05), 0 6px 20px rgba(67, 56, 202, 0.35);
+            background: #e0e7ff;
+            border-color: var(--primary);
+            color: var(--primary-hover);
         }
         .btn-login:active {
             transform: translateY(0);
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
         }
         .btn-login:disabled {
             opacity: 0.65;
             transform: none;
             cursor: not-allowed;
-            box-shadow: none;
         }
 
         html[data-theme="dark"] .btn-login {
-            background: linear-gradient(180deg, #6366f1 0%, #4f46e5 100%);
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 4px 14px rgba(99, 102, 241, 0.3);
+            background: rgba(99, 102, 241, 0.16);
+            border-color: rgba(129, 140, 248, 0.45);
+            color: #c7d2fe;
         }
         html[data-theme="dark"] .btn-login:hover {
-            background: linear-gradient(180deg, #4f46e5 0%, #4338ca 100%);
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2), 0 6px 20px rgba(99, 102, 241, 0.4);
+            background: rgba(99, 102, 241, 0.26);
+            border-color: #818cf8;
+            color: #e0e7ff;
+        }
+        html[data-theme="dark"] .btn-back {
+            background: rgba(255, 255, 255, 0.04);
+            border-color: rgba(255, 255, 255, 0.12);
+            color: var(--text-secondary);
+        }
+        html[data-theme="dark"] .btn-back:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.2);
+            color: #f8fafc;
         }
 
         /* Alert error */
@@ -998,7 +993,7 @@ if (empty($multiple_accounts_found)) {
             margin-bottom: 20px;
             background: #fef2f2;
             border: 1px solid #fecaca;
-            border-radius: 10px;
+            border-radius: 6px;
             font-size: 13px;
             color: #b91c1c;
         }
@@ -1051,20 +1046,45 @@ if (empty($multiple_accounts_found)) {
 
         .spinner {
             display: inline-block;
-            width: 16px;
-            height: 16px;
-            border: 2px solid rgba(255,255,255,0.3);
-            border-top-color: white;
+            width: 15px;
+            height: 15px;
+            border: 2px solid rgba(67, 56, 202, 0.25);
+            border-top-color: var(--primary);
             border-radius: 50%;
             animation: spin 0.6s linear infinite;
         }
         @keyframes spin { to { transform: rotate(360deg); } }
 
-        /* Hidden input */
-        /* Hidden input */
-        #schoolIdInput { display: none; }
         .mobile-logo-wrap { display: none; }
         .mobile-trust-badge { display: none; }
+        .mobile-footer-note { display: none; }
+
+        .detected-school-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 10px;
+            padding: 5px 12px;
+            border-radius: 6px;
+            background: var(--primary-subtle);
+            border: 1px solid var(--primary-border);
+            color: var(--primary);
+            font-size: 12px;
+            font-weight: 700;
+            max-width: 100%;
+            transition: opacity 0.2s ease, transform 0.2s ease;
+        }
+        .detected-school-pill.hidden {
+            display: none;
+        }
+        .detected-school-pill span {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .mobile-login-card {
+            width: 100%;
+        }
 
         .brand-overline {
             font-size: 11.5px;
@@ -1110,28 +1130,48 @@ if (empty($multiple_accounts_found)) {
                 display: none !important;
             }
 
-            /* Panel Kanan Layar Penuh dengan background transparan agar gelombang pastel terlihat */
+            /* Panel Kanan Terpusat Secara Vertikal agar Proporsional di HP */
             .right-panel {
                 width: 100%;
                 min-height: 100vh;
                 min-height: 100dvh;
-                padding: 40px 24px 36px;
+                padding: 24px 18px;
                 background: transparent;
                 display: flex;
                 flex-direction: column;
-                justify-content: flex-start;
+                justify-content: center;
                 align-items: center;
                 box-sizing: border-box;
             }
 
             .login-box {
                 width: 100%;
-                max-width: 390px;
-                background: transparent;
-                border: none;
-                border-radius: 0;
-                box-shadow: none;
+                max-width: 400px;
                 padding: 0;
+            }
+
+            .mobile-login-card {
+                background: rgba(255, 255, 255, 0.96);
+                border: 1px solid rgba(226, 232, 240, 0.9);
+                border-radius: 8px;
+                box-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.09), 0 4px 12px -4px rgba(15, 23, 42, 0.04);
+                padding: 26px 20px 22px;
+                backdrop-filter: blur(8px);
+            }
+
+            html[data-theme="dark"] .mobile-login-card {
+                background: rgba(15, 23, 42, 0.94);
+                border-color: rgba(255, 255, 255, 0.1);
+                box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+            }
+
+            .mobile-footer-note {
+                display: block;
+                text-align: center;
+                margin-top: 18px;
+                font-size: 11.5px;
+                color: var(--text-muted);
+                font-weight: 500;
             }
 
             .mobile-logo-wrap {
@@ -1142,15 +1182,15 @@ if (empty($multiple_accounts_found)) {
             }
 
             .mobile-logo {
-                width: 68px;
-                height: 68px;
+                width: 66px;
+                height: 66px;
                 background: #ffffff;
-                border: 1px solid rgba(226, 232, 240, 0.8);
-                border-radius: 20px;
+                border: 1px solid rgba(226, 232, 240, 0.9);
+                border-radius: 8px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                box-shadow: 0 8px 24px -4px rgba(15, 23, 42, 0.08);
+                box-shadow: 0 4px 14px -4px rgba(15, 23, 42, 0.08);
                 padding: 10px;
                 overflow: hidden;
             }
@@ -1228,11 +1268,11 @@ if (empty($multiple_accounts_found)) {
             .form-input {
                 background: #ffffff;
                 border: 1.5px solid var(--border);
-                height: 50px;
-                padding: 12px 14px 12px 42px;
-                font-size: 14.5px;
-                border-radius: 14px;
-                box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+                height: 46px;
+                padding: 10px 14px 10px 40px;
+                font-size: 14px;
+                border-radius: 6px;
+                box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
             }
             .input-icon {
                 font-size: 14px;
@@ -1261,39 +1301,40 @@ if (empty($multiple_accounts_found)) {
                 gap: 8px;
             }
             .remember-checkbox {
-                width: 18px;
-                height: 18px;
-                border-radius: 6px;
+                width: 17px;
+                height: 17px;
+                border-radius: 4px;
             }
             .remember-badge {
                 font-size: 11px;
                 padding: 3px 9px;
-                border-radius: 12px;
+                border-radius: 6px;
+            }
+
+            .login-actions {
+                flex-direction: row;
+                gap: 8px;
+            }
+
+            .btn-back {
+                height: 46px;
+                padding: 0 14px;
+                font-size: 13.5px;
+                border-radius: 6px;
             }
 
             .btn-login {
-                height: 50px;
-                padding: 12px;
-                font-size: 15px;
+                height: 46px;
+                padding: 0 14px;
+                font-size: 14px;
                 font-weight: 700;
-                border-radius: 14px;
-                margin-bottom: 12px;
-                background: var(--primary);
-                box-shadow: 0 4px 14px rgba(67, 56, 202, 0.28);
+                border-radius: 6px;
+                margin-bottom: 0;
             }
 
             /* HILANGKAN ELEMEN CHIP ROLE DI HP SESUAI INSTRUKSI KOTAK MERAH */
             .role-hint {
                 display: none !important;
-            }
-
-            .back-link {
-                margin-top: 14px;
-                justify-content: center;
-                display: flex;
-                font-size: 13px;
-                font-weight: 600;
-                color: var(--text-secondary);
             }
 
             .mobile-trust-badge {
@@ -1363,6 +1404,7 @@ if (empty($multiple_accounts_found)) {
 <!-- === RIGHT PANEL === -->
 <div class="right-panel">
     <div class="login-box">
+      <div class="mobile-login-card">
 
         <div class="login-header">
             <div class="mobile-logo-wrap" id="mobileLogoWrap">
@@ -1376,7 +1418,11 @@ if (empty($multiple_accounts_found)) {
             </div>
             <div class="brand-overline">SISTEM ABSENSI</div>
             <h2>Selamat Datang</h2>
-            <p>Silakan login untuk melakukan absensi harian</p>
+            <p>Masuk dengan username &amp; password Anda</p>
+            <div class="detected-school-pill <?= $selected_school_name ? '' : 'hidden' ?>" id="detectedSchoolPill">
+                <i class="fas fa-school"></i>
+                <span id="detectedSchoolName"><?= htmlspecialchars($selected_school_name) ?></span>
+            </div>
         </div>
 
         <?php if ($error): ?>
@@ -1432,78 +1478,6 @@ if (empty($multiple_accounts_found)) {
 
         <form method="POST" id="loginForm" autocomplete="on" style="<?= !empty($multiple_accounts_found) ? 'display:none;' : '' ?>">
             <?= csrf_field() ?>
-            <input type="hidden" name="school_id" id="schoolIdInput" value="<?= htmlspecialchars($school_id) ?>">
-
-            <!-- School Selector (tampil jika lebih dari 1 sekolah) -->
-            <?php if (count($schools) > 1): ?>
-            <div class="school-selector-wrap">
-                <span class="school-selector-label"><i class="fas fa-building-columns"></i> &nbsp;Deteksi Sekolah (Otomatis)</span>
-                <div class="school-selector-box" id="schoolSelectorBox" onclick="toggleSchoolDropdown()">
-                    <div class="school-avatar-sm" id="selectorAvatar" style="<?= $selected_school_logo ? 'padding:2px;' : '' ?>">
-                        <?php if ($selected_school_logo): ?>
-                            <img src="<?= htmlspecialchars($selected_school_logo) ?>" alt="Logo" style="width:100%;height:100%;object-fit:contain;border-radius:8px;">
-                        <?php else: ?>
-                            <?= $school_id ? strtoupper(substr($selected_school_name ?: '?', 0, 1)) : '<i class="fas fa-building-columns" style="font-size:13px;"></i>' ?>
-                        <?php endif; ?>
-                    </div>
-                    <div>
-                        <div class="school-selector-name" id="selectorName">
-                            <?= $school_id ? htmlspecialchars($selected_school_name) : 'Otomatis mendeteksi sekolah...' ?>
-                        </div>
-                        <div class="school-selector-sub" id="selectorCode">
-                            <?= $school_id ? htmlspecialchars($school_id) : 'Cukup isi Username & Password di bawah' ?>
-                        </div>
-                    </div>
-                    <i class="fas fa-chevron-down school-selector-chevron" id="selectorChevron"></i>
-
-                    <div class="school-dropdown" id="schoolDropdown">
-                        <?php foreach ($schools as $s): ?>
-                        <div class="school-option <?= $s['school_code'] === $school_id ? 'selected' : '' ?>"
-                             onclick="selectSchool('<?= htmlspecialchars($s['school_code']) ?>','<?= htmlspecialchars(addslashes($s['school_name'])) ?>','<?= htmlspecialchars(addslashes($s['logo_url'])) ?>', event)">
-                            <div class="school-avatar-sm" style="width:30px;height:30px;font-size:12px;overflow:hidden;padding:2px;">
-                                <?php if (!empty($s['logo_url'])): ?>
-                                    <img src="<?= htmlspecialchars($s['logo_url']) ?>" alt="Logo" style="width:100%;height:100%;object-fit:contain;border-radius:6px;">
-                                <?php else: ?>
-                                    <?= strtoupper(substr($s['school_name'], 0, 1)) ?>
-                                <?php endif; ?>
-                            </div>
-                            <div>
-                                <div class="school-option-name"><?= htmlspecialchars($s['school_name']) ?></div>
-                                <div class="school-option-code"><?= htmlspecialchars($s['school_level'] ?? '') ?> · <?= htmlspecialchars($s['school_code']) ?></div>
-                            </div>
-                            <i class="fas fa-check school-option-check"></i>
-                        </div>
-                        <?php endforeach; ?>
-                        <div class="school-option <?= $school_id === 'superadmin' ? 'selected' : '' ?>" onclick="selectSchool('superadmin','Superadmin','', event)">
-                            <div style="width:30px;height:30px;background:var(--surface-subtle);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;color:var(--text-muted);">
-                                <i class="fas fa-user-shield"></i>
-                            </div>
-                            <div>
-                                <div class="school-option-name">Superadmin</div>
-                                <div class="school-option-code">Akun platform keseluruhan</div>
-                            </div>
-                            <i class="fas fa-check school-option-check"></i>
-                        </div>
-                    </div>
-                </div>
-            </div>
-            <?php elseif ($school_id): ?>
-            <!-- Satu sekolah — info banner -->
-            <div style="display:flex;align-items:center;gap:12px;padding:11px 14px;background:var(--surface-subtle);border:1px solid var(--border);border-radius:10px;margin-bottom:18px;">
-                <div class="school-avatar-sm" style="<?= $selected_school_logo ? 'padding:2px;' : '' ?>">
-                    <?php if ($selected_school_logo): ?>
-                        <img src="<?= htmlspecialchars($selected_school_logo) ?>" alt="Logo" style="width:100%;height:100%;object-fit:contain;border-radius:8px;">
-                    <?php else: ?>
-                        <?= strtoupper(substr($selected_school_name ?: '?', 0, 1)) ?>
-                    <?php endif; ?>
-                </div>
-                <div>
-                    <div style="font-size:13px;font-weight:700;color:var(--text);"><?= htmlspecialchars($selected_school_name) ?></div>
-                    <div style="font-size:11px;color:var(--text-muted);"><?= htmlspecialchars($school_id) ?></div>
-                </div>
-                <a href="login.php" style="margin-left:auto;font-size:12px;color:var(--text-muted);text-decoration:none;"><i class="fas fa-xmark"></i></a>
-            </div>
-            <?php endif; ?>
 
             <!-- Username -->
             <div class="form-group">
@@ -1540,10 +1514,15 @@ if (empty($multiple_accounts_found)) {
                 <span class="remember-badge"><i class="fas fa-shield-halved"></i> 30 Hari</span>
             </div>
 
-            <!-- Submit -->
-            <button type="submit" class="btn-login" id="loginBtn">
-                <i class="fas fa-arrow-right"></i> Masuk untuk Absen
-            </button>
+            <!-- Action Buttons (Kiri-Kanan: Beranda & Masuk untuk Absen) -->
+            <div class="login-actions">
+                <a href="index.php" class="btn-back">
+                    <i class="fas fa-arrow-left"></i> Beranda
+                </a>
+                <button type="submit" class="btn-login" id="loginBtn">
+                    <i class="fas fa-arrow-right"></i> Masuk untuk Absen
+                </button>
+            </div>
         </form>
 
         <!-- Role hint (Desktop Only) -->
@@ -1554,10 +1533,8 @@ if (empty($multiple_accounts_found)) {
             <span class="role-chip"><i class="fas fa-chalkboard-teacher"></i> Guru</span>
             <span class="role-chip"><i class="fas fa-graduation-cap"></i> Siswa</span>
         </div>
-
-        <a href="index.php" class="back-link">
-            <i class="fas fa-arrow-left"></i> Kembali ke Beranda
-        </a>
+      </div>
+      <div class="mobile-footer-note">Eduvay · Portal Absensi &amp; Manajemen Sekolah</div>
     </div>
 </div>
 
@@ -1607,96 +1584,104 @@ function togglePassword() {
     }
 }
 
-// School dropdown
-function toggleSchoolDropdown() {
-    const box = document.getElementById('schoolSelectorBox');
-    const dd  = document.getElementById('schoolDropdown');
-    const isOpen = dd.classList.contains('open');
-    dd.classList.toggle('open', !isOpen);
-    box.classList.toggle('open', !isOpen);
-}
+// Dynamic School Branding (Logo & Nama Sekolah otomatis sesuai username)
+const INITIAL_BRANDING = {
+    school_name: <?= json_encode($selected_school_name) ?>,
+    logo_url: <?= json_encode($selected_school_logo) ?>
+};
+const BRANDING_STORAGE_KEY = 'eduvay_last_school_branding';
 
-function selectSchool(code, name, logoUrl, evt) {
-    document.getElementById('schoolIdInput').value = code;
-    document.getElementById('selectorName').textContent = name || 'Superadmin';
-    document.getElementById('selectorCode').textContent = code || 'Akun platform keseluruhan';
-
-    // Update avatar di selector box
-    const avatarEl = document.getElementById('selectorAvatar');
-    if (avatarEl) {
-        avatarEl.textContent = '';
-        if (logoUrl) {
-            const img = document.createElement('img');
-            img.src = logoUrl;
-            img.alt = 'Logo';
-            img.style.cssText = 'width:100%;height:100%;object-fit:contain;border-radius:8px;';
-            avatarEl.appendChild(img);
-            avatarEl.style.padding = '2px';
-        } else if (name) {
-            avatarEl.textContent = name.charAt(0).toUpperCase();
-            avatarEl.style.padding = '';
-        } else {
-            avatarEl.innerHTML = '<i class="fas fa-building-columns" style="font-size:13px;"></i>';
-            avatarEl.style.padding = '';
-        }
-    }
-
-    // Update Hero Logo di panel kiri (desktop)
+function applySchoolBranding(schoolName, logoUrl, saveToCache) {
     const heroLogo = document.getElementById('heroLogo');
-    if (heroLogo) {
-        heroLogo.textContent = '';
-        if (logoUrl) {
-            const img = document.createElement('img');
-            img.id = 'heroLogoImg';
-            img.src = logoUrl;
-            img.alt = 'Logo Sekolah';
-            img.className = 'hero-logo-img';
-            heroLogo.appendChild(img);
-            heroLogo.classList.add('has-image');
-        } else {
-            heroLogo.innerHTML = '<i class="fas fa-graduation-cap" style="font-size:26px;color:var(--primary);"></i>';
-            heroLogo.classList.remove('has-image');
-        }
-    }
-
-    // Update Hero Logo di card mobile
     const mobileHeroLogo = document.getElementById('mobileHeroLogo');
-    if (mobileHeroLogo) {
-        mobileHeroLogo.textContent = '';
+    const pill = document.getElementById('detectedSchoolPill');
+    const pillName = document.getElementById('detectedSchoolName');
+
+    [heroLogo, mobileHeroLogo].forEach((el, idx) => {
+        if (!el) return;
+        el.textContent = '';
         if (logoUrl) {
             const img = document.createElement('img');
-            img.id = 'mobileHeroLogoImg';
             img.src = logoUrl;
-            img.alt = 'Logo Sekolah';
+            img.alt = schoolName ? ('Logo ' + schoolName) : 'Logo Sekolah';
             img.className = 'hero-logo-img';
-            mobileHeroLogo.appendChild(img);
-            mobileHeroLogo.classList.add('has-image');
+            el.appendChild(img);
+            el.classList.add('has-image');
         } else {
-            mobileHeroLogo.innerHTML = '<i class="fas fa-graduation-cap" style="font-size:24px;color:var(--primary);"></i>';
-            mobileHeroLogo.classList.remove('has-image');
+            const iconSize = idx === 0 ? '26px' : '24px';
+            el.innerHTML = '<i class="fas fa-graduation-cap" style="font-size:' + iconSize + ';color:var(--primary);"></i>';
+            el.classList.remove('has-image');
+        }
+    });
+
+    if (pill && pillName) {
+        if (schoolName) {
+            pillName.textContent = schoolName;
+            pill.classList.remove('hidden');
+        } else {
+            pillName.textContent = '';
+            pill.classList.add('hidden');
         }
     }
 
-    // Update status selected pada daftar dropdown
-    document.querySelectorAll('.school-option').forEach(el => el.classList.remove('selected'));
-    const targetEl = evt ? evt.currentTarget : (window.event ? window.event.currentTarget : null);
-    if (targetEl) {
-        targetEl.classList.add('selected');
+    if (saveToCache && (schoolName || logoUrl)) {
+        try {
+            localStorage.setItem(BRANDING_STORAGE_KEY, JSON.stringify({
+                school_name: schoolName || '',
+                logo_url: logoUrl || ''
+            }));
+        } catch (e) {}
     }
-
-    // Tutup dropdown
-    document.getElementById('schoolDropdown')?.classList.remove('open');
-    document.getElementById('schoolSelectorBox')?.classList.remove('open');
 }
 
-// Close dropdown on outside click
-document.addEventListener('click', function(e) {
-    const box = document.getElementById('schoolSelectorBox');
-    if (box && !box.contains(e.target)) {
-        document.getElementById('schoolDropdown')?.classList.remove('open');
-        box.classList.remove('open');
+// Pulihkan branding sekolah terakhir dari localStorage (non-sensitif) jika URL tidak menentukan ?school=
+let defaultBranding = { ...INITIAL_BRANDING };
+if (!defaultBranding.school_name && !defaultBranding.logo_url) {
+    try {
+        const cached = JSON.parse(localStorage.getItem(BRANDING_STORAGE_KEY) || 'null');
+        if (cached && (cached.school_name || cached.logo_url)) {
+            defaultBranding = cached;
+            applySchoolBranding(cached.school_name, cached.logo_url, false);
+        }
+    } catch (e) {}
+}
+
+// Lookup otomatis saat mengetik username (debounced 400ms)
+(function initDynamicSchoolBranding() {
+    const usernameInput = document.getElementById('username');
+    if (!usernameInput) return;
+
+    let timer = null;
+    let reqSeq = 0;
+
+    function lookupBranding() {
+        const val = usernameInput.value.trim();
+        clearTimeout(timer);
+        if (val.length < 2) {
+            applySchoolBranding(defaultBranding.school_name, defaultBranding.logo_url, false);
+            return;
+        }
+        const curSeq = ++reqSeq;
+        timer = setTimeout(() => {
+            fetch('api/lookup_school_branding.php?username=' + encodeURIComponent(val), { credentials: 'same-origin' })
+                .then(res => res.ok ? res.json() : { found: false })
+                .then(data => {
+                    if (curSeq !== reqSeq) return;
+                    if (data && data.found) {
+                        applySchoolBranding(data.school_name || '', data.logo_url || '', true);
+                    } else {
+                        applySchoolBranding(defaultBranding.school_name, defaultBranding.logo_url, false);
+                    }
+                })
+                .catch(() => {});
+        }, 400);
     }
-});
+
+    usernameInput.addEventListener('input', lookupBranding);
+    if (usernameInput.value.trim().length >= 2) {
+        lookupBranding();
+    }
+})();
 
 // Loading state on submit
 document.getElementById('loginForm').addEventListener('submit', function() {

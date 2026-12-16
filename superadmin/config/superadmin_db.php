@@ -54,6 +54,14 @@ try {
         FOREIGN KEY(school_id) REFERENCES schools(id)
     )");
 
+    // Tabel registry username global (anti duplikat & anti race-condition lintas-tenant)
+    $sadb->exec("CREATE TABLE IF NOT EXISTS global_usernames (
+        username TEXT PRIMARY KEY NOT NULL,
+        school_code TEXT NOT NULL,
+        user_id INTEGER NOT NULL DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )");
+
     // Tambahkan kolom jika belum ada (migration safety)
     $cols = $sadb->query("PRAGMA table_info(schools)")->fetchAll(PDO::FETCH_COLUMN, 1);
     if (!in_array('school_level', $cols)) {

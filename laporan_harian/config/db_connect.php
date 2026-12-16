@@ -10,7 +10,8 @@ if (session_status() === PHP_SESSION_NONE) {
 }
 $_tenant_school_id = $_SESSION['school_id'] ?? null;
 
-if ($_tenant_school_id && $_tenant_school_id !== 'default' && preg_match('/^school_\d{3,6}$/', $_tenant_school_id)) {
+$is_saas_tenant = ($_tenant_school_id && $_tenant_school_id !== 'default' && preg_match('/^school_\d{3,6}$/', $_tenant_school_id));
+if ($is_saas_tenant) {
     $db_file = __DIR__ . '/../../saas_data/' . $_tenant_school_id . '/laporan.db';
 } else {
     $db_file = __DIR__ . '/../database/laporan.db'; // fallback instalasi lama / default
@@ -74,14 +75,14 @@ try {
     )";
     $db->exec($queryReports);
 
-    // Seed initial users (check first if they exist)
-    // Changed to check by USERNAME instead of ROLE to prevent auto-recreation of deleted users
-    // Only auto-create admin 'vaywinar' - demo users 'guru' and 'siswa' removed
-    $adminCheck = $db->query("SELECT COUNT(*) FROM users WHERE username = 'vaywinar'")->fetchColumn();
-    if ($adminCheck == 0) {
-        $passAdmin = password_hash('admin123', PASSWORD_DEFAULT);
-        $db->prepare("INSERT INTO users (username, password, role, full_name) VALUES (?, ?, ?, ?)")
-            ->execute(['vaywinar', $passAdmin, 'admin', 'Kepala Sekolah']);
+    // Seed initial admin ONLY in legacy single-tenant fallback mode (never auto-seed in SaaS tenant DBs)
+    if (!$is_saas_tenant) {
+        $adminCheck = $db->query("SELECT COUNT(*) FROM users WHERE username = 'vaywinar'")->fetchColumn();
+        if ($adminCheck == 0) {
+            $passAdmin = password_hash('admin123', PASSWORD_DEFAULT);
+            $db->prepare("INSERT INTO users (username, password, role, full_name) VALUES (?, ?, ?, ?)")
+                ->execute(['vaywinar', $passAdmin, 'admin', 'Kepala Sekolah']);
+        }
     }
 
     // Demo users (guru 'Budi Santoso' and siswa 'Ahmad Dhani') removed from auto-seeding

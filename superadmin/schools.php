@@ -43,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $sadb->prepare("DELETE FROM school_activity_log WHERE school_id = ?")->execute([$school_id]);
             $sadb->prepare("DELETE FROM schools WHERE id = ?")->execute([$school_id]);
+            release_school_global_usernames($row['school_code']);
             $flash_success = "Sekolah '" . htmlspecialchars($row['school_name']) . "' dan semua datanya berhasil dihapus.";
         }
     }

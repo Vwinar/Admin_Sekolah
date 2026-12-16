@@ -117,6 +117,40 @@ function create_remember_cookie($userId, string $userType = 'tenant', ?string $s
 }
 
 /**
+ * Putar validator token & perpanjang masa aktif cookie (sliding expiration 30 hari)
+ * setiap kali sesi dipulihkan dari Remember Me agar pengguna aktif harian tetap login dengan aman.
+ */
+function rotate_remember_cookie(PDO $db, int $tokenId, string $selector, int $days = REMEMBER_COOKIE_DAYS): void
+{
+    try {
+        $newValidator   = bin2hex(random_bytes(32));
+        $newTokenHash   = hash('sha256', $newValidator);
+        $newExpiresTs   = time() + ($days * 86400);
+        $newExpiresStr  = gmdate('Y-m-d H:i:s', $newExpiresTs);
+
+        $stmt = $db->prepare("UPDATE remember_tokens SET token_hash = ?, expires_at = ? WHERE id = ?");
+        $stmt->execute([$newTokenHash, $newExpiresStr, $tokenId]);
+
+        $cookieValue = $selector . ':' . $newValidator;
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
+
+        if (!headers_sent()) {
+            setcookie(REMEMBER_COOKIE_NAME, $cookieValue, [
+                'expires'  => $newExpiresTs,
+                'path'     => '/',
+                'domain'   => '',
+                'secure'   => $isHttps,
+                'httponly' => true,
+                'samesite' => 'Lax'
+            ]);
+        }
+        $_COOKIE[REMEMBER_COOKIE_NAME] = $cookieValue;
+    } catch (Exception $e) {
+        error_log("[AuthCookie] Rotate token error: " . $e->getMessage());
+    }
+}
+
+/**
  * Periksa dan pulihkan sesi pengguna dari cookie jika sesi PHP belum ada.
  *
  * @return bool True jika sesi berhasil diverifikasi/dipulihkan, False jika tidak.
@@ -181,6 +215,7 @@ function check_remember_login(): bool
                 $_SESSION['superadmin_id']       = $sa['id'];
                 $_SESSION['superadmin_username']  = $sa['username'];
                 $_SESSION['superadmin_name']      = $sa['full_name'] ?? $sa['username'];
+                rotate_remember_cookie($db, (int)$tokenRecord['id'], $selector);
                 return true;
             }
         } elseif ($tokenRecord['user_type'] === 'tenant') {
@@ -208,6 +243,7 @@ function check_remember_login(): bool
                     $_SESSION['photo']          = $user['profile_photo'] ?? '';
                     $_SESSION['assigned_class'] = $user['assigned_class'] ?? '';
                     $_SESSION['school_id']      = $schoolCode;
+                    rotate_remember_cookie($db, (int)$tokenRecord['id'], $selector);
                     return true;
                 }
             }

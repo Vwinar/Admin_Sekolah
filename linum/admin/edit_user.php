@@ -68,11 +68,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($role))
         $errors[] = "Role wajib dipilih.";
 
-    // Check if username already exists globally (excluding current user)
-    if (!empty($username)) {
-        $current_school = $_SESSION['school_id'] ?? null;
-        if (is_username_exists_globally($username, $current_school, (int)$userId)) {
-            $errors[] = "Username '$username' sudah digunakan di sistem (oleh sekolah lain atau superadmin).";
+    // Atomically reserve username globally (excluding current user)
+    $current_school = $_SESSION['school_id'] ?? null;
+    $reservation = ['reserved_new' => false];
+    if (empty($errors) && !empty($username)) {
+        $reservation = reserve_global_username($username, $current_school, (int)$userId);
+        if (!$reservation['ok']) {
+            $errors[] = $reservation['message'];
         }
     }
 
@@ -81,6 +83,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $laporanPdo->beginTransaction();
 
             // Store old data for syncing with students table
+            $oldUsername = $user['username'] ?? null;
             $oldFullName = $user['full_name'];
             $oldClass = $user['assigned_class'];
             $oldRole = $user['role'];
@@ -132,6 +135,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $laporanPdo->commit();
+            finalize_global_username($username, $current_school, (int)$userId, $oldUsername);
 
             $successMsg = "User berhasil diperbarui.";
 
@@ -142,6 +146,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } catch (PDOException $e) {
             if ($laporanPdo->inTransaction()) {
                 $laporanPdo->rollBack();
+            }
+            if (!empty($reservation['reserved_new'])) {
+                release_global_username($username, $current_school, (int)$userId);
             }
             $errors[] = "Database error: " . $e->getMessage();
         }

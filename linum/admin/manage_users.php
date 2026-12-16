@@ -25,11 +25,13 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
             $assigned_class = getGuruClass($_SESSION['user_id']);
         }
 
+        $reservation = ['reserved_new' => false];
+        $current_school = $_SESSION['school_id'] ?? null;
         try {
-            // Check if username already exists globally across all tenant DBs
-            $current_school = $_SESSION['school_id'] ?? null;
-            if (is_username_exists_globally($username, $current_school)) {
-                throw new Exception("Username '$username' sudah digunakan di sistem (oleh sekolah lain atau superadmin)");
+            // Atomically reserve username globally across all tenant DBs (anti race-condition)
+            $reservation = reserve_global_username($username, $current_school);
+            if (!$reservation['ok']) {
+                throw new Exception($reservation['message']);
             }
 
             // Start Transaction to ensure User and Student Data stay synced
@@ -38,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
             // 1. Create new user in Laporan DB (For Login & Linum)
             $stmt = $laporanPdo->prepare("INSERT INTO users (username, password, full_name, role, assigned_class) VALUES (?, ?, ?, ?, ?)");
             $stmt->execute([$username, password_hash($password, PASSWORD_DEFAULT), $full_name, $dbRole, $assigned_class]);
+            $newUserId = (int)$laporanPdo->lastInsertId();
 
             // 2. Insert into students table (For Laporan Harian Attendance/Class functionality)
             // Laporan Harian uses 'students' table for class administration.
@@ -49,11 +52,15 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
             }
 
             $laporanPdo->commit();
+            finalize_global_username($username, $current_school, $newUserId);
 
             $success_message = "User berhasil ditambahkan dan disinkronkan dengan Data Siswa";
         } catch (Exception $e) {
             if ($laporanPdo->inTransaction()) {
                 $laporanPdo->rollBack();
+            }
+            if (!empty($reservation['reserved_new'])) {
+                release_global_username($username, $current_school, 0);
             }
             $error_message = $e->getMessage();
         }
@@ -70,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
             $pdo->beginTransaction();
 
             // Fetch User Details before deletion
-            $stmtUser = $laporanPdo->prepare("SELECT full_name, role, assigned_class FROM users WHERE id = ?");
+            $stmtUser = $laporanPdo->prepare("SELECT username, full_name, role, assigned_class FROM users WHERE id = ?");
             $stmtUser->execute([$_POST['user_id']]);
             $userToDelete = $stmtUser->fetch();
 
@@ -194,6 +201,10 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['action'])) {
             // Commit both transactions
             $laporanPdo->commit();
             $pdo->commit();
+
+            if (!empty($userToDelete['username'])) {
+                release_global_username((string)$userToDelete['username'], $_SESSION['school_id'] ?? null, (int)$_POST['user_id']);
+            }
 
             // Build success message
             $success_message = "User " . htmlspecialchars($userToDelete['full_name']) . " berhasil dihapus.";

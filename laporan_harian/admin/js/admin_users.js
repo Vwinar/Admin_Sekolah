@@ -74,12 +74,90 @@ function openEditModal(id, username, fullName, role, subject, assignedClass, nip
             .catch(error => console.error('Error fetching student data:', error));
     }
 
+    const editFb = document.getElementById('editUsernameFeedback');
+    const editSubmitBtn = document.getElementById('editSubmitBtn');
+    if (editFb) {
+        editFb.style.display = 'none';
+        editFb.textContent = '';
+    }
+    if (editSubmitBtn) {
+        editSubmitBtn.disabled = false;
+        editSubmitBtn.style.opacity = '';
+    }
+
     if (editModal) editModal.style.display = 'flex';
 }
 
 function closeEditModal() {
     const editModal = document.getElementById('editModal');
     if (editModal) editModal.style.display = 'none';
+}
+
+function setupRealtimeUsernameCheck(inputId, feedbackId, submitBtnId, getUserIdFn) {
+    const input = document.getElementById(inputId);
+    const feedback = document.getElementById(feedbackId);
+    const submitBtn = document.getElementById(submitBtnId);
+    if (!input || !feedback) return;
+
+    let debounceTimer = null;
+    let latestSeq = 0;
+
+    function setSubmitBlocked(blocked) {
+        if (!submitBtn) return;
+        submitBtn.disabled = blocked;
+        submitBtn.style.opacity = blocked ? '0.6' : '';
+        submitBtn.style.cursor = blocked ? 'not-allowed' : '';
+    }
+
+    input.addEventListener('input', function () {
+        const val = input.value.trim();
+        clearTimeout(debounceTimer);
+
+        if (val === '') {
+            feedback.style.display = 'none';
+            feedback.textContent = '';
+            setSubmitBlocked(false);
+            return;
+        }
+
+        const seq = ++latestSeq;
+        feedback.style.display = 'block';
+        feedback.style.color = '#64748b';
+        feedback.textContent = 'Memeriksa ketersediaan username...';
+
+        debounceTimer = setTimeout(() => {
+            const params = new URLSearchParams({ username: val });
+            if (window.CURRENT_SCHOOL_ID) {
+                params.append('school_id', window.CURRENT_SCHOOL_ID);
+            }
+            const uid = typeof getUserIdFn === 'function' ? getUserIdFn() : '';
+            if (uid) {
+                params.append('user_id', uid);
+            }
+
+            fetch('../../api/check_username.php?' + params.toString(), { credentials: 'same-origin' })
+                .then(res => res.json())
+                .then(data => {
+                    if (seq !== latestSeq) return;
+                    if (data.exists) {
+                        feedback.style.display = 'block';
+                        feedback.style.color = '#dc2626';
+                        feedback.textContent = data.message || 'Username sudah digunakan di sistem!';
+                        setSubmitBlocked(true);
+                    } else {
+                        feedback.style.display = 'block';
+                        feedback.style.color = '#059669';
+                        feedback.textContent = 'Username tersedia.';
+                        setSubmitBlocked(false);
+                    }
+                })
+                .catch(() => {
+                    if (seq !== latestSeq) return;
+                    feedback.style.display = 'none';
+                    setSubmitBlocked(false);
+                });
+        }, 300);
+    });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -89,5 +167,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (event.target === modal) closeModal();
         if (event.target === editModal) closeEditModal();
+    });
+
+    setupRealtimeUsernameCheck('addUsername', 'addUsernameFeedback', 'addSubmitBtn', null);
+    setupRealtimeUsernameCheck('editUsername', 'editUsernameFeedback', 'editSubmitBtn', () => {
+        const el = document.getElementById('editUserId');
+        return el ? el.value : '';
     });
 });

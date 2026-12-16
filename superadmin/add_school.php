@@ -26,8 +26,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Nama sekolah, username admin, dan password admin wajib diisi.';
     } elseif (strlen($admin_password) < 6) {
         $error = 'Password admin minimal 6 karakter.';
-    } elseif (is_username_exists_globally($admin_username)) {
-        $error = "Username admin '$admin_username' sudah digunakan di sistem (oleh sekolah lain atau superadmin).";
     } else {
         $last = $sadb->query("SELECT MAX(id) FROM schools")->fetchColumn();
         $next_id = ($last ?? 0) + 1;
@@ -43,21 +41,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $school_code = 'school_' . str_pad($next_id, 3, '0', STR_PAD_LEFT);
         }
 
-        $provisioned = provision_school_database($school_code, $admin_username, $admin_password, $admin_fullname ?: $admin_username);
-
-        if ($provisioned) {
-            $stmt = $sadb->prepare("INSERT INTO schools
-                (school_code, school_name, school_npsn, school_level, school_address, school_phone, school_email, contact_person, admin_username, status, notes)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)");
-            $stmt->execute([$school_code, $school_name, $school_npsn, $school_level, $school_address, $school_phone, $school_email, $contact_person, $admin_username, $notes]);
-            $new_school_id = $sadb->lastInsertId();
-
-            $sadb->prepare("INSERT INTO school_activity_log (school_id, action, details, ip_address) VALUES (?, 'school_created', ?, ?)")
-                ->execute([$new_school_id, "Sekolah '$school_name' ($school_code) didaftarkan.", $_SERVER['REMOTE_ADDR'] ?? '']);
-
-            $success = "Sekolah <strong>" . htmlspecialchars($school_name) . "</strong> berhasil didaftarkan dengan kode <span class=\"mono\">" . htmlspecialchars($school_code) . "</span>.";
+        $reservation = reserve_global_username($admin_username, $school_code);
+        if (!$reservation['ok']) {
+            $error = $reservation['message'];
         } else {
-            $error = "Gagal membuat database untuk sekolah. Periksa izin folder saas_data/.";
+            $provisioned = provision_school_database($school_code, $admin_username, $admin_password, $admin_fullname ?: $admin_username);
+
+            if ($provisioned) {
+                finalize_global_username($admin_username, $school_code, 1);
+                $stmt = $sadb->prepare("INSERT INTO schools
+                    (school_code, school_name, school_npsn, school_level, school_address, school_phone, school_email, contact_person, admin_username, status, notes)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)");
+                $stmt->execute([$school_code, $school_name, $school_npsn, $school_level, $school_address, $school_phone, $school_email, $contact_person, $admin_username, $notes]);
+                $new_school_id = $sadb->lastInsertId();
+
+                $sadb->prepare("INSERT INTO school_activity_log (school_id, action, details, ip_address) VALUES (?, 'school_created', ?, ?)")
+                    ->execute([$new_school_id, "Sekolah '$school_name' ($school_code) didaftarkan.", $_SERVER['REMOTE_ADDR'] ?? '']);
+
+                $success = "Sekolah <strong>" . htmlspecialchars($school_name) . "</strong> berhasil didaftarkan dengan kode <span class=\"mono\">" . htmlspecialchars($school_code) . "</span>.";
+            } else {
+                if (!empty($reservation['reserved_new'])) {
+                    release_global_username($admin_username, $school_code, 0);
+                }
+                $error = "Gagal membuat database untuk sekolah. Periksa izin folder saas_data/.";
+            }
         }
     }
 }

@@ -102,6 +102,10 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['delete'])) {
     } else {
         $db->beginTransaction();
         try {
+            $stmtOldDel = $db->prepare('SELECT username FROM users WHERE id = ?');
+            $stmtOldDel->execute([$delete_id]);
+            $deletedUsername = $stmtOldDel->fetchColumn();
+
             $db->prepare('DELETE FROM reports WHERE user_id = ?')->execute([$delete_id]);
             $db->prepare('DELETE FROM attendance WHERE user_id = ?')->execute([$delete_id]);
             $db->prepare('DELETE FROM izin WHERE user_id = ?')->execute([$delete_id]);
@@ -110,6 +114,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['delete'])) {
             $stmt_delete->bindValue(':id', $delete_id, PDO::PARAM_INT);
             $stmt_delete->execute();
             $db->commit();
+            if ($deletedUsername) {
+                release_global_username((string)$deletedUsername, $_SESSION['school_id'] ?? null, (int)$delete_id);
+            }
             $success = 'User dan data terkait berhasil dihapus.';
         } catch (Exception $e) {
             if ($db->inTransaction()) $db->rollBack();
@@ -132,8 +139,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $current_school = $_SESSION['school_id'] ?? null;
         $exclude_user_id = ($id !== '') ? (int)$id : null;
-        if (is_username_exists_globally($username, $current_school, $exclude_user_id)) {
-            $error = "Username '$username' sudah terdaftar di sistem (oleh sekolah lain atau superadmin).";
+        $old_username = null;
+        if ($exclude_user_id !== null) {
+            $stmtOldU = $db->prepare('SELECT username FROM users WHERE id = ?');
+            $stmtOldU->execute([$exclude_user_id]);
+            $old_username = $stmtOldU->fetchColumn() ?: null;
+        }
+        $reservation = reserve_global_username($username, $current_school, $exclude_user_id);
+        if (!$reservation['ok']) {
+            $error = $reservation['message'];
         } else {
             if ($id === '') {
                 $password_hash = password_hash($password, PASSWORD_DEFAULT);
@@ -145,8 +159,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt_insert->bindValue(':role', $role, PDO::PARAM_STR);
 
                 if ($stmt_insert->execute()) {
+                    finalize_global_username($username, $current_school, (int)$db->lastInsertId());
                     $success = ucfirst($role) . ' berhasil ditambahkan.';
                 } else {
+                    if (!empty($reservation['reserved_new'])) {
+                        release_global_username($username, $current_school, 0);
+                    }
                     $error = 'Gagal menambahkan user.';
                 }
             } else {
@@ -164,8 +182,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt_update->bindValue(':id', $id, PDO::PARAM_INT);
 
                 if ($stmt_update->execute()) {
+                    finalize_global_username($username, $current_school, (int)$id, $old_username);
                     $success = ucfirst($role) . ' berhasil diperbarui.';
                 } else {
+                    if (!empty($reservation['reserved_new'])) {
+                        release_global_username($username, $current_school, (int)$id);
+                    }
                     $error = 'Gagal memperbarui user.';
                 }
             }

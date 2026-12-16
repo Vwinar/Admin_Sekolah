@@ -15,22 +15,24 @@ if (empty($_SESSION['user_id']) && empty($_SESSION['superadmin_id'])) {
 }
 
 $username       = trim($_GET['username'] ?? $_POST['username'] ?? '');
-$exclude_school = trim($_GET['school_id'] ?? $_POST['school_id'] ?? '') ?: null;
-$exclude_user_id = isset($_GET['user_id']) ? (int)$_GET['user_id'] : (isset($_POST['user_id']) ? (int)$_POST['user_id'] : null);
+$exclude_school = trim($_GET['school_id'] ?? $_POST['school_id'] ?? '') ?: ($_SESSION['school_id'] ?? null);
+$exclude_user_id = isset($_GET['user_id']) && $_GET['user_id'] !== '' ? (int)$_GET['user_id'] : (isset($_POST['user_id']) && $_POST['user_id'] !== '' ? (int)$_POST['user_id'] : null);
 
 if ($username === '') {
     echo json_encode([
         'exists' => false,
         'available' => true,
+        'scope' => 'none',
         'message' => 'Username kosong.'
     ]);
     exit;
 }
 
-$exists = is_username_exists_globally($username, $exclude_school, $exclude_user_id);
+$check = check_username_availability_globally($username, $exclude_school, $exclude_user_id);
 
 echo json_encode([
-    'exists' => $exists,
-    'available' => !$exists,
-    'message' => $exists ? 'Username sudah digunakan di sistem!' : 'Username tersedia.'
+    'exists' => $check['exists'],
+    'available' => !$check['exists'],
+    'scope' => $check['scope'],
+    'message' => $check['message']
 ]);
