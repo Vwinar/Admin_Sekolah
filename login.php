@@ -1524,15 +1524,6 @@ if (empty($multiple_accounts_found)) {
                 </button>
             </div>
         </form>
-
-        <!-- Role hint (Desktop Only) -->
-        <div class="role-hint">
-            <span class="role-hint-label">Akun:</span>
-            <span class="role-chip"><i class="fas fa-crown"></i> Superadmin</span>
-            <span class="role-chip"><i class="fas fa-user-tie"></i> Kepala Sekolah</span>
-            <span class="role-chip"><i class="fas fa-chalkboard-teacher"></i> Guru</span>
-            <span class="role-chip"><i class="fas fa-graduation-cap"></i> Siswa</span>
-        </div>
       </div>
       <div class="mobile-footer-note">Eduvay · Portal Absensi &amp; Manajemen Sekolah</div>
     </div>
