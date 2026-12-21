@@ -10,7 +10,22 @@ header("Cache-Control: no-cache, no-store, must-revalidate"); // HTTP 1.1.
 header("Pragma: no-cache"); // HTTP 1.0.
 header("Expires: 0"); // Proxies.
 
-// Handle POST to save tanggal_cetak (must be before redirect)
+// Ensure tanggal_cetak table and optional Korwil columns exist safely (idempotent)
+function ensureTanggalCetakColumns(PDO $db): void {
+    $db->exec("CREATE TABLE IF NOT EXISTS tanggal_cetak (id INTEGER PRIMARY KEY CHECK (id = 1), tanggal TEXT)");
+    $db->exec("INSERT OR IGNORE INTO tanggal_cetak (id, tanggal) VALUES (1, '')");
+    $cols = [];
+    foreach ($db->query("PRAGMA table_info(tanggal_cetak)")->fetchAll(PDO::FETCH_ASSOC) as $col) {
+        $cols[$col['name']] = true;
+    }
+    foreach (['korwil_jabatan', 'korwil_nama', 'korwil_pangkat', 'korwil_nip'] as $colName) {
+        if (!isset($cols[$colName])) {
+            $db->exec("ALTER TABLE tanggal_cetak ADD COLUMN $colName TEXT DEFAULT ''");
+        }
+    }
+}
+
+// Handle POST to save tanggal_cetak & optional Korwil signature (must be before redirect)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'save_tanggal_cetak') {
     if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
         header('Content-Type: application/json');
@@ -18,12 +33,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         exit();
     }
 
-    $db->exec("CREATE TABLE IF NOT EXISTS tanggal_cetak (id INTEGER PRIMARY KEY CHECK (id = 1), tanggal TEXT)");
-    $db->exec("INSERT OR IGNORE INTO tanggal_cetak (id, tanggal) VALUES (1, '')");
+    ensureTanggalCetakColumns($db);
 
-    $tanggal = $_POST['tanggal'] ?? '';
-    $stmt = $db->prepare("UPDATE tanggal_cetak SET tanggal = :tanggal WHERE id = 1");
+    $tanggal = trim($_POST['tanggal'] ?? '');
+    $korwil_jabatan = trim($_POST['korwil_jabatan'] ?? '');
+    $korwil_nama = trim($_POST['korwil_nama'] ?? '');
+    $korwil_pangkat = trim($_POST['korwil_pangkat'] ?? '');
+    $korwil_nip = trim($_POST['korwil_nip'] ?? '');
+
+    $stmt = $db->prepare("
+        UPDATE tanggal_cetak
+        SET tanggal = :tanggal,
+            korwil_jabatan = :korwil_jabatan,
+            korwil_nama = :korwil_nama,
+            korwil_pangkat = :korwil_pangkat,
+            korwil_nip = :korwil_nip
+        WHERE id = 1
+    ");
     $stmt->bindValue(':tanggal', $tanggal, PDO::PARAM_STR);
+    $stmt->bindValue(':korwil_jabatan', $korwil_jabatan, PDO::PARAM_STR);
+    $stmt->bindValue(':korwil_nama', $korwil_nama, PDO::PARAM_STR);
+    $stmt->bindValue(':korwil_pangkat', $korwil_pangkat, PDO::PARAM_STR);
+    $stmt->bindValue(':korwil_nip', $korwil_nip, PDO::PARAM_STR);
     if ($stmt->execute()) {
         header('Content-Type: application/json');
         echo json_encode(['success' => true]);
@@ -181,19 +212,36 @@ try {
         $db->exec("CREATE TABLE holidays (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL UNIQUE, description TEXT, created_at DATETIME DEFAULT CURRENT_TIMESTAMP)");
     }
 }
-try {
-    $db->query("SELECT 1 FROM tanggal_cetak LIMIT 1");
-} catch (PDOException $e) {
-    if (strpos($e->getMessage(), 'no such table') !== false) {
-        $db->exec("CREATE TABLE tanggal_cetak (id INTEGER PRIMARY KEY CHECK (id = 1), tanggal TEXT)");
-        $db->exec("INSERT INTO tanggal_cetak (id, tanggal) VALUES (1, '')");
-    }
-}
+ensureTanggalCetakColumns($db);
 
-// Get current print date
-$stmt = $db->query("SELECT tanggal FROM tanggal_cetak WHERE id = 1");
+// Get current print date & optional Korwil signature
+$stmt = $db->query("SELECT tanggal, korwil_jabatan, korwil_nama, korwil_pangkat, korwil_nip FROM tanggal_cetak WHERE id = 1");
 $row = $stmt->fetch(PDO::FETCH_ASSOC);
 $current_tanggal_cetak = $row['tanggal'] ?? '';
+$korwil_jabatan = trim($row['korwil_jabatan'] ?? '');
+$korwil_nama    = trim($row['korwil_nama'] ?? '');
+$korwil_pangkat = trim($row['korwil_pangkat'] ?? '');
+$korwil_nip     = trim($row['korwil_nip'] ?? '');
+$has_korwil     = ($korwil_jabatan !== '' || $korwil_nama !== '' || $korwil_pangkat !== '' || $korwil_nip !== '');
+
+$korwil_signature_html = '';
+if ($has_korwil) {
+    $korwil_signature_html .= '<div class="ml-8 text-left text-[11px]">';
+    $korwil_signature_html .= '<p class="mb-1">Mengetahui,</p>';
+    $korwil_signature_html .= '<p class="mb-12">' . ($korwil_jabatan !== '' ? htmlspecialchars($korwil_jabatan) : '&nbsp;') . '</p>';
+    if ($korwil_nama !== '') {
+        $korwil_signature_html .= '<p class="font-bold underline">' . htmlspecialchars($korwil_nama) . '</p>';
+    } else {
+        $korwil_signature_html .= '<p class="mb-0">&nbsp;</p>';
+    }
+    if ($korwil_pangkat !== '') {
+        $korwil_signature_html .= '<p class="mt-0">' . htmlspecialchars($korwil_pangkat) . '</p>';
+    }
+    if ($korwil_nip !== '') {
+        $korwil_signature_html .= '<p class="mt-0">NIP. ' . htmlspecialchars($korwil_nip) . '</p>';
+    }
+    $korwil_signature_html .= '</div>';
+}
 
 $formatted_tanggal_cetak = '';
 if (!empty($current_tanggal_cetak)) {
@@ -1156,7 +1204,8 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
 
                 <!-- Signature Page 1 (Print Only) -->
                 <div class="hidden print:block mt-8">
-                    <div class="flex justify-end w-full">
+                    <div class="flex <?= $has_korwil ? 'justify-between items-start' : 'justify-end' ?> w-full">
+                        <?= $korwil_signature_html ?>
                         <div class="mr-16 text-left text-[11px]">
                             <p class="mb-1">Lamongan, <?= $formatted_tanggal_cetak ?></p>
                             <p class="mb-12">Kepala Sekolah</p>
@@ -1263,7 +1312,8 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
 
                 <!-- Signature Page 2 (Print Only) -->
                 <div class="hidden print:block mt-8">
-                    <div class="flex justify-end w-full">
+                    <div class="flex <?= $has_korwil ? 'justify-between items-start' : 'justify-end' ?> w-full">
+                        <?= $korwil_signature_html ?>
                         <div class="mr-16 text-left text-[11px]">
                             <p class="mb-1">Lamongan, <?= $formatted_tanggal_cetak ?></p>
                             <p class="mb-12">Kepala Sekolah</p>
@@ -1440,17 +1490,54 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
         </div>
     </div>
 
-    <!-- Modal for selecting print date (Screen Only) -->
+    <!-- Modal for selecting print date & optional Korwil signature (Screen Only) -->
     <div id="printDateModal" class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center z-50 p-4 no-print">
-        <div class="bg-white p-6 rounded-2xl max-w-md w-full border border-slate-200 transform transition-all duration-300 scale-95 opacity-0" id="printDateModalContainer">
+        <div class="bg-white p-6 rounded-2xl max-w-lg w-full border border-slate-200 max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-95 opacity-0" id="printDateModalContainer">
             <div class="flex items-center gap-2 border-b border-slate-100 pb-3 mb-4">
                 <div class="p-2 bg-amber-50 rounded-lg text-amber-600">
                     <i class="fas fa-calendar-day text-sm"></i>
                 </div>
-                <h3 class="text-base font-bold font-display text-slate-800">Atur Tanggal Cetak Laporan</h3>
+                <h3 class="text-base font-bold font-display text-slate-800">Atur Tanggal Cetak &amp; Mengetahui</h3>
             </div>
-            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2 pl-1">Pilih Tanggal</label>
+            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5 pl-1">Pilih Tanggal Cetak</label>
             <input type="date" id="printDateInput" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-medium mb-5">
+
+            <div class="border-t border-slate-100 pt-4 mb-5 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <p class="text-xs font-bold text-slate-700 uppercase tracking-wider">Tanda Tangan Mengetahui (Opsional)</p>
+                        <p class="text-[11px] text-slate-400">Muncul di kiri bawah saat cetak. Kosongkan semua agar bersih.</p>
+                    </div>
+                    <button type="button" id="clearKorwilBtn"
+                        class="text-[11px] font-semibold text-rose-600 hover:text-rose-700 hover:underline whitespace-nowrap">
+                        Kosongkan Korwil
+                    </button>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1 pl-1">Jabatan / Wilayah (Bebas Edit)</label>
+                    <input type="text" id="korwilJabatanInput" placeholder="Contoh: Koordinator Wilayah Kecamatan ..."
+                        class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-medium">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-500 mb-1 pl-1">Nama Pejabat</label>
+                    <input type="text" id="korwilNamaInput" placeholder="Contoh: Drs. Nama Lengkap, M.Pd."
+                        class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-medium">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1 pl-1">Pangkat / Golongan</label>
+                        <input type="text" id="korwilPangkatInput" placeholder="Contoh: Pembina / IV.a"
+                            class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-medium">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 mb-1 pl-1">NIP</label>
+                        <input type="text" id="korwilNipInput" placeholder="Contoh: 19700101 199501 1 001"
+                            class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-medium">
+                    </div>
+                </div>
+            </div>
+
             <div class="flex justify-end gap-2">
                 <button id="cancelPrintDateBtn"
                     class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 text-sm font-semibold transition-all">Batal</button>
@@ -1472,7 +1559,16 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
     </div>
 
     <!-- Javascript Handlers -->
-    <script>window.tanggalCetak = '<?= htmlspecialchars($current_tanggal_cetak) ?>';</script>
+    <script>
+        window.tanggalCetak = <?= json_encode($current_tanggal_cetak) ?>;
+        window.printSettings = <?= json_encode([
+            'tanggal' => $current_tanggal_cetak,
+            'korwil_jabatan' => $korwil_jabatan,
+            'korwil_nama' => $korwil_nama,
+            'korwil_pangkat' => $korwil_pangkat,
+            'korwil_nip' => $korwil_nip,
+        ]) ?>;
+    </script>
     <script src="js/admin_absensi.js"></script>
     <script src="js/admin_rekap_absensi.js?v=<?= filemtime(__DIR__ . '/js/admin_rekap_absensi.js') ?>"></script>
 </body>

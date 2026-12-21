@@ -300,14 +300,32 @@ document.addEventListener('DOMContentLoaded', () => {
     const selectPrintBtn = document.getElementById('selectPrintDateBtn');
     const cancelPrintBtn = document.getElementById('cancelPrintDateBtn');
     const confirmPrintBtn = document.getElementById('confirmPrintDateBtn');
+    const clearKorwilBtn = document.getElementById('clearKorwilBtn');
 
     if (selectPrintBtn) {
         selectPrintBtn.addEventListener('click', function () {
-            if (typeof window.tanggalCetak !== 'undefined') {
-                const input = document.getElementById('printDateInput');
-                if (input) input.value = window.tanggalCetak;
-            }
+            const ps = window.printSettings || {};
+            const inputDate = document.getElementById('printDateInput');
+            const inputJabatan = document.getElementById('korwilJabatanInput');
+            const inputNama = document.getElementById('korwilNamaInput');
+            const inputPangkat = document.getElementById('korwilPangkatInput');
+            const inputNip = document.getElementById('korwilNipInput');
+
+            if (inputDate) inputDate.value = ps.tanggal ?? window.tanggalCetak ?? '';
+            if (inputJabatan) inputJabatan.value = ps.korwil_jabatan ?? '';
+            if (inputNama) inputNama.value = ps.korwil_nama ?? '';
+            if (inputPangkat) inputPangkat.value = ps.korwil_pangkat ?? '';
+            if (inputNip) inputNip.value = ps.korwil_nip ?? '';
             showModal('printDateModal');
+        });
+    }
+
+    if (clearKorwilBtn) {
+        clearKorwilBtn.addEventListener('click', function () {
+            ['korwilJabatanInput', 'korwilNamaInput', 'korwilPangkatInput', 'korwilNipInput'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = '';
+            });
         });
     }
 
@@ -319,29 +337,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (confirmPrintBtn) {
         confirmPrintBtn.addEventListener('click', function () {
-            const selectedDate = document.getElementById('printDateInput')?.value;
-            if (selectedDate) {
-                fetch('rekap_absensi.php', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                    },
-                    body: 'action=save_tanggal_cetak&tanggal=' + encodeURIComponent(selectedDate)
+            const params = new URLSearchParams();
+            params.append('action', 'save_tanggal_cetak');
+            params.append('tanggal', document.getElementById('printDateInput')?.value || '');
+            params.append('korwil_jabatan', document.getElementById('korwilJabatanInput')?.value || '');
+            params.append('korwil_nama', document.getElementById('korwilNamaInput')?.value || '');
+            params.append('korwil_pangkat', document.getElementById('korwilPangkatInput')?.value || '');
+            params.append('korwil_nip', document.getElementById('korwilNipInput')?.value || '');
+
+            fetch('rekap_absensi.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: params.toString()
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        alert('Pengaturan cetak berhasil disimpan!');
+                        location.reload();
+                    } else {
+                        alert('Gagal menyimpan pengaturan cetak');
+                    }
                 })
-                    .then(response => response.json())
-                    .then(data => {
-                        if (data.success) {
-                            alert('Tanggal cetak berhasil disimpan!');
-                            location.reload();
-                        } else {
-                            alert('Gagal menyimpan tanggal cetak');
-                        }
-                    })
-                    .catch(err => {
-                        console.error(err);
-                        alert('Terjadi kesalahan koneksi server');
-                    });
-            }
+                .catch(err => {
+                    console.error(err);
+                    alert('Terjadi kesalahan koneksi server');
+                });
             hideModal('printDateModal');
         });
     }
