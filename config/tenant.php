@@ -4,9 +4,8 @@
  * Fungsi-fungsi resolusi multi-tenant untuk aplikasi Eduvay SaaS
  */
 
-// Load konfigurasi pusat (BASE_URL, helper functions)
-require_once __DIR__ . '/app.php';
-
+// Definisikan konstanta tenant SEBELUM memuat app.php karena app.php memanggil
+// check_remember_login() -> validate_school_access() yang membaca konstanta ini.
 if (!defined('SAAS_DATA_DIR')) {
     define('SAAS_DATA_DIR', __DIR__ . '/../saas_data/');
 }
@@ -16,6 +15,9 @@ if (!defined('SUPERADMIN_DB_PATH')) {
 if (!defined('SCHOOL_ID_PATTERN')) {
     define('SCHOOL_ID_PATTERN', '/^school_\d{3,6}$/');
 }
+
+// Load konfigurasi pusat (BASE_URL, helper functions)
+require_once __DIR__ . '/app.php';
 
 
 /**
