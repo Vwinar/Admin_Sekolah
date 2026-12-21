@@ -505,6 +505,7 @@ if (!empty($date_filter)) {
                                                 <option value="Hadir" <?= $exist_status === 'Hadir' ? 'selected' : '' ?>>Hadir</option>
                                                 <option value="Terlambat" <?= $exist_status === 'Terlambat' ? 'selected' : '' ?>>Terlambat</option>
                                                 <option value="Izin" <?= $exist_status === 'Izin' ? 'selected' : '' ?>>Izin</option>
+                                                <option value="DL" <?= $exist_status === 'DL' ? 'selected' : '' ?>>DL (Dinas Luar)</option>
                                                 <option value="Libur" <?= $exist_status === 'Libur' ? 'selected' : '' ?>>Libur</option>
                                                 <option value="Alpa" <?= $exist_status === 'Alpa' ? 'selected' : '' ?>>Alpa (Hapus Data)</option>
                                             </select>

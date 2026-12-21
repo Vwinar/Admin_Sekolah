@@ -43,9 +43,11 @@ $stmt = $db->prepare("SELECT * FROM attendance WHERE user_id = ? AND date = ?");
 $stmt->execute([$user_id, $date]);
 $attendance_row = $stmt->fetch(PDO::FETCH_ASSOC);
 
-$stmt = $db->prepare("SELECT COUNT(*) FROM izin WHERE user_id = ? AND date = ?");
+$stmt = $db->prepare("SELECT jenis_izin FROM izin WHERE user_id = ? AND date = ? LIMIT 1");
 $stmt->execute([$user_id, $date]);
-$izin_count = $stmt->fetchColumn();
+$izin_today_row = $stmt->fetch(PDO::FETCH_ASSOC);
+$izin_count = $izin_today_row ? 1 : 0;
+$izin_today_jenis = $izin_today_row['jenis_izin'] ?? '';
 
 if ($attendance_row) {
     if (!empty($attendance_row['jam_masuk']))
@@ -56,7 +58,9 @@ if ($attendance_row) {
 
 $izin_exists = $izin_count > 0;
 if ($izin_exists) {
-    $toast_message = 'Anda sudah melakukan izin hari ini.';
+    $toast_message = ($izin_today_jenis === 'dinas_luar')
+        ? 'Anda sudah mengajukan Dinas Luar (DL) hari ini.'
+        : 'Anda sudah melakukan izin hari ini.';
 }
 
 $absen_pulang_status = ($time < $waktuPulangSetting) ? 'Pulang Cepat' : 'Pulang Tepat Waktu';
@@ -313,11 +317,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
     } elseif ($action === 'izin') {
+        $jenis_izin = $_POST['jenis_izin'] ?? 'izin';
+        if (!in_array($jenis_izin, ['izin', 'dinas_luar'], true)) {
+            $jenis_izin = 'izin';
+        }
+        $label_izin = ($jenis_izin === 'dinas_luar') ? 'Dinas Luar (DL)' : 'Izin';
+        $file_prefix = ($jenis_izin === 'dinas_luar') ? 'dl_' : 'izin_';
+
         $tanggal_izin = $_POST['tanggal_izin'] ?? null;
         $alasan_izin = $_POST['alasan_izin'] ?? null;
         $lokasi_lat = $_POST['lokasi_lat'] ?? null;
         $lokasi_lng = $_POST['lokasi_lng'] ?? null;
         $jarak = floatval($_POST['jarak'] ?? 0);
+        if (!empty($lokasi_lat) && !empty($lokasi_lng) && !empty($settings['latitude']) && !empty($settings['longitude'])) {
+            $jarak = round(haversine_meters((float)$lokasi_lat, (float)$lokasi_lng, (float)$settings['latitude'], (float)$settings['longitude']), 2);
+        }
         $foto = $_FILES['foto'] ?? null;
 
         $stmtCheckIzin = $db->prepare("SELECT COUNT(*) FROM izin WHERE user_id = ? AND date = ?");
@@ -329,7 +343,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $existsAbsen = $stmtCheckAbsen->fetchColumn() > 0;
 
         if ($existsIzin) {
-            $error = 'Anda sudah mengajukan izin pada tanggal tersebut.';
+            $error = 'Anda sudah mengajukan izin atau dinas luar pada tanggal tersebut.';
         } elseif ($existsAbsen) {
             $error = 'Anda sudah melakukan absensi pada tanggal tersebut.';
         } elseif ($tanggal_izin && $alasan_izin && $lokasi_lat) {
@@ -340,7 +354,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $data = base64_decode($data, true);
                 if ($data !== false && @getimagesizefromstring($data) !== false) {
                     $ext = strtolower($type[1]) === 'jpeg' ? 'jpg' : strtolower($type[1]);
-                    $filename = 'izin_' . $user_id . '_' . time() . '.' . $ext;
+                    $filename = $file_prefix . $user_id . '_' . time() . '.' . $ext;
                     $filepath = $uploadDir . '/' . $filename;
                     if (file_put_contents($filepath, $data)) {
                         $foto_path = 'uploads/absensi/' . $filename;
@@ -349,7 +363,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($foto && $foto['error'] === UPLOAD_ERR_OK) {
                 $check = validate_uploaded_image($foto, 5 * 1024 * 1024);
                 if ($check['ok']) {
-                    $filename = 'izin_' . $user_id . '_' . time() . '.' . $check['ext'];
+                    $filename = $file_prefix . $user_id . '_' . time() . '.' . $check['ext'];
                     $filepath = $uploadDir . '/' . $filename;
                     if (move_uploaded_file($foto['tmp_name'], $filepath)) {
                         $foto_path = 'uploads/absensi/' . $filename;
@@ -361,22 +375,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $wajib_foto = $settings['wajib_foto'] ?? 0;
             if ($wajib_foto == 1 && empty($foto_path)) {
-                $error = 'Foto bukti izin wajib dilampirkan.';
+                $error = 'Foto bukti ' . $label_izin . ' wajib dilampirkan.';
             } else {
-                $stmt = $db->prepare("INSERT INTO izin (user_id, date, jenis_izin, keterangan, foto, status, lokasi_lat, lokasi_lng, jarak) VALUES (?, ?, 'izin', ?, ?, 'approved', ?, ?, ?)");
+                $stmt = $db->prepare("INSERT INTO izin (user_id, date, jenis_izin, keterangan, foto, status, lokasi_lat, lokasi_lng, jarak) VALUES (?, ?, ?, ?, ?, 'approved', ?, ?, ?)");
                 try {
-                    if ($stmt->execute([$user_id, $tanggal_izin, $alasan_izin, $foto_path, $lokasi_lat, $lokasi_lng, $jarak])) {
-                        $success = 'Izin berhasil diajukan.';
+                    if ($stmt->execute([$user_id, $tanggal_izin, $jenis_izin, $alasan_izin, $foto_path, $lokasi_lat, $lokasi_lng, $jarak])) {
+                        $success = $label_izin . ' berhasil diajukan.';
                         $izin_exists = true;
+                        $izin_today_jenis = $jenis_izin;
                     } else {
-                        $error = 'Gagal mengajukan izin.';
+                        $error = 'Gagal mengajukan ' . $label_izin . '.';
                     }
                 } catch (PDOException $e) {
                     if ($e->getCode() == '23000' || strpos($e->getMessage(), 'UNIQUE') !== false) {
-                        $error = 'Anda sudah mengajukan izin pada tanggal tersebut.';
+                        $error = 'Anda sudah mengajukan izin atau dinas luar pada tanggal tersebut.';
                         $izin_exists = true;
                     } else {
-                        $error = 'Gagal mengajukan izin: ' . $e->getMessage();
+                        $error = 'Gagal mengajukan ' . $label_izin . ': ' . $e->getMessage();
                     }
                 }
             }

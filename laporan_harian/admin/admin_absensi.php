@@ -39,6 +39,7 @@ $total_guru      = 0;
 $hadir_today     = 0;
 $terlambat_today = 0;
 $izin_today      = 0;
+$dl_today        = 0;
 
 try {
     $total_guru = (int)$db->query("SELECT COUNT(*) FROM users WHERE role = 'guru'")->fetchColumn();
@@ -51,12 +52,16 @@ try {
     $stmt_terlambat->execute([$today]);
     $terlambat_today = (int)$stmt_terlambat->fetchColumn();
 
-    $stmt_izin = $db->prepare("SELECT COUNT(*) FROM izin WHERE date = ? AND status = 'approved'");
+    $stmt_izin = $db->prepare("SELECT COUNT(*) FROM izin WHERE date = ? AND status = 'approved' AND jenis_izin != 'dinas_luar'");
     $stmt_izin->execute([$today]);
     $izin_today = (int)$stmt_izin->fetchColumn();
+
+    $stmt_dl = $db->prepare("SELECT COUNT(*) FROM izin WHERE date = ? AND status = 'approved' AND jenis_izin = 'dinas_luar'");
+    $stmt_dl->execute([$today]);
+    $dl_today = (int)$stmt_dl->fetchColumn();
 } catch (Exception $e) {}
 
-$belum_absen = max(0, $total_guru - ($hadir_today + $terlambat_today + $izin_today));
+$belum_absen = max(0, $total_guru - ($hadir_today + $terlambat_today + $izin_today + $dl_today));
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -204,7 +209,7 @@ $belum_absen = max(0, $total_guru - ($hadir_today + $terlambat_today + $izin_tod
                     </button>
                     <div>
                         <h1 class="text-[22px] font-semibold text-[#131416] leading-snug tracking-tight">Dashboard Presensi</h1>
-                        <p class="text-[#595d60] text-[13.5px] mt-0.5"><?= htmlspecialchars($formatted_today) ?> · <?= $hadir_today + $terlambat_today ?> hadir, <?= $izin_today ?> izin, dan <?= $belum_absen ?> belum tercatat dari <?= $total_guru ?> guru.</p>
+                        <p class="text-[#595d60] text-[13.5px] mt-0.5"><?= htmlspecialchars($formatted_today) ?> · <?= $hadir_today + $terlambat_today ?> hadir, <?= $izin_today ?> izin, <?= $dl_today ?> DL, dan <?= $belum_absen ?> belum tercatat dari <?= $total_guru ?> guru.</p>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
@@ -217,8 +222,8 @@ $belum_absen = max(0, $total_guru - ($hadir_today + $terlambat_today + $izin_tod
                 </div>
             </div>
 
-            <!-- Divided 4-Column Hairline KPI Strip -->
-            <section class="grid grid-cols-2 lg:grid-cols-4 border border-[#e4e7e9] rounded-lg bg-white overflow-hidden mb-6" aria-label="Ringkasan presensi hari ini">
+            <!-- Divided 5-Column Hairline KPI Strip -->
+            <section class="grid grid-cols-2 lg:grid-cols-5 border border-[#e4e7e9] rounded-lg bg-white overflow-hidden mb-6" aria-label="Ringkasan presensi hari ini">
                 <div class="p-4 sm:p-5 border-b lg:border-b-0 border-r border-[#e4e7e9]">
                     <p class="text-[13px] font-medium text-[#595d60]">Guru terdaftar</p>
                     <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5 num"><?= $total_guru ?></p>
@@ -229,15 +234,20 @@ $belum_absen = max(0, $total_guru - ($hadir_today + $terlambat_today + $izin_tod
                     <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5 num"><?= $hadir_today ?></p>
                     <p class="text-xs text-[#1e7b4f] mt-1">Tercatat hari ini</p>
                 </div>
-                <div class="p-4 sm:p-5 border-r border-[#e4e7e9]">
+                <div class="p-4 sm:p-5 border-b lg:border-b-0 border-r border-[#e4e7e9]">
                     <p class="text-[13px] font-medium text-[#595d60]">Terlambat</p>
                     <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5 num"><?= $terlambat_today ?></p>
                     <p class="text-xs <?= $terlambat_today > 0 ? 'text-[#92400e]' : 'text-[#676b6e]' ?> mt-1">Melewati batas masuk</p>
                 </div>
-                <div class="p-4 sm:p-5">
+                <div class="p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-[#e4e7e9]">
                     <p class="text-[13px] font-medium text-[#595d60]">Izin disetujui</p>
                     <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5 num"><?= $izin_today ?></p>
                     <p class="text-xs text-[#676b6e] mt-1">Status approved hari ini</p>
+                </div>
+                <div class="p-4 sm:p-5 col-span-2 lg:col-span-1">
+                    <p class="text-[13px] font-medium text-[#595d60]">Dinas luar (DL)</p>
+                    <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5 num"><?= $dl_today ?></p>
+                    <p class="text-xs text-[#1b6c80] mt-1">Penugasan luar hari ini</p>
                 </div>
             </section>
 

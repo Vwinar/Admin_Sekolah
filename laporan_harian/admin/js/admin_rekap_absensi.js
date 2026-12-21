@@ -93,6 +93,7 @@ function showDetailModal(data) {
     if (data.status === 'Hadir') badgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-100';
     else if (data.status === 'Terlambat') badgeClass = 'bg-amber-50 text-amber-700 border border-amber-100';
     else if (data.status === 'Izin') badgeClass = 'bg-blue-50 text-blue-700 border border-blue-100';
+    else if (data.status === 'DL' || data.status === 'Dinas Luar') badgeClass = 'bg-teal-50 text-teal-700 border border-teal-100';
     else if (data.status === 'Libur') badgeClass = 'bg-purple-50 text-purple-700 border border-purple-100';
 
     const esc = str => String(str ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));

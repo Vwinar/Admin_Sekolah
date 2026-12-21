@@ -258,10 +258,11 @@ while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     $row['nip'] = $row['nip'] ?? '-';
     $records[] = $row;
 }
-// Izin records
+// Izin & Dinas Luar records
 $stmt = $db->prepare("
     SELECT u.username, u.full_name, u.nip, i.date, NULL AS jam_masuk, NULL AS jam_pulang,
-           'Izin' AS status,
+           CASE WHEN i.jenis_izin = 'dinas_luar' THEN 'DL' ELSE 'Izin' END AS status,
+           i.jenis_izin AS jenis_izin,
            NULL AS durasi, i.lokasi_lat, i.lokasi_lng, i.jarak,
            i.keterangan, i.foto AS foto_masuk, 'izin' AS type
     FROM users u
@@ -298,9 +299,17 @@ foreach ($records as $r) {
     $d = (int) date('d', strtotime($r['date']));
     if (isset($daily_summary[$u])) {
         if ($r['type'] === 'absen') {
-            $daily_summary[$u]['days'][$d] = ['jam_masuk' => $r['jam_masuk'], 'jam_pulang' => $r['jam_pulang']];
+            $status_up = strtoupper($r['status'] ?? '');
+            if (empty($r['jam_masuk']) && in_array($status_up, ['DL', 'DINAS LUAR', 'DINAS_LUAR'], true)) {
+                $daily_summary[$u]['days'][$d] = ['jam_masuk' => 'dl', 'jam_pulang' => 'dl'];
+            } elseif (empty($r['jam_masuk']) && $status_up === 'IZIN') {
+                $daily_summary[$u]['days'][$d] = ['jam_masuk' => 'izin', 'jam_pulang' => 'izin'];
+            } else {
+                $daily_summary[$u]['days'][$d] = ['jam_masuk' => $r['jam_masuk'], 'jam_pulang' => $r['jam_pulang']];
+            }
         } else {
-            $daily_summary[$u]['days'][$d] = ['jam_masuk' => 'izin', 'jam_pulang' => 'izin'];
+            $code = (($r['jenis_izin'] ?? '') === 'dinas_luar' || strtoupper($r['status'] ?? '') === 'DL') ? 'dl' : 'izin';
+            $daily_summary[$u]['days'][$d] = ['jam_masuk' => $code, 'jam_pulang' => $code];
         }
     }
 }
@@ -343,6 +352,7 @@ foreach ($guru_users as $user) {
         'tepat_waktu' => 0,
         'terlambat' => 0,
         'izin' => 0,
+        'dl' => 0,
         'libur' => 0
     ];
 }
@@ -375,13 +385,14 @@ foreach ($records as $rec) {
                 continue;
             }
 
-            // Check for Izin inside attendance table
-            $is_izin = false;
-            if (isset($rec['status']) && strtoupper($rec['status']) === 'IZIN') {
-                $is_izin = true;
-            }
-            if ($is_izin) {
+            // Check for Izin / DL inside attendance table
+            $status_upper_chk = strtoupper($rec['status'] ?? '');
+            if ($status_upper_chk === 'IZIN') {
                 $summary[$u]['izin']++;
+                continue;
+            }
+            if (in_array($status_upper_chk, ['DL', 'DINAS LUAR', 'DINAS_LUAR'], true)) {
+                $summary[$u]['dl']++;
                 continue;
             }
 
@@ -394,7 +405,11 @@ foreach ($records as $rec) {
                 $summary[$u]['terlambat']++;
             }
         } elseif ($rec['type'] === 'izin') {
-            $summary[$u]['izin']++;
+            if (($rec['jenis_izin'] ?? '') === 'dinas_luar' || strtoupper($rec['status'] ?? '') === 'DL') {
+                $summary[$u]['dl']++;
+            } else {
+                $summary[$u]['izin']++;
+            }
         }
     }
 }
@@ -643,8 +658,8 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
             }
 
             /* Clear cell colors on print */
-            .bg-slate-50, .bg-blue-50, .bg-emerald-50, .bg-amber-50, .bg-purple-50, .bg-rose-50,
-            .text-slate-400, .text-blue-600, .text-emerald-600, .text-amber-600, .text-purple-600, .text-rose-600, .text-rose-500 {
+            .bg-slate-50, .bg-blue-50, .bg-teal-50, .bg-emerald-50, .bg-amber-50, .bg-purple-50, .bg-rose-50,
+            .text-slate-400, .text-blue-600, .text-teal-700, .text-emerald-600, .text-amber-600, .text-purple-600, .text-rose-600, .text-rose-500 {
                 background-color: transparent !important;
                 background: transparent !important;
                 color: black !important;
@@ -707,6 +722,57 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                 min-width: 35px !important;
                 max-width: 35px !important;
             }
+
+            /* Balanced uniform column widths for printed Ringkasan Absensi (#summaryTable) */
+            #summaryTable {
+                table-layout: fixed !important;
+                width: 100% !important;
+            }
+
+            #summaryTable th,
+            #summaryTable td {
+                vertical-align: middle !important;
+                padding: 4px 3px !important;
+                white-space: normal !important;
+                word-wrap: break-word !important;
+                line-height: 1.25 !important;
+            }
+
+            #summaryTable th {
+                font-size: 9px !important;
+                letter-spacing: normal !important;
+            }
+
+            #summaryTable th:nth-child(1),
+            #summaryTable td:nth-child(1) { width: 4% !important; }
+
+            #summaryTable th:nth-child(2),
+            #summaryTable td:nth-child(2) {
+                width: 24% !important;
+                padding-left: 6px !important;
+                padding-right: 6px !important;
+            }
+
+            #summaryTable th:nth-child(3),
+            #summaryTable td:nth-child(3),
+            #summaryTable th:nth-child(4),
+            #summaryTable td:nth-child(4),
+            #summaryTable th:nth-child(5),
+            #summaryTable td:nth-child(5),
+            #summaryTable th:nth-child(6),
+            #summaryTable td:nth-child(6),
+            #summaryTable th:nth-child(7),
+            #summaryTable td:nth-child(7),
+            #summaryTable th:nth-child(8),
+            #summaryTable td:nth-child(8),
+            #summaryTable th:nth-child(9),
+            #summaryTable td:nth-child(9) {
+                width: 8% !important;
+                text-align: center !important;
+            }
+
+            #summaryTable th:nth-child(10),
+            #summaryTable td:nth-child(10) { width: 16% !important; }
         }
 
         /* Status Colors Helper (Screen Only) */
@@ -718,6 +784,11 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
         .status-izin {
             background-color: #eff6ff;
             color: #2563eb;
+            font-weight: 600;
+        }
+        .status-dl {
+            background-color: #f0fdfa;
+            color: #0f766e;
             font-weight: 600;
         }
         .status-tepat {
@@ -865,9 +936,10 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
             $tot_h = array_sum(array_column($summary, 'tepat_waktu'));
             $tot_t = array_sum(array_column($summary, 'terlambat'));
             $tot_i = array_sum(array_column($summary, 'izin'));
+            $tot_dl = array_sum(array_column($summary, 'dl'));
             $tot_l = array_sum(array_column($summary, 'libur'));
             ?>
-            <div class="grid grid-cols-2 lg:grid-cols-4 border border-[#e4e7e9] rounded-lg bg-white overflow-hidden no-print">
+            <div class="grid grid-cols-2 lg:grid-cols-5 border border-[#e4e7e9] rounded-lg bg-white overflow-hidden no-print">
                 <div class="p-4 sm:p-5 border-b lg:border-b-0 border-r border-[#e4e7e9]">
                     <p class="text-[13px] font-medium text-[#595d60]">Tepat waktu</p>
                     <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5" style="font-variant-numeric:tabular-nums;"><?= $tot_h ?></p>
@@ -878,12 +950,17 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                     <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5" style="font-variant-numeric:tabular-nums;"><?= $tot_t ?></p>
                     <p class="text-xs text-[#92400e] mt-1">Datang setelah 07:00</p>
                 </div>
-                <div class="p-4 sm:p-5 border-r border-[#e4e7e9]">
+                <div class="p-4 sm:p-5 border-b lg:border-b-0 border-r border-[#e4e7e9]">
                     <p class="text-[13px] font-medium text-[#595d60]">Izin disetujui</p>
                     <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5" style="font-variant-numeric:tabular-nums;"><?= $tot_i ?></p>
                     <p class="text-xs text-[#595d60] mt-1">Pengajuan izin aktif</p>
                 </div>
-                <div class="p-4 sm:p-5">
+                <div class="p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-[#e4e7e9]">
+                    <p class="text-[13px] font-medium text-[#595d60]">Dinas luar (DL)</p>
+                    <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5" style="font-variant-numeric:tabular-nums;"><?= $tot_dl ?></p>
+                    <p class="text-xs text-[#0f766e] mt-1">Penugasan luar sekolah</p>
+                </div>
+                <div class="p-4 sm:p-5 col-span-2 lg:col-span-1">
                     <p class="text-[13px] font-medium text-[#595d60]">Hari libur</p>
                     <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5" style="font-variant-numeric:tabular-nums;"><?= $tot_l ?></p>
                     <p class="text-xs text-[#595d60] mt-1">Minggu &amp; libur nasional</p>
@@ -985,6 +1062,9 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                                         if ($val === 'izin' || $val === 'IZIN') {
                                             return 'status-izin text-blue-600 bg-blue-50/50 font-semibold';
                                         }
+                                        if ($val === 'dl' || $val === 'DL') {
+                                            return 'status-dl text-teal-700 bg-teal-50/50 font-semibold';
+                                        }
                                         if (preg_match('/^\d{2}:\d{2}/', $val)) {
                                             $time = strtotime($val);
                                             $threshold = strtotime('07:00:00');
@@ -1009,7 +1089,15 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                                         <td class="border border-slate-200 text-center p-1 text-[10px] font-bold text-slate-500 bg-slate-50/30 sticky-c3 group-hover:bg-slate-50">DTG</td>
                                         <?php for ($d = 1; $d <= intval($jumlah_hari); $d++):
                                             $val = $u['days'][$d]['jam_masuk'] ?? 'ABSEN';
-                                            $disp = ($val !== 'ABSEN' && $val !== 'izin') ? substr($val, 0, 5) : ($val === 'izin' ? 'IZIN' : 'ABS');
+                                            if ($val === 'ABSEN') {
+                                                $disp = 'ABS';
+                                            } elseif ($val === 'izin') {
+                                                $disp = 'IZIN';
+                                            } elseif ($val === 'dl') {
+                                                $disp = 'DL';
+                                            } else {
+                                                $disp = substr($val, 0, 5);
+                                            }
                                             if (strlen($disp) > 5) $disp = substr($disp, 0, 4);
                                             $styleClass = getCellColorStyle($val);
                                             ?>
@@ -1026,7 +1114,15 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                                         <td class="border border-slate-200 text-center p-1 text-[10px] font-bold text-slate-500 bg-slate-50/30 sticky-c3 group-hover:bg-slate-50">PLG</td>
                                         <?php for ($d = 1; $d <= intval($jumlah_hari); $d++):
                                             $val = $u['days'][$d]['jam_pulang'] ?? 'ABSEN';
-                                            $disp = ($val !== 'ABSEN' && $val !== 'izin') ? substr($val, 0, 5) : ($val === 'izin' ? 'IZIN' : 'ABS');
+                                            if ($val === 'ABSEN') {
+                                                $disp = 'ABS';
+                                            } elseif ($val === 'izin') {
+                                                $disp = 'IZIN';
+                                            } elseif ($val === 'dl') {
+                                                $disp = 'DL';
+                                            } else {
+                                                $disp = substr($val, 0, 5);
+                                            }
                                             if (strlen($disp) > 5) $disp = substr($disp, 0, 4);
                                             $styleClass = getCellColorStyle($val);
                                             ?>
@@ -1086,6 +1182,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                                     <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50/20">Tepat Waktu</th>
                                     <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-amber-600 bg-amber-50/20">Terlambat</th>
                                     <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50/20">Izin</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-teal-700 bg-teal-50/20">DL</th>
                                     <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-purple-600 bg-purple-50/20">Libur</th>
                                     <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-rose-500 bg-rose-50/15">Tidak Absen</th>
                                     <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider font-display">Total</th>
@@ -1096,7 +1193,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                                 <?php $no = 1; ?>
                                 <?php if (count($summary) === 0): ?>
                                     <tr>
-                                        <td colspan="9" class="px-6 py-8 text-center text-slate-400 italic">
+                                        <td colspan="10" class="px-6 py-8 text-center text-slate-400 italic">
                                             <div class="flex flex-col items-center justify-center py-6 gap-2">
                                                 <i class="fas fa-folder-open text-2xl text-slate-300"></i>
                                                 <p>Tidak ada data rekap untuk bulan ini.</p>
@@ -1107,7 +1204,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                                     <?php foreach ($summary as $user_key => $data): ?>
                                         <?php
                                         $jumlah_hari_int = intval($jumlah_hari);
-                                        $tidak_absen = $jumlah_hari_int - $data['tepat_waktu'] - $data['terlambat'] - $data['izin'] - $data['libur'];
+                                        $tidak_absen = $jumlah_hari_int - $data['tepat_waktu'] - $data['terlambat'] - $data['izin'] - $data['dl'] - $data['libur'];
                                         if ($tidak_absen < 0) {
                                             $tidak_absen = 0;
                                         }
@@ -1129,6 +1226,9 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                                             </td>
                                             <td class="border border-slate-200 px-3 py-3 whitespace-nowrap text-sm font-bold text-blue-600 text-center bg-blue-50/10">
                                                 <?= $data['izin'] ?>
+                                            </td>
+                                            <td class="border border-slate-200 px-3 py-3 whitespace-nowrap text-sm font-bold text-teal-700 text-center bg-teal-50/10">
+                                                <?= $data['dl'] ?>
                                             </td>
                                             <td class="border border-slate-200 px-3 py-3 whitespace-nowrap text-sm font-bold text-purple-600 text-center bg-purple-50/10">
                                                 <?= $data['libur'] ?>
@@ -1239,6 +1339,8 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                                                     $cls = 'bg-amber-50 text-amber-700 border border-amber-100';
                                                 } elseif ($s == 'Izin' || $s == 'Sakit') {
                                                     $cls = 'bg-blue-50 text-blue-700 border border-blue-100';
+                                                } elseif ($s == 'DL' || $s == 'Dinas Luar') {
+                                                    $cls = 'bg-teal-50 text-teal-700 border border-teal-100';
                                                 } elseif ($s == 'Libur') {
                                                     $cls = 'bg-purple-50 text-purple-700 border border-purple-100';
                                                 }

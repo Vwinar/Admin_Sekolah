@@ -48,10 +48,11 @@ while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     ];
 }
 
-// Fetch Izin
+// Fetch Izin & Dinas Luar
 $stmtIzin = $db->prepare("SELECT * FROM izin WHERE user_id = ? AND strftime('%Y-%m', date) = ? ORDER BY date DESC");
 $stmtIzin->execute([$user_id, $month_filter]);
 while ($row = $stmtIzin->fetch(PDO::FETCH_ASSOC)) {
+    $jenis = $row['jenis_izin'] ?? 'izin';
     $rekap_records[] = [
         'date' => $row['date'],
         'jam_masuk' => null,
@@ -59,7 +60,8 @@ while ($row = $stmtIzin->fetch(PDO::FETCH_ASSOC)) {
         'durasi' => '-',
         'status' => $row['status'],
         'keterangan' => $row['keterangan'],
-        'type' => 'izin'
+        'jenis_izin' => $jenis,
+        'type' => ($jenis === 'dinas_luar') ? 'dl' : 'izin'
     ];
 }
 
@@ -112,8 +114,11 @@ if ($izin_exists) {
 }
 
 $toast_message = '';
-if ($izin_exists)
-    $toast_message = 'Anda sudah melakukan izin hari ini.';
+if ($izin_exists) {
+    $toast_message = (($izin_today_jenis ?? '') === 'dinas_luar')
+        ? 'Anda sudah mengajukan Dinas Luar (DL) hari ini.'
+        : 'Anda sudah melakukan izin hari ini.';
+}
 
 ?>
 <!DOCTYPE html>
@@ -322,7 +327,7 @@ if ($izin_exists)
             <div class="space-y-3">
                 <button onclick="switchToIzinFromRadius()"
                     class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200 shadow-lg shadow-indigo-600/10 flex items-center justify-center gap-2">
-                    <i class="fas fa-envelope text-sm"></i> Ajukan Izin
+                    <i class="fas fa-envelope text-sm"></i> Ajukan Izin / Dinas Luar
                 </button>
                 <button
                     onclick="document.getElementById('radiusWarningModal').classList.add('hidden'); setLocation('Masuk');"
@@ -493,7 +498,7 @@ if ($izin_exists)
             <button onclick="showTab('izin')" id="tab_izin"
                 class="tab-btn tab-segment py-2.5 px-1 rounded-lg text-center transition-all <?= !$disable_izin_tab ? 'active bg-white text-indigo-600 shadow-sm' : 'text-slate-400 opacity-50 cursor-not-allowed' ?>"
                 <?= $disable_izin_tab ? 'disabled' : '' ?>>
-                Izin
+                Izin / DL
             </button>
             <button onclick="showTab('rekap')" id="tab_rekap"
                 class="tab-btn tab-segment py-2.5 px-1 rounded-lg text-center transition-all <?= !$disable_rekap_tab ? 'active bg-white text-indigo-600 shadow-sm' : 'text-slate-400' ?>">
@@ -867,13 +872,16 @@ if ($izin_exists)
                 </div>
             </div>
 
-            <!-- 3. Pengajuan Izin -->
+            <!-- 3. Pengajuan Izin / Dinas Luar -->
             <div id="izin_content" class="tab-content hidden">
                 <div class="bg-white rounded-lg p-5 shadow-sm border border-slate-100 space-y-4">
                     <div class="flex justify-between items-center pb-2 border-b border-slate-50">
                         <h3 class="font-bold text-slate-800 text-sm flex items-center gap-1.5">
-                            <i class="fas fa-envelope text-indigo-500"></i> Pengajuan Izin
+                            <i class="fas fa-envelope text-indigo-500"></i> Pengajuan Izin / Dinas Luar
                         </h3>
+                        <span class="text-[9px] font-bold px-2 py-0.5 rounded-lg bg-teal-50 text-teal-700 border border-teal-100">
+                            Bebas Radius
+                        </span>
                     </div>
 
                     <?php if ($toast_message): ?>
@@ -892,7 +900,17 @@ if ($izin_exists)
                         <input type="hidden" name="foto_base64" id="fotoBase64Izin" />
 
                         <div>
-                            <label class="text-[10px] font-bold text-slate-400 block mb-1">TANGGAL IZIN</label>
+                            <label class="text-[10px] font-bold text-slate-400 block mb-1">JENIS PENGAJUAN</label>
+                            <select name="jenis_izin" id="jenisIzinSelect"
+                                class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-500 transition-colors">
+                                <option value="izin">Izin</option>
+                                <option value="dinas_luar">Dinas Luar (DL)</option>
+                            </select>
+                            <p class="text-[10px] text-slate-400 mt-1">Izin maupun Dinas Luar dapat diajukan dari luar radius sekolah.</p>
+                        </div>
+
+                        <div>
+                            <label id="labelTanggalIzin" class="text-[10px] font-bold text-slate-400 block mb-1">TANGGAL IZIN</label>
                             <div class="relative">
                                 <input type="date" name="tanggal_izin" required
                                     class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-500 transition-colors"
@@ -901,9 +919,9 @@ if ($izin_exists)
                         </div>
 
                         <div>
-                            <label class="text-[10px] font-bold text-slate-400 block mb-1">ALASAN / KETERANGAN
+                            <label id="labelAlasanIzin" class="text-[10px] font-bold text-slate-400 block mb-1">ALASAN / KETERANGAN
                                 IZIN</label>
-                            <textarea name="alasan_izin" required
+                            <textarea name="alasan_izin" id="alasanIzinInput" required
                                 class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium text-slate-700 focus:outline-none focus:border-indigo-500 transition-colors"
                                 rows="3" placeholder="Tuliskan detail alasan izin Anda..."></textarea>
                         </div>
@@ -965,10 +983,10 @@ if ($izin_exists)
                             </div>
                         </div>
 
-                        <button type="submit"
+                        <button type="submit" id="izinSubmitBtn"
                             class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs py-3.5 rounded-lg transition duration-200 shadow-lg shadow-indigo-600/10 flex items-center justify-center gap-1.5 <?= $toast_message ? 'opacity-50 cursor-not-allowed' : '' ?>"
                             <?= $toast_message ? 'disabled' : '' ?>>
-                            <i class="fas fa-paper-plane text-xs"></i> Ajukan Izin Sekarang
+                            <i class="fas fa-paper-plane text-xs"></i> <span id="izinSubmitLabel">Ajukan Izin Sekarang</span>
                         </button>
                     </form>
                 </div>
@@ -1003,8 +1021,8 @@ if ($izin_exists)
                                                 <?= date('d M Y', strtotime($record['date'] ?? '-')) ?>
                                             </span>
                                             <span
-                                                class="ml-2 px-2 py-0.5 text-[8px] font-bold rounded-lg uppercase <?= ($record['type'] === 'absen') ? 'bg-purple-100 text-purple-700' : 'bg-blue-100 text-blue-700' ?>">
-                                                <?= htmlspecialchars($record['type'] ?? '-') ?>
+                                                class="ml-2 px-2 py-0.5 text-[8px] font-bold rounded-lg uppercase <?= ($record['type'] === 'absen') ? 'bg-purple-100 text-purple-700' : (($record['type'] === 'dl') ? 'bg-teal-100 text-teal-700' : 'bg-blue-100 text-blue-700') ?>">
+                                                <?= ($record['type'] === 'dl') ? 'DL' : htmlspecialchars($record['type'] ?? '-') ?>
                                             </span>
                                         </div>
 
@@ -1070,7 +1088,7 @@ if ($izin_exists)
             wajibFoto: <?= ($settings['wajib_foto'] ?? 0) == 1 ? 'true' : 'false' ?>
         };
     </script>
-    <script src="js/guru_absensi.js"></script>
+    <script src="js/guru_absensi.js?v=<?= filemtime(__DIR__ . '/js/guru_absensi.js') ?>"></script>
 </body>
 
 </html>

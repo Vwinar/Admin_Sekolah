@@ -376,7 +376,7 @@ try {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         user_id INTEGER NOT NULL,
         date TEXT NOT NULL,
-        jenis_izin TEXT NOT NULL CHECK(jenis_izin IN ('izin', 'sakit')),
+        jenis_izin TEXT NOT NULL CHECK(jenis_izin IN ('izin', 'sakit', 'dinas_luar')),
         keterangan TEXT,
         foto TEXT,
         status TEXT DEFAULT 'pending',
@@ -654,6 +654,56 @@ try {
         error_log("Failed to create UNIQUE INDEX on attendance: " . $e->getMessage());
     }
 
+    // --- MIGRATION FOR IZIN TABLE CHECK CONSTRAINT (ADD 'dinas_luar') ---
+    if (!function_exists('migrateIzinTableForDinasLuar')) {
+        function migrateIzinTableForDinasLuar(PDO $db): void {
+            $tableSql = (string) $db->query("SELECT sql FROM sqlite_master WHERE type='table' AND name='izin'")->fetchColumn();
+            if ($tableSql === '' || strpos($tableSql, "'dinas_luar'") !== false) {
+                return;
+            }
+
+            $fkWasOn = (int) $db->query("PRAGMA foreign_keys")->fetchColumn();
+            if ($fkWasOn) {
+                $db->exec("PRAGMA foreign_keys = OFF");
+            }
+
+            $startedTx = false;
+            try {
+                $db->beginTransaction();
+                $startedTx = true;
+                $db->exec("DROP TABLE IF EXISTS izin_new");
+                $db->exec("CREATE TABLE izin_new (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    date TEXT NOT NULL,
+                    jenis_izin TEXT NOT NULL CHECK(jenis_izin IN ('izin', 'sakit', 'dinas_luar')),
+                    keterangan TEXT,
+                    foto TEXT,
+                    status TEXT DEFAULT 'pending',
+                    lokasi_lat REAL,
+                    lokasi_lng REAL,
+                    jarak REAL,
+                    FOREIGN KEY(user_id) REFERENCES users(id)
+                )");
+                $db->exec("INSERT INTO izin_new (id, user_id, date, jenis_izin, keterangan, foto, status, lokasi_lat, lokasi_lng, jarak)
+                           SELECT id, user_id, date, jenis_izin, keterangan, foto, status, lokasi_lat, lokasi_lng, jarak FROM izin");
+                $db->exec("DROP TABLE izin");
+                $db->exec("ALTER TABLE izin_new RENAME TO izin");
+                $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_izin_user_date ON izin (user_id, date)");
+                $db->commit();
+            } catch (Throwable $e) {
+                if ($startedTx && $db->inTransaction()) {
+                    $db->rollBack();
+                }
+                error_log("Failed to migrate izin table for dinas_luar: " . $e->getMessage());
+            } finally {
+                if ($fkWasOn) {
+                    $db->exec("PRAGMA foreign_keys = ON");
+                }
+            }
+        }
+    }
+
     try {
         // Clean up duplicate izin rows (keep only the earliest id per user_id + date)
         $db->exec("DELETE FROM izin 
@@ -662,6 +712,8 @@ try {
                        FROM izin 
                        GROUP BY user_id, date
                    )");
+        // Migrate CHECK constraint to allow 'dinas_luar'
+        migrateIzinTableForDinasLuar($db);
         // Create unique index
         $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_izin_user_date ON izin (user_id, date)");
     } catch (PDOException $e) {

@@ -26,6 +26,40 @@ let isConfirmed = {
     'Izin': false
 };
 
+function getSelectedIzinMeta() {
+    const selectEl = document.getElementById('jenisIzinSelect');
+    const isDL = selectEl && selectEl.value === 'dinas_luar';
+    return {
+        isDL,
+        value: isDL ? 'dinas_luar' : 'izin',
+        label: isDL ? 'Dinas Luar (DL)' : 'Izin',
+        confirmTitle: isDL ? 'Konfirmasi Dinas Luar (DL)' : 'Konfirmasi Pengajuan Izin',
+        confirmHtml: isDL
+            ? 'Apakah Anda yakin ingin mengajukan <strong>Dinas Luar (DL)</strong> untuk tanggal tersebut?'
+            : 'Apakah Anda yakin ingin mengajukan <strong>Izin</strong> untuk tanggal tersebut?',
+        iconClass: isDL ? 'fas fa-briefcase' : 'fas fa-envelope',
+        iconContainerClasses: isDL
+            ? ['bg-teal-50', 'text-teal-600', 'border', 'border-teal-100']
+            : ['bg-blue-50', 'text-blue-500', 'border', 'border-blue-100'],
+        btnClasses: isDL
+            ? ['bg-teal-600', 'hover:bg-teal-700', 'shadow-teal-600/10']
+            : ['bg-blue-600', 'hover:bg-blue-700', 'shadow-blue-600/10']
+    };
+}
+
+function updateIzinFormLabels() {
+    const meta = getSelectedIzinMeta();
+    const lblTanggal = document.getElementById('labelTanggalIzin');
+    const lblAlasan = document.getElementById('labelAlasanIzin');
+    const alasanInput = document.getElementById('alasanIzinInput');
+    const submitLabel = document.getElementById('izinSubmitLabel');
+
+    if (lblTanggal) lblTanggal.textContent = meta.isDL ? 'TANGGAL DINAS LUAR' : 'TANGGAL IZIN';
+    if (lblAlasan) lblAlasan.textContent = meta.isDL ? 'KETERANGAN / TUGAS DINAS LUAR' : 'ALASAN / KETERANGAN IZIN';
+    if (alasanInput) alasanInput.placeholder = meta.isDL ? 'Tuliskan detail tugas atau kegiatan dinas luar...' : 'Tuliskan detail alasan izin Anda...';
+    if (submitLabel) submitLabel.textContent = meta.isDL ? 'Ajukan Dinas Luar (DL)' : 'Ajukan Izin Sekarang';
+}
+
 function showConfirmModal(section) {
     pendingSection = section;
 
@@ -57,11 +91,12 @@ function showConfirmModal(section) {
         icon.className = 'fas fa-sign-out-alt';
         submitBtn.classList.add('bg-amber-500', 'hover:bg-amber-600', 'shadow-amber-500/10');
     } else if (section === 'Izin') {
-        titleEl.textContent = 'Konfirmasi Pengajuan Izin';
-        msgEl.innerHTML = 'Apakah Anda yakin ingin mengajukan <strong>Izin</strong> untuk tanggal tersebut?';
-        iconContainer.classList.add('bg-blue-50', 'text-blue-500', 'border', 'border-blue-100');
-        icon.className = 'fas fa-envelope';
-        submitBtn.classList.add('bg-blue-600', 'hover:bg-blue-700', 'shadow-blue-600/10');
+        const meta = getSelectedIzinMeta();
+        titleEl.textContent = meta.confirmTitle;
+        msgEl.innerHTML = meta.confirmHtml;
+        iconContainer.classList.add(...meta.iconContainerClasses);
+        icon.className = meta.iconClass;
+        submitBtn.classList.add(...meta.btnClasses);
     }
 
     modal.classList.remove('hidden');
@@ -692,7 +727,7 @@ function validateForm(section) {
     if (WAJIB_FOTO) {
         const hiddenInput = document.getElementById(`fotoBase64${section}`);
         if (!hiddenInput || !hiddenInput.value) {
-            const label = section === 'Masuk' ? 'Absen Masuk' : (section === 'Pulang' ? 'Absen Pulang' : 'Pengajuan Izin');
+            const label = section === 'Masuk' ? 'Absen Masuk' : (section === 'Pulang' ? 'Absen Pulang' : 'Pengajuan ' + getSelectedIzinMeta().label);
             showToast(`Anda harus mengambil foto selfie terlebih dahulu sebelum mengirim ${label}.`, "error");
             return false;
         }
@@ -809,6 +844,12 @@ document.addEventListener('DOMContentLoaded', () => {
     updateClock();
 
     updateFaceDetectionStatus();
+
+    const jenisIzinSelect = document.getElementById('jenisIzinSelect');
+    if (jenisIzinSelect) {
+        jenisIzinSelect.addEventListener('change', updateIzinFormLabels);
+        updateIzinFormLabels();
+    }
 });
 
 window.onload = function () {
