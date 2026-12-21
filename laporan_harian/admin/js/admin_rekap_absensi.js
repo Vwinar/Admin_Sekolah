@@ -250,28 +250,51 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const logSearchInput = document.getElementById('logSearchInput');
-    if (logSearchInput) {
-        logSearchInput.addEventListener('input', function(e) {
-            const query = e.target.value.toLowerCase();
-            const rows = document.querySelectorAll('#logTableBody tr');
-            let visibleCount = 0;
-            rows.forEach(row => {
-                const nameCol = row.querySelector('.teacher-name');
-                const nipCol = row.querySelector('.teacher-nip');
-                if (!nameCol) return;
-                
-                const name = nameCol.textContent.toLowerCase();
-                const nip = nipCol ? nipCol.textContent.toLowerCase() : '';
-                if (name.includes(query) || nip.includes(query)) {
-                    row.style.display = '';
-                    visibleCount++;
-                } else {
-                    row.style.display = 'none';
-                }
-            });
-            const countText = document.getElementById('logCountText');
-            if (countText) countText.textContent = visibleCount;
+    const logStatusFilter = document.getElementById('logStatusFilter');
+
+    function filterLogTable() {
+        const query = logSearchInput ? logSearchInput.value.toLowerCase() : '';
+        const selectedStatus = logStatusFilter ? logStatusFilter.value : 'all';
+        const rows = document.querySelectorAll('#logTableBody tr');
+        let visibleCount = 0;
+
+        rows.forEach(row => {
+            const nameCol = row.querySelector('.teacher-name');
+            const nipCol = row.querySelector('.teacher-nip');
+            if (!nameCol) return;
+
+            const name = nameCol.textContent.toLowerCase();
+            const nip = nipCol ? nipCol.textContent.toLowerCase() : '';
+            const rowStatus = (row.dataset.status || '').trim();
+            const rowStatusUpper = rowStatus.toUpperCase();
+
+            const matchText = name.includes(query) || nip.includes(query);
+            let matchStatus = true;
+            if (selectedStatus === 'tepat_waktu') {
+                matchStatus = (rowStatusUpper === 'HADIR' || rowStatusUpper === 'TEPAT WAKTU');
+            } else if (selectedStatus === 'DL') {
+                matchStatus = (rowStatusUpper === 'DL' || rowStatusUpper === 'DINAS LUAR' || rowStatusUpper === 'DINAS_LUAR');
+            } else if (selectedStatus !== 'all') {
+                matchStatus = (rowStatusUpper === selectedStatus.toUpperCase());
+            }
+
+            if (matchText && matchStatus) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
         });
+
+        const countText = document.getElementById('logCountText');
+        if (countText) countText.textContent = visibleCount;
+    }
+
+    if (logSearchInput) {
+        logSearchInput.addEventListener('input', filterLogTable);
+    }
+    if (logStatusFilter) {
+        logStatusFilter.addEventListener('change', filterLogTable);
     }
 
     const selectPrintBtn = document.getElementById('selectPrintDateBtn');

@@ -958,14 +958,14 @@ if ($izin_exists) {
                             <div class="grid grid-cols-2 gap-3 items-center">
                                 <div class="camera-trigger rounded-lg p-4 text-center cursor-pointer flex flex-col items-center justify-center h-32"
                                     onclick="document.getElementById('fotoIzin').click()">
-                                    <input type="file" id="fotoIzin" accept="image/*" capture="environment" name="foto"
+                                    <input type="file" id="fotoIzin" accept="image/*" name="foto"
                                         class="hidden"
                                         onchange="previewFoto(event, 'fotoPreviewIzin', 'fotoBase64Izin')" />
                                     <div
                                         class="w-10 h-10 bg-indigo-50 text-indigo-500 rounded-lg flex items-center justify-center mb-1">
                                         <i class="fas fa-camera text-base"></i>
                                     </div>
-                                    <span class="text-[10px] font-bold text-slate-600 block">Ambil Foto</span>
+                                    <span class="text-[10px] font-bold text-slate-600 block">Pilih / Ambil Foto</span>
                                     <span
                                         class="text-[8px] text-slate-400 mt-0.5"><?= ($settings['wajib_foto'] ?? 0) == 1 ? 'Wajib Dilampirkan' : 'Opsional' ?></span>
                                 </div>

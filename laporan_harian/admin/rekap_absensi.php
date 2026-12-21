@@ -938,17 +938,18 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
             $tot_i = array_sum(array_column($summary, 'izin'));
             $tot_dl = array_sum(array_column($summary, 'dl'));
             $tot_l = array_sum(array_column($summary, 'libur'));
+            $waktu_masuk_label = substr($waktuMasukSetting, 0, 5);
             ?>
             <div class="grid grid-cols-2 lg:grid-cols-5 border border-[#e4e7e9] rounded-lg bg-white overflow-hidden no-print">
                 <div class="p-4 sm:p-5 border-b lg:border-b-0 border-r border-[#e4e7e9]">
                     <p class="text-[13px] font-medium text-[#595d60]">Tepat waktu</p>
                     <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5" style="font-variant-numeric:tabular-nums;"><?= $tot_h ?></p>
-                    <p class="text-xs text-[#1e7b4f] mt-1">Datang sebelum 07:00</p>
+                    <p class="text-xs text-[#1e7b4f] mt-1">Datang &le; <?= htmlspecialchars($waktu_masuk_label) ?></p>
                 </div>
                 <div class="p-4 sm:p-5 border-b lg:border-b-0 lg:border-r border-[#e4e7e9]">
                     <p class="text-[13px] font-medium text-[#595d60]">Terlambat</p>
                     <p class="text-[28px] font-normal text-[#131416] leading-tight mt-1.5" style="font-variant-numeric:tabular-nums;"><?= $tot_t ?></p>
-                    <p class="text-xs text-[#92400e] mt-1">Datang setelah 07:00</p>
+                    <p class="text-xs text-[#92400e] mt-1">Datang &gt; <?= htmlspecialchars($waktu_masuk_label) ?></p>
                 </div>
                 <div class="p-4 sm:p-5 border-b lg:border-b-0 border-r border-[#e4e7e9]">
                     <p class="text-[13px] font-medium text-[#595d60]">Izin disetujui</p>
@@ -1013,6 +1014,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                 <h1>PEMERINTAH KABUPATEN LAMONGAN</h1>
                 <h1>DINAS PENDIDIKAN</h1>
                 <h2><?= htmlspecialchars(strtoupper($school_name)) ?></h2>
+                <p style="font-size: 9pt; font-weight: bold; margin: 3px 0 0 0;">REKAPITULASI ABSENSI GURU &mdash; BULAN: <?= htmlspecialchars(strtoupper($formatted_month_year)) ?></p>
             </div>
 
             <!-- TAB 1: Matrix Calendar Table -->
@@ -1055,7 +1057,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                                 <?php 
                                 $no = 1;
                                 if (!function_exists('getCellColorStyle')) {
-                                    function getCellColorStyle($val) {
+                                    function getCellColorStyle($val, $thresholdTs = null) {
                                         if ($val === 'ABSEN' || $val === 'ABS') {
                                             return 'status-abs text-slate-400 bg-slate-50/40 font-normal';
                                         }
@@ -1067,7 +1069,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                                         }
                                         if (preg_match('/^\d{2}:\d{2}/', $val)) {
                                             $time = strtotime($val);
-                                            $threshold = strtotime('07:00:00');
+                                            $threshold = $thresholdTs !== null ? $thresholdTs : strtotime('07:00:00');
                                             if ($time <= $threshold) {
                                                 return 'status-tepat text-emerald-600 bg-emerald-50/50 font-semibold';
                                             } else {
@@ -1099,7 +1101,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                                                 $disp = substr($val, 0, 5);
                                             }
                                             if (strlen($disp) > 5) $disp = substr($disp, 0, 4);
-                                            $styleClass = getCellColorStyle($val);
+                                            $styleClass = getCellColorStyle($val, $on_time_threshold);
                                             ?>
                                             <td class="border border-slate-200 text-center p-0.5 text-[9px] <?= $styleClass ?>">
                                                 <?= htmlspecialchars($disp) ?>
@@ -1124,7 +1126,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                                                 $disp = substr($val, 0, 5);
                                             }
                                             if (strlen($disp) > 5) $disp = substr($disp, 0, 4);
-                                            $styleClass = getCellColorStyle($val);
+                                            $styleClass = getCellColorStyle($val, $on_time_threshold);
                                             ?>
                                             <td class="border border-slate-200 text-center p-0.5 text-[9px] <?= $styleClass ?>">
                                                 <?= htmlspecialchars($disp) ?>
@@ -1143,6 +1145,13 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                             </tbody>
                         </table>
                     </div>
+                </div>
+
+                <!-- Legend (Print Only) -->
+                <div class="hidden print:block mt-2 text-[9px]">
+                    <strong>Keterangan:</strong>
+                    DTG = Datang &middot; PLG = Pulang &middot; TTD = Tanda Tangan &middot;
+                    IZIN = Izin &middot; DL = Dinas Luar &middot; ABS = Tidak Absen &middot; Ming = Minggu
                 </div>
 
                 <!-- Signature Page 1 (Print Only) -->
@@ -1166,6 +1175,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                     <h1>PEMERINTAH KABUPATEN LAMONGAN</h1>
                     <h1>DINAS PENDIDIKAN</h1>
                     <h2><?= htmlspecialchars(strtoupper($school_name)) ?></h2>
+                    <p style="font-size: 9pt; font-weight: bold; margin: 3px 0 0 0;">RINGKASAN ABSENSI GURU &mdash; BULAN: <?= htmlspecialchars(strtoupper($formatted_month_year)) ?></p>
                 </div>
 
                 <div class="glass-card rounded-2xl overflow-hidden border border-slate-200 print-container">
@@ -1270,14 +1280,25 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                     <div class="p-6 border-b border-slate-100">
                         <h2 class="text-lg font-bold font-display text-slate-800 mb-4">Log Riwayat Absensi Guru</h2>
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                            <div class="relative max-w-md w-full">
-                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
-                                    <i class="fas fa-search text-sm"></i>
-                                </span>
-                                <input type="text" id="logSearchInput" placeholder="Cari nama guru atau NIP..." 
-                                    class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm transition-all font-medium">
+                            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
+                                <div class="relative max-w-md w-full">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                                        <i class="fas fa-search text-sm"></i>
+                                    </span>
+                                    <input type="text" id="logSearchInput" placeholder="Cari nama guru atau NIP..." 
+                                        class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm transition-all font-medium">
+                                </div>
+                                <select id="logStatusFilter"
+                                    class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm font-medium text-slate-700">
+                                    <option value="all">Semua Status</option>
+                                    <option value="tepat_waktu">Tepat Waktu / Hadir</option>
+                                    <option value="Terlambat">Terlambat</option>
+                                    <option value="Izin">Izin</option>
+                                    <option value="DL">DL (Dinas Luar)</option>
+                                    <option value="Libur">Libur</option>
+                                </select>
                             </div>
-                            <div class="text-xs text-slate-500 font-semibold bg-slate-100 py-1.5 px-3 rounded-lg border border-slate-200/50">
+                            <div class="text-xs text-slate-500 font-semibold bg-slate-100 py-1.5 px-3 rounded-lg border border-slate-200/50 whitespace-nowrap">
                                 Total Log: <span id="logCountText" class="font-bold text-slate-700"><?= count($records) ?></span> data
                             </div>
                         </div>
@@ -1307,7 +1328,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($records as $idx => $r): ?>
-                                        <tr class="hover:bg-slate-50/50 transition-colors">
+                                        <tr class="hover:bg-slate-50/50 transition-colors" data-status="<?= htmlspecialchars($r['status'] ?? '') ?>">
                                             <td class="px-6 py-4 whitespace-nowrap text-sm text-slate-400 font-medium"><?= $idx + 1 ?></td>
                                             <td class="px-6 py-4 whitespace-nowrap text-sm font-semibold text-slate-800">
                                                 <div class="font-semibold text-slate-800 teacher-name"><?= htmlspecialchars($r['full_name']) ?></div>

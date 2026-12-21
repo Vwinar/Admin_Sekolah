@@ -22,6 +22,7 @@ try {
     $db = new PDO('sqlite:' . $db_file);
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $db->exec("PRAGMA busy_timeout = 5000;");
 
     // Create Users Table
     $queryUsers = "CREATE TABLE IF NOT EXISTS users (
