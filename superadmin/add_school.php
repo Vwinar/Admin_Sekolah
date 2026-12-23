@@ -34,12 +34,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $checkCodeStmt = $sadb->prepare("SELECT COUNT(*) FROM schools WHERE school_code = ?");
         while (true) {
             $checkCodeStmt->execute([$school_code]);
-            if ((int)$checkCodeStmt->fetchColumn() === 0) {
+            $codeCount = (int)$checkCodeStmt->fetchColumn();
+            $checkCodeStmt->closeCursor();
+            if ($codeCount === 0) {
                 break;
             }
             $next_id++;
             $school_code = 'school_' . str_pad($next_id, 3, '0', STR_PAD_LEFT);
         }
+        $checkCodeStmt = null;
 
         $reservation = reserve_global_username($admin_username, $school_code);
         if (!$reservation['ok']) {

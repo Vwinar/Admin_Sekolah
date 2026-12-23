@@ -387,6 +387,9 @@ function ensure_global_usernames_registry(?PDO $sdb = null): ?PDO
         }
 
         $sdb->exec('PRAGMA busy_timeout = 5000');
+        try {
+            $sdb->exec('PRAGMA journal_mode = WAL');
+        } catch (Exception $e) {}
         $sdb->exec("CREATE TABLE IF NOT EXISTS global_usernames (
             username TEXT PRIMARY KEY NOT NULL,
             school_code TEXT NOT NULL,
@@ -496,6 +499,8 @@ function check_username_availability_globally(string $username, ?string $exclude
             $stmtReg = $sdb->prepare("SELECT school_code, user_id FROM global_usernames WHERE username = ?");
             $stmtReg->execute([$normUsername]);
             $regRow = $stmtReg->fetch(PDO::FETCH_ASSOC);
+            $stmtReg->closeCursor();
+            $stmtReg = null;
             if ($regRow) {
                 $isOwnUser = (
                     $exclude_user_id !== null &&
@@ -547,7 +552,10 @@ function check_username_availability_globally(string $username, ?string $exclude
             $saPdo->exec('PRAGMA busy_timeout = 3000');
             $stmt = $saPdo->prepare("SELECT COUNT(*) FROM superadmins WHERE LOWER(username) = ?");
             $stmt->execute([$normUsername]);
-            if ((int)$stmt->fetchColumn() > 0) {
+            $saCount = (int)$stmt->fetchColumn();
+            $stmt->closeCursor();
+            $stmt = null;
+            if ($saCount > 0) {
                 return [
                     'exists' => true,
                     'scope' => 'superadmin',

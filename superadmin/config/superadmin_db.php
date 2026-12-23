@@ -14,6 +14,10 @@ try {
     $sadb = new PDO('sqlite:' . $superadmin_db_file);
     $sadb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $sadb->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+    $sadb->exec('PRAGMA busy_timeout = 5000');
+    try {
+        $sadb->exec('PRAGMA journal_mode = WAL');
+    } catch (Exception $e) {}
 
     // Tabel superadmins
     $sadb->exec("CREATE TABLE IF NOT EXISTS superadmins (
