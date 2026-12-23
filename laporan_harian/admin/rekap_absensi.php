@@ -25,6 +25,44 @@ function ensureTanggalCetakColumns(PDO $db): void {
     }
 }
 
+// Handle POST for Indonesia Holiday Sync & Custom Holiday CRUD (must be before redirect)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && in_array($_POST['action'], ['sync_indonesia_holidays', 'add_holiday', 'delete_holiday'], true)) {
+    header('Content-Type: application/json');
+    if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
+        echo json_encode(['success' => false, 'error' => 'Unauthorized']);
+        exit();
+    }
+    require_once __DIR__ . '/../utils/auto_absen_helper.php';
+    $action = $_POST['action'];
+
+    if ($action === 'sync_indonesia_holidays') {
+        $syncYear = intval($_POST['year'] ?? date('Y'));
+        $includeCuti = !empty($_POST['include_cuti']);
+        $res = syncIndonesiaHolidays($db, $syncYear, $includeCuti);
+        echo json_encode(['success' => true, 'result' => $res]);
+        exit();
+    }
+
+    if ($action === 'add_holiday') {
+        $hDate = trim($_POST['date'] ?? '');
+        $hDesc = trim($_POST['description'] ?? '');
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $hDate) || $hDesc === '') {
+            echo json_encode(['success' => false, 'error' => 'Tanggal dan keterangan wajib diisi.']);
+            exit();
+        }
+        $ok = addCustomHoliday($db, $hDate, $hDesc);
+        echo json_encode(['success' => (bool)$ok]);
+        exit();
+    }
+
+    if ($action === 'delete_holiday') {
+        $hDate = trim($_POST['date'] ?? '');
+        $ok = deleteHoliday($db, $hDate);
+        echo json_encode(['success' => (bool)$ok]);
+        exit();
+    }
+}
+
 // Handle POST to save tanggal_cetak & optional Korwil signature (must be before redirect)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'save_tanggal_cetak') {
     if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
@@ -279,13 +317,18 @@ $formatted_month_year = $month_name . ' ' . $year;
 require_once __DIR__ . '/../utils/auto_absen_helper.php';
 syncAutoAbsenForMonth($db, $month_filter, $jumlah_hari);
 
-// Fetch Holidays
+// Fetch Holidays (Bulan & Tahun)
 $holidays = [];
 $stmt = $db->prepare("SELECT date, description FROM holidays WHERE strftime('%Y-%m', date) = ?");
 $stmt->execute([$month_filter]);
 while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     $holidays[$row['date']] = $row['description'];
 }
+
+$year_holidays = [];
+$stmtYearH = $db->prepare("SELECT date, description FROM holidays WHERE strftime('%Y', date) = ? ORDER BY date ASC");
+$stmtYearH->execute([(string)$year]);
+$year_holidays = $stmtYearH->fetchAll(PDO::FETCH_ASSOC);
 
 // Fetch Gurus
 $guru_users = [];
@@ -974,6 +1017,10 @@ uksort($summary, 'strnatcasecmp');
                         class="inline-flex items-center gap-1.5 bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors">
                         <i class="fas fa-file-invoice text-xs text-[#595d60]"></i> Daily Recap
                     </a>
+                    <button type="button" id="manageHolidaysBtn"
+                        class="inline-flex items-center gap-1.5 bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors">
+                        <i class="fas fa-calendar-check text-xs text-purple-600"></i> Libur Nasional
+                    </button>
                     <button type="button" id="selectPrintDateBtn"
                         class="inline-flex items-center gap-1.5 bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors">
                         <i class="fas fa-calendar-day text-xs text-[#595d60]"></i> Tanggal Cetak
@@ -1553,6 +1600,80 @@ uksort($summary, 'strnatcasecmp');
         </div>
     </div>
 
+    <!-- Modal Kelola & Sinkron Libur Nasional (Screen Only) -->
+    <div id="holidayModal" class="fixed inset-0 bg-slate-900/60 hidden z-50 flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl transform transition-all max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+                <div>
+                    <h3 class="text-lg font-bold font-display text-slate-800">Kalender Libur Nasional &amp; Cuti Bersama</h3>
+                    <p class="text-xs text-slate-500">Tanggal libur otomatis ditandai di rekap &amp; dilewati oleh auto-absen.</p>
+                </div>
+                <button type="button" id="closeHolidayModalBtn" class="text-slate-400 hover:text-slate-600 text-xl leading-none">&times;</button>
+            </div>
+
+            <!-- Sinkronisasi Kalender Indonesia -->
+            <div class="bg-purple-50/60 border border-purple-200/70 rounded-xl p-4 mb-4">
+                <p class="text-xs font-bold text-purple-900 uppercase tracking-wider mb-2">Sinkron Kalender Indonesia (SKB 3 Menteri)</p>
+                <div class="flex flex-wrap items-center gap-2 mb-2.5">
+                    <select id="syncHolidayYear" class="px-3 py-2 bg-white border border-purple-200 rounded-lg text-sm font-semibold text-slate-700">
+                        <option value="2025" <?= ((int)$year === 2025) ? 'selected' : '' ?>>Tahun 2025</option>
+                        <option value="2026" <?= ((int)$year === 2026) ? 'selected' : '' ?>>Tahun 2026</option>
+                        <option value="2027" <?= ((int)$year === 2027) ? 'selected' : '' ?>>Tahun 2027</option>
+                    </select>
+                    <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
+                        <input type="checkbox" id="syncIncludeCuti" checked class="rounded border-slate-300 text-purple-600">
+                        <span>Sertakan Cuti Bersama</span>
+                    </label>
+                </div>
+                <button type="button" id="runSyncHolidaysBtn"
+                    class="w-full py-2 px-4 bg-purple-700 hover:bg-purple-800 text-white rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-2">
+                    <i class="fas fa-rotate"></i> Sinkronkan Tanggal Merah &amp; Cuti Bersama
+                </button>
+            </div>
+
+            <!-- Tambah Libur Manual -->
+            <div class="border border-slate-200 rounded-xl p-4 mb-4">
+                <p class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Tambah Tanggal Libur Manual</p>
+                <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
+                    <input type="date" id="customHolidayDate" value="<?= htmlspecialchars($month_filter . '-01') ?>"
+                        class="sm:col-span-2 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+                    <input type="text" id="customHolidayDesc" placeholder="Label singkat (mis: Natal / Cuti)"
+                        class="sm:col-span-2 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
+                    <button type="button" id="addCustomHolidayBtn"
+                        class="py-2 px-3 bg-slate-900 hover:bg-slate-800 text-white rounded-lg text-xs font-bold">
+                        Tambah
+                    </button>
+                </div>
+            </div>
+
+            <!-- Daftar Libur Tahun Aktif -->
+            <div>
+                <p class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                    Daftar Libur Tahun <?= htmlspecialchars((string)$year) ?> (<?= count($year_holidays) ?> hari)
+                </p>
+                <div class="max-h-52 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+                    <?php if (empty($year_holidays)): ?>
+                        <p class="text-xs text-slate-400 italic text-center py-4">Belum ada tanggal libur tercatat untuk tahun <?= htmlspecialchars((string)$year) ?>.</p>
+                    <?php else: ?>
+                        <?php foreach ($year_holidays as $yh): ?>
+                            <div class="flex items-center justify-between px-3 py-2 text-xs hover:bg-slate-50">
+                                <div>
+                                    <span class="font-mono font-semibold text-slate-700"><?= htmlspecialchars($yh['date']) ?></span>
+                                    <span class="mx-1.5 text-slate-300">·</span>
+                                    <span class="text-purple-700 font-semibold"><?= htmlspecialchars($yh['description']) ?></span>
+                                </div>
+                                <button type="button" onclick="deleteHolidayDate('<?= htmlspecialchars($yh['date']) ?>')"
+                                    class="text-rose-500 hover:text-rose-700 px-2 py-0.5 rounded hover:bg-rose-50" title="Hapus">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Modal Image Preview (Popup Foto Full Screen) -->
     <div id="imagePreviewModal" class="fixed inset-0 bg-slate-950/80 hidden z-[100] flex items-center justify-center p-4 no-print" onclick="hideModal('imagePreviewModal')">
         <div class="relative max-w-3xl w-full flex flex-col items-center justify-center transform transition-all duration-300 scale-95 opacity-0" id="imagePreviewModalContainer" onclick="event.stopPropagation()">
@@ -1577,6 +1698,93 @@ uksort($summary, 'strnatcasecmp');
     </script>
     <script src="js/admin_absensi.js"></script>
     <script src="js/admin_rekap_absensi.js?v=<?= filemtime(__DIR__ . '/js/admin_rekap_absensi.js') ?>"></script>
+    <script>
+        (function () {
+            const holidayModal = document.getElementById('holidayModal');
+            const openBtn = document.getElementById('manageHolidaysBtn');
+            const closeBtn = document.getElementById('closeHolidayModalBtn');
+            const syncBtn = document.getElementById('runSyncHolidaysBtn');
+            const addBtn = document.getElementById('addCustomHolidayBtn');
+
+            if (openBtn && holidayModal) {
+                openBtn.addEventListener('click', () => holidayModal.classList.remove('hidden'));
+            }
+            if (closeBtn && holidayModal) {
+                closeBtn.addEventListener('click', () => holidayModal.classList.add('hidden'));
+            }
+            if (holidayModal) {
+                holidayModal.addEventListener('click', (e) => {
+                    if (e.target === holidayModal) holidayModal.classList.add('hidden');
+                });
+            }
+
+            async function postHolidayAction(params) {
+                const body = new URLSearchParams(params);
+                const resp = await fetch('rekap_absensi.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: body.toString()
+                });
+                return resp.json();
+            }
+
+            if (syncBtn) {
+                syncBtn.addEventListener('click', async () => {
+                    syncBtn.disabled = true;
+                    syncBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Menyinkronkan...';
+                    try {
+                        const year = document.getElementById('syncHolidayYear').value;
+                        const includeCuti = document.getElementById('syncIncludeCuti').checked ? '1' : '0';
+                        const data = await postHolidayAction({
+                            action: 'sync_indonesia_holidays',
+                            year: year,
+                            include_cuti: includeCuti
+                        });
+                        if (data.success) {
+                            window.location.reload();
+                        } else {
+                            alert(data.error || 'Gagal menyinkronkan libur.');
+                        }
+                    } catch (err) {
+                        alert('Terjadi kesalahan jaringan.');
+                    } finally {
+                        syncBtn.disabled = false;
+                    }
+                });
+            }
+
+            if (addBtn) {
+                addBtn.addEventListener('click', async () => {
+                    const dateVal = document.getElementById('customHolidayDate').value;
+                    const descVal = document.getElementById('customHolidayDesc').value.trim();
+                    if (!dateVal || !descVal) {
+                        alert('Tanggal dan keterangan libur wajib diisi.');
+                        return;
+                    }
+                    const data = await postHolidayAction({
+                        action: 'add_holiday',
+                        date: dateVal,
+                        description: descVal
+                    });
+                    if (data.success) {
+                        window.location.reload();
+                    } else {
+                        alert(data.error || 'Gagal menambah tanggal libur.');
+                    }
+                });
+            }
+
+            window.deleteHolidayDate = async function (dateStr) {
+                if (!confirm('Hapus tanggal libur ' + dateStr + '?')) return;
+                const data = await postHolidayAction({ action: 'delete_holiday', date: dateStr });
+                if (data.success) {
+                    window.location.reload();
+                } else {
+                    alert(data.error || 'Gagal menghapus tanggal libur.');
+                }
+            };
+        })();
+    </script>
 </body>
 
 </html>

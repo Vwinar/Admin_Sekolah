@@ -162,3 +162,85 @@ if (!function_exists('syncAutoAbsenForMonth')) {
         return $affected;
     }
 }
+
+if (!function_exists('ensureHolidaysTable')) {
+    function ensureHolidaysTable(PDO $db): void
+    {
+        $db->exec("CREATE TABLE IF NOT EXISTS holidays (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date TEXT NOT NULL UNIQUE,
+            description TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )");
+    }
+}
+
+if (!function_exists('syncIndonesiaHolidays')) {
+    /**
+     * Sinkronkan kalender libur nasional Indonesia (& opsional cuti bersama) ke tabel holidays.
+     * Membersihkan record attendance otomatis ('Hadir Otomatis (Privilege)') pada tanggal libur terkait.
+     */
+    function syncIndonesiaHolidays(PDO $db, int $year, bool $includeCutiBersama = true): array
+    {
+        require_once __DIR__ . '/../config/indonesia_holidays.php';
+        ensureHolidaysTable($db);
+
+        $entries = get_indonesia_holidays_by_year($year);
+        if (empty($entries)) {
+            return ['inserted' => 0, 'cleaned_auto' => 0, 'total_catalog' => 0];
+        }
+
+        $stmtInsert = $db->prepare("INSERT OR IGNORE INTO holidays (date, description) VALUES (?, ?)");
+        $stmtCleanAuto = $db->prepare("DELETE FROM attendance WHERE date = ? AND keterangan = 'Hadir Otomatis (Privilege)'");
+
+        $inserted = 0;
+        $cleanedAuto = 0;
+
+        foreach ($entries as $item) {
+            if (!empty($item['cuti']) && !$includeCutiBersama) {
+                continue;
+            }
+            $label = trim((string)($item['label'] ?? $item['description'] ?? 'Libur'));
+            $stmtInsert->execute([$item['date'], $label]);
+            $inserted += $stmtInsert->rowCount();
+
+            $stmtCleanAuto->execute([$item['date']]);
+            $cleanedAuto += $stmtCleanAuto->rowCount();
+        }
+
+        return [
+            'inserted' => $inserted,
+            'cleaned_auto' => $cleanedAuto,
+            'total_catalog' => count($entries),
+        ];
+    }
+}
+
+if (!function_exists('addCustomHoliday')) {
+    function addCustomHoliday(PDO $db, string $date, string $description): bool
+    {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || trim($description) === '') {
+            return false;
+        }
+        ensureHolidaysTable($db);
+        $stmt = $db->prepare("INSERT OR REPLACE INTO holidays (date, description) VALUES (?, ?)");
+        $ok = $stmt->execute([$date, trim($description)]);
+        if ($ok) {
+            $stmtClean = $db->prepare("DELETE FROM attendance WHERE date = ? AND keterangan = 'Hadir Otomatis (Privilege)'");
+            $stmtClean->execute([$date]);
+        }
+        return $ok;
+    }
+}
+
+if (!function_exists('deleteHoliday')) {
+    function deleteHoliday(PDO $db, string $date): bool
+    {
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
+            return false;
+        }
+        ensureHolidaysTable($db);
+        $stmt = $db->prepare("DELETE FROM holidays WHERE date = ?");
+        return $stmt->execute([$date]);
+    }
+}

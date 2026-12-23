@@ -1,0 +1,88 @@
+<?php
+/**
+ * Dataset Hari Libur Nasional & Cuti Bersama Indonesia (SKB 3 Menteri)
+ * Digunakan untuk sinkronisasi otomatis ke tabel `holidays`.
+ */
+
+function get_indonesia_holidays_by_year(int $year): array
+{
+    $catalog = [
+        2025 => [
+            ['date' => '2025-01-01', 'label' => 'Tahun Baru', 'description' => 'Tahun Baru 2025 Masehi', 'cuti' => false],
+            ['date' => '2025-01-27', 'label' => 'Isra Mikraj', 'description' => 'Isra Mikraj Nabi Muhammad SAW', 'cuti' => false],
+            ['date' => '2025-01-28', 'label' => 'Cuti Imlek', 'description' => 'Cuti Bersama Tahun Baru Imlek 2576', 'cuti' => true],
+            ['date' => '2025-01-29', 'label' => 'Imlek', 'description' => 'Tahun Baru Imlek 2576 Kongzili', 'cuti' => false],
+            ['date' => '2025-03-28', 'label' => 'Cuti Nyepi', 'description' => 'Cuti Bersama Hari Suci Nyepi', 'cuti' => true],
+            ['date' => '2025-03-29', 'label' => 'Nyepi', 'description' => 'Hari Suci Nyepi Tahun Baru Saka 1947', 'cuti' => false],
+            ['date' => '2025-03-31', 'label' => 'Idul Fitri', 'description' => 'Hari Raya Idul Fitri 1446 H', 'cuti' => false],
+            ['date' => '2025-04-01', 'label' => 'Idul Fitri', 'description' => 'Hari Raya Idul Fitri 1446 H', 'cuti' => false],
+            ['date' => '2025-04-02', 'label' => 'Cuti Lebaran', 'description' => 'Cuti Bersama Idul Fitri 1446 H', 'cuti' => true],
+            ['date' => '2025-04-03', 'label' => 'Cuti Lebaran', 'description' => 'Cuti Bersama Idul Fitri 1446 H', 'cuti' => true],
+            ['date' => '2025-04-04', 'label' => 'Cuti Lebaran', 'description' => 'Cuti Bersama Idul Fitri 1446 H', 'cuti' => true],
+            ['date' => '2025-04-07', 'label' => 'Cuti Lebaran', 'description' => 'Cuti Bersama Idul Fitri 1446 H', 'cuti' => true],
+            ['date' => '2025-04-18', 'label' => 'Wafat Yesus', 'description' => 'Wafat Yesus Kristus', 'cuti' => false],
+            ['date' => '2025-04-20', 'label' => 'Paskah', 'description' => 'Kebangkitan Yesus Kristus (Paskah)', 'cuti' => false],
+            ['date' => '2025-05-01', 'label' => 'Hari Buruh', 'description' => 'Hari Buruh Internasional', 'cuti' => false],
+            ['date' => '2025-05-12', 'label' => 'Waisak', 'description' => 'Hari Raya Waisak 2569 BE', 'cuti' => false],
+            ['date' => '2025-05-13', 'label' => 'Cuti Waisak', 'description' => 'Cuti Bersama Hari Raya Waisak', 'cuti' => true],
+            ['date' => '2025-05-29', 'label' => 'Kenaikan Yesus', 'description' => 'Kenaikan Yesus Kristus', 'cuti' => false],
+            ['date' => '2025-05-30', 'label' => 'Cuti Kenaikan', 'description' => 'Cuti Bersama Kenaikan Yesus Kristus', 'cuti' => true],
+            ['date' => '2025-06-01', 'label' => 'Pancasila', 'description' => 'Hari Lahir Pancasila', 'cuti' => false],
+            ['date' => '2025-06-06', 'label' => 'Idul Adha', 'description' => 'Hari Raya Idul Adha 1446 H', 'cuti' => false],
+            ['date' => '2025-06-09', 'label' => 'Cuti Idul Adha', 'description' => 'Cuti Bersama Idul Adha 1446 H', 'cuti' => true],
+            ['date' => '2025-06-27', 'label' => 'Tahun Baru Islam', 'description' => '1 Muharam Tahun Baru Islam 1447 H', 'cuti' => false],
+            ['date' => '2025-08-17', 'label' => 'PHBN', 'description' => 'Hari Kemerdekaan RI', 'cuti' => false],
+            ['date' => '2025-09-05', 'label' => 'Maulid Nabi', 'description' => 'Maulid Nabi Muhammad SAW', 'cuti' => false],
+            ['date' => '2025-12-25', 'label' => 'Natal', 'description' => 'Kelahiran Yesus Kristus (Natal)', 'cuti' => false],
+            ['date' => '2025-12-26', 'label' => 'Cuti Natal', 'description' => 'Cuti Bersama Kelahiran Yesus Kristus', 'cuti' => true],
+        ],
+        2026 => [
+            ['date' => '2026-01-01', 'label' => 'Tahun Baru', 'description' => 'Tahun Baru 2026 Masehi', 'cuti' => false],
+            ['date' => '2026-01-16', 'label' => 'Isra Mikraj', 'description' => 'Isra Mikraj Nabi Muhammad SAW', 'cuti' => false],
+            ['date' => '2026-02-16', 'label' => 'Cuti Imlek', 'description' => 'Cuti Bersama Tahun Baru Imlek 2577', 'cuti' => true],
+            ['date' => '2026-02-17', 'label' => 'Imlek', 'description' => 'Tahun Baru Imlek 2577 Kongzili', 'cuti' => false],
+            ['date' => '2026-03-18', 'label' => 'Cuti Nyepi', 'description' => 'Cuti Bersama Hari Suci Nyepi', 'cuti' => true],
+            ['date' => '2026-03-19', 'label' => 'Nyepi', 'description' => 'Hari Suci Nyepi Tahun Baru Saka 1948', 'cuti' => false],
+            ['date' => '2026-03-20', 'label' => 'Cuti Lebaran', 'description' => 'Cuti Bersama Idul Fitri 1447 H', 'cuti' => true],
+            ['date' => '2026-03-21', 'label' => 'Idul Fitri', 'description' => 'Hari Raya Idul Fitri 1447 H', 'cuti' => false],
+            ['date' => '2026-03-22', 'label' => 'Idul Fitri', 'description' => 'Hari Raya Idul Fitri 1447 H', 'cuti' => false],
+            ['date' => '2026-03-23', 'label' => 'Cuti Lebaran', 'description' => 'Cuti Bersama Idul Fitri 1447 H', 'cuti' => true],
+            ['date' => '2026-03-24', 'label' => 'Cuti Lebaran', 'description' => 'Cuti Bersama Idul Fitri 1447 H', 'cuti' => true],
+            ['date' => '2026-04-03', 'label' => 'Wafat Yesus', 'description' => 'Wafat Yesus Kristus', 'cuti' => false],
+            ['date' => '2026-04-05', 'label' => 'Paskah', 'description' => 'Kebangkitan Yesus Kristus (Paskah)', 'cuti' => false],
+            ['date' => '2026-05-01', 'label' => 'Hari Buruh', 'description' => 'Hari Buruh Internasional', 'cuti' => false],
+            ['date' => '2026-05-14', 'label' => 'Kenaikan Yesus', 'description' => 'Kenaikan Yesus Kristus', 'cuti' => false],
+            ['date' => '2026-05-15', 'label' => 'Cuti Kenaikan', 'description' => 'Cuti Bersama Kenaikan Yesus Kristus', 'cuti' => true],
+            ['date' => '2026-05-27', 'label' => 'Idul Adha', 'description' => 'Hari Raya Idul Adha 1447 H', 'cuti' => false],
+            ['date' => '2026-05-28', 'label' => 'Cuti Idul Adha', 'description' => 'Cuti Bersama Idul Adha 1447 H', 'cuti' => true],
+            ['date' => '2026-05-31', 'label' => 'Waisak', 'description' => 'Hari Raya Waisak 2570 BE', 'cuti' => false],
+            ['date' => '2026-06-01', 'label' => 'Pancasila', 'description' => 'Hari Lahir Pancasila', 'cuti' => false],
+            ['date' => '2026-06-16', 'label' => 'Tahun Baru Islam', 'description' => '1 Muharam Tahun Baru Islam 1448 H', 'cuti' => false],
+            ['date' => '2026-08-17', 'label' => 'PHBN', 'description' => 'Hari Kemerdekaan RI', 'cuti' => false],
+            ['date' => '2026-08-25', 'label' => 'Maulid Nabi', 'description' => 'Maulid Nabi Muhammad SAW', 'cuti' => false],
+            ['date' => '2026-12-24', 'label' => 'Cuti Natal', 'description' => 'Cuti Bersama Kelahiran Yesus Kristus', 'cuti' => true],
+            ['date' => '2026-12-25', 'label' => 'Natal', 'description' => 'Kelahiran Yesus Kristus (Natal)', 'cuti' => false],
+        ],
+        2027 => [
+            ['date' => '2027-01-01', 'label' => 'Tahun Baru', 'description' => 'Tahun Baru 2027 Masehi', 'cuti' => false],
+            ['date' => '2027-01-05', 'label' => 'Isra Mikraj', 'description' => 'Isra Mikraj Nabi Muhammad SAW', 'cuti' => false],
+            ['date' => '2027-02-06', 'label' => 'Imlek', 'description' => 'Tahun Baru Imlek 2578 Kongzili', 'cuti' => false],
+            ['date' => '2027-03-09', 'label' => 'Nyepi', 'description' => 'Hari Suci Nyepi Tahun Baru Saka 1949', 'cuti' => false],
+            ['date' => '2027-03-10', 'label' => 'Idul Fitri', 'description' => 'Hari Raya Idul Fitri 1448 H', 'cuti' => false],
+            ['date' => '2027-03-11', 'label' => 'Idul Fitri', 'description' => 'Hari Raya Idul Fitri 1448 H', 'cuti' => false],
+            ['date' => '2027-03-26', 'label' => 'Wafat Yesus', 'description' => 'Wafat Yesus Kristus', 'cuti' => false],
+            ['date' => '2027-03-28', 'label' => 'Paskah', 'description' => 'Kebangkitan Yesus Kristus (Paskah)', 'cuti' => false],
+            ['date' => '2027-05-01', 'label' => 'Hari Buruh', 'description' => 'Hari Buruh Internasional', 'cuti' => false],
+            ['date' => '2027-05-06', 'label' => 'Kenaikan Yesus', 'description' => 'Kenaikan Yesus Kristus', 'cuti' => false],
+            ['date' => '2027-05-17', 'label' => 'Idul Adha', 'description' => 'Hari Raya Idul Adha 1448 H', 'cuti' => false],
+            ['date' => '2027-05-20', 'label' => 'Waisak', 'description' => 'Hari Raya Waisak 2571 BE', 'cuti' => false],
+            ['date' => '2027-06-01', 'label' => 'Pancasila', 'description' => 'Hari Lahir Pancasila', 'cuti' => false],
+            ['date' => '2027-06-06', 'label' => 'Tahun Baru Islam', 'description' => '1 Muharam Tahun Baru Islam 1449 H', 'cuti' => false],
+            ['date' => '2027-08-14', 'label' => 'Maulid Nabi', 'description' => 'Maulid Nabi Muhammad SAW', 'cuti' => false],
+            ['date' => '2027-08-17', 'label' => 'PHBN', 'description' => 'Hari Kemerdekaan RI', 'cuti' => false],
+            ['date' => '2027-12-25', 'label' => 'Natal', 'description' => 'Kelahiran Yesus Kristus (Natal)', 'cuti' => false],
+        ],
+    ];
+
+    return $catalog[$year] ?? [];
+}
