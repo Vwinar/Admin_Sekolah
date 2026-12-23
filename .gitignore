@@ -4,3 +4,11 @@
 # Runtime user uploads (per-deployment data, not source code)
 laporan_harian/uploads/
 linum/uploads/
+
+# Error logs and SQLite WAL/SHM runtime files
+error_log
+**/error_log
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm

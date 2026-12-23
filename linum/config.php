@@ -1,6 +1,6 @@
 <?php
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 
 require_once __DIR__ . '/../config/app.php';
 require_once __DIR__ . '/../config/tenant.php';
@@ -25,10 +25,12 @@ try {
     $dbFile = $linumDbFile;
     $pdo = new PDO("sqlite:" . $dbFile);
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->exec('PRAGMA busy_timeout = 5000');
 
     // Connection to Laporan Harian DB (for Authentication/User Data)
     $laporanPdo = new PDO("sqlite:" . $laporanDbFile);
     $laporanPdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $laporanPdo->exec('PRAGMA busy_timeout = 5000');
 
     // Attach central database (laporan.db) to $pdo for cross-database JOINs and shared master data
     if (file_exists($laporanDbFile)) {

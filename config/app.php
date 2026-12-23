@@ -18,6 +18,7 @@
  */
 
 if (!defined('BASE_PATH')) {
+    date_default_timezone_set('Asia/Jakarta');
     // ── Filesystem path ──────────────────────────────────────────────────────
     // __DIR__ di sini = warukulon/config/
     // Naik 1 level = warukulon/
@@ -238,7 +239,9 @@ if (!defined('BASE_PATH')) {
     if (session_status() === PHP_SESSION_NONE) {
         if (!headers_sent()) {
             ini_set('session.use_strict_mode', '1');
-            $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (($_SERVER['SERVER_PORT'] ?? 80) == 443);
+            $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || (($_SERVER['SERVER_PORT'] ?? 80) == 443)
+                || (strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
             session_set_cookie_params([
                 'lifetime' => 0,
                 'path'     => '/',

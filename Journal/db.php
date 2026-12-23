@@ -21,6 +21,7 @@ if ($_tenant_school_id && $_tenant_school_id !== 'default' && preg_match('/^scho
 try {
     $pdo = new PDO("sqlite:$dbFile");
     $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->exec('PRAGMA busy_timeout = 5000');
 } catch (PDOException $e) {
     die("Database connection failed: " . $e->getMessage());
 }

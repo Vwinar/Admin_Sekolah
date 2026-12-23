@@ -3,7 +3,10 @@
  * laporan_harian/index.php — DEPRECATED
  * Halaman login laporan_harian lama, digantikan oleh login.php terpadu di root.
  */
-session_start();
+require_once __DIR__ . '/../config/app.php';
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 // Jika sudah login sebagai user sekolah, arahkan ke dashboard
 if (!empty($_SESSION['user_id'])) {

@@ -26,13 +26,17 @@ function get_auth_pdo(): ?PDO
     // Pastikan direktori saas_data ada
     $dir = dirname($db_path);
     if (!is_dir($dir)) {
-        @mkdir($dir, 0777, true);
+        @mkdir($dir, 0755, true);
     }
 
     try {
         $sadb = new PDO('sqlite:' . $db_path);
         $sadb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
         $sadb->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+        $sadb->exec('PRAGMA busy_timeout = 5000');
+        try {
+            $sadb->exec('PRAGMA journal_mode = WAL');
+        } catch (Exception $e) {}
 
         // Buat tabel remember_tokens jika belum ada
         $sadb->exec("CREATE TABLE IF NOT EXISTS remember_tokens (
@@ -95,7 +99,9 @@ function create_remember_cookie($userId, string $userType = 'tenant', ?string $s
 
         // Simpan cookie di browser jika headers belum terkirim
         $cookieValue = $selector . ':' . $validator;
-        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443)
+            || (strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 
         if (!headers_sent()) {
             setcookie(REMEMBER_COOKIE_NAME, $cookieValue, [
@@ -132,7 +138,9 @@ function rotate_remember_cookie(PDO $db, int $tokenId, string $selector, int $da
         $stmt->execute([$newTokenHash, $newExpiresStr, $tokenId]);
 
         $cookieValue = $selector . ':' . $newValidator;
-        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
+        $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+            || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443)
+            || (strtolower($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
 
         if (!headers_sent()) {
             setcookie(REMEMBER_COOKIE_NAME, $cookieValue, [

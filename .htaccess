@@ -13,7 +13,7 @@ RewriteEngine On
     </IfModule>
 </Files>
 
-<FilesMatch "\.(db|sqlite|sqlite3|sql|log|bak)$">
+<FilesMatch "\.(db|db-wal|db-shm|sqlite|sqlite-wal|sqlite-shm|sqlite3|sql|log|bak)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>
