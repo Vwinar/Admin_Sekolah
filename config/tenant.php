@@ -172,7 +172,10 @@ function init_laporan_db(string $path, string $admin_user, string $admin_pass, s
             face_descriptor TEXT,
             face_photo TEXT,
             pending_face_descriptor TEXT,
-            pending_face_photo TEXT
+            pending_face_photo TEXT,
+            auto_absen INTEGER DEFAULT 0,
+            auto_jam_masuk TEXT DEFAULT NULL,
+            auto_jam_pulang TEXT DEFAULT NULL
         )");
 
         $db->exec("CREATE TABLE IF NOT EXISTS subjects (

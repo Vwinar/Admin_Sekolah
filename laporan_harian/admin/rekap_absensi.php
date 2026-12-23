@@ -275,6 +275,10 @@ $month_num_filter = date('m', strtotime($month_filter));
 $month_name = $indonesian_months[$month_num_filter] ?? $month_num_filter;
 $formatted_month_year = $month_name . ' ' . $year;
 
+// Lazy auto-fill untuk akun guru dengan privilege auto_absen = 1
+require_once __DIR__ . '/../utils/auto_absen_helper.php';
+syncAutoAbsenForMonth($db, $month_filter, $jumlah_hari);
+
 // Fetch Holidays
 $holidays = [];
 $stmt = $db->prepare("SELECT date, description FROM holidays WHERE strftime('%Y-%m', date) = ?");

@@ -203,6 +203,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
     $new_password = $_POST['password'] ?? '';
     $gender = $_POST['gender'] ?? '';
     $ekstrakurikuler = $_POST['ekstrakurikuler'] ?? [];
+    $auto_absen = ($role === 'guru' && !empty($_POST['auto_absen'])) ? 1 : 0;
 
     if ($user_id_to_edit) {
         $current_school = $_SESSION['school_id'] ?? null;
@@ -220,11 +221,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
 
                 if (!empty($new_password)) {
                     $hashed = password_hash($new_password, PASSWORD_DEFAULT);
-                    $stmt = $db->prepare("UPDATE users SET username = ?, password = ?, role = ?, full_name = ?, subject = ?, assigned_class = ?, nip = ? WHERE id = ?");
-                    $stmt->execute([$username, $hashed, $role, $full_name, $subject, $assigned_class, $nip, $user_id_to_edit]);
+                    $stmt = $db->prepare("UPDATE users SET username = ?, password = ?, role = ?, full_name = ?, subject = ?, assigned_class = ?, nip = ?, auto_absen = ? WHERE id = ?");
+                    $stmt->execute([$username, $hashed, $role, $full_name, $subject, $assigned_class, $nip, $auto_absen, $user_id_to_edit]);
                 } else {
-                    $stmt = $db->prepare("UPDATE users SET username = ?, role = ?, full_name = ?, subject = ?, assigned_class = ?, nip = ? WHERE id = ?");
-                    $stmt->execute([$username, $role, $full_name, $subject, $assigned_class, $nip, $user_id_to_edit]);
+                    $stmt = $db->prepare("UPDATE users SET username = ?, role = ?, full_name = ?, subject = ?, assigned_class = ?, nip = ?, auto_absen = ? WHERE id = ?");
+                    $stmt->execute([$username, $role, $full_name, $subject, $assigned_class, $nip, $auto_absen, $user_id_to_edit]);
                 }
 
                 // Jika role siswa, update student_details dan activities
@@ -287,6 +288,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
     $nip = trim($_POST['nip'] ?? '');
     $gender = $_POST['gender'] ?? '';
     $ekstrakurikuler = $_POST['ekstrakurikuler'] ?? [];
+    $auto_absen = ($role === 'guru' && !empty($_POST['auto_absen'])) ? 1 : 0;
 
     $current_school = $_SESSION['school_id'] ?? null;
     $reservation = reserve_global_username($username, $current_school);
@@ -297,8 +299,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
             $db->beginTransaction();
 
             $hashed = password_hash($password, PASSWORD_DEFAULT);
-            $stmt = $db->prepare("INSERT INTO users (username, password, role, full_name, subject, assigned_class, nip) VALUES (?, ?, ?, ?, ?, ?, ?)");
-            $stmt->execute([$username, $hashed, $role, $full_name, $subject, $assigned_class, $nip]);
+            $stmt = $db->prepare("INSERT INTO users (username, password, role, full_name, subject, assigned_class, nip, auto_absen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$username, $hashed, $role, $full_name, $subject, $assigned_class, $nip, $auto_absen]);
             $userId = (int)$db->lastInsertId();
 
             if ($role === 'siswa') {
@@ -1158,6 +1160,11 @@ if (!function_exists('tgl_indo')) {
                                                     <span class="role-badge role-badge-<?= $role_clean ?>">
                                                         <i class="fas <?= $role_icon ?>"></i> <?= ucfirst($u['role']) ?>
                                                     </span>
+                                                    <?php if ($role_clean === 'guru' && !empty($u['auto_absen'])): ?>
+                                                        <span style="display:inline-flex;align-items:center;gap:3px;margin-left:4px;padding:2px 6px;border-radius:999px;font-size:0.65rem;font-weight:700;background:#fffbeb;color:#b45309;border:1px solid #fde68a;" title="Absen Otomatis di Hari Efektif">
+                                                            <i class="fas fa-clock"></i> Auto
+                                                        </span>
+                                                    <?php endif; ?>
                                                 </td>
                                                 <td style="font-size: 0.78rem;"><?= htmlspecialchars($u['subject'] ?: '-') ?></td>
                                                 <td style="font-weight: 600; font-size: 0.78rem;"><?= htmlspecialchars($u['assigned_class'] ?: '-') ?></td>
@@ -1187,7 +1194,7 @@ if (!function_exists('tgl_indo')) {
                                                 <td>
                                                     <div class="action-cell">
                                                         <button type="button" class="btn-action btn-edit-action"
-                                                            onclick="openEditModal(<?= $u['id'] ?>, '<?= addslashes($u['username']) ?>', '<?= addslashes($u['full_name']) ?>', '<?= addslashes($u['role']) ?>', '<?= addslashes($u['subject'] ?? '') ?>', '<?= addslashes($u['assigned_class'] ?? '') ?>', '<?= addslashes($u['nip'] ?? '') ?>')">
+                                                            onclick="openEditModal(<?= $u['id'] ?>, '<?= addslashes($u['username']) ?>', '<?= addslashes($u['full_name']) ?>', '<?= addslashes($u['role']) ?>', '<?= addslashes($u['subject'] ?? '') ?>', '<?= addslashes($u['assigned_class'] ?? '') ?>', '<?= addslashes($u['nip'] ?? '') ?>', <?= !empty($u['auto_absen']) ? 1 : 0 ?>)">
                                                             <i class="fas fa-pen-to-square"></i> Edit
                                                         </button>
                                                         <button type="button" class="btn-action btn-delete-action"
@@ -1299,6 +1306,16 @@ if (!function_exists('tgl_indo')) {
                                     <option value="<?= htmlspecialchars($c['name']) ?>"><?= htmlspecialchars($c['name']) ?></option>
                                 <?php endforeach; ?>
                             </select>
+                        </div>
+
+                        <div id="addAutoAbsenGroup" class="form-group" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-lg); padding: 0.75rem;">
+                            <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; font-size: 0.8rem; color: #92400e; font-weight: 600; margin: 0;">
+                                <input type="checkbox" name="auto_absen" id="addAutoAbsen" value="1" style="margin-top: 2px;">
+                                <span>
+                                    Privilege Absen Otomatis (Penjaga / Tanpa Perangkat)
+                                    <small style="display: block; font-weight: 400; color: #b45309; margin-top: 2px;">Jam datang &amp; pulang diisi otomatis setiap hari efektif sesuai jadwal sekolah.</small>
+                                </span>
+                            </label>
                         </div>
 
                         <button type="submit" id="addSubmitBtn" class="btn-submit-brand">
@@ -1431,6 +1448,16 @@ if (!function_exists('tgl_indo')) {
                             <option value="<?= htmlspecialchars($c['name']) ?>"><?= htmlspecialchars($c['name']) ?></option>
                         <?php endforeach; ?>
                     </select>
+                </div>
+
+                <div id="editAutoAbsenGroup" class="form-group" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-lg); padding: 0.75rem;">
+                    <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; font-size: 0.8rem; color: #92400e; font-weight: 600; margin: 0;">
+                        <input type="checkbox" name="auto_absen" id="editAutoAbsen" value="1" style="margin-top: 2px;">
+                        <span>
+                            Privilege Absen Otomatis (Penjaga / Tanpa Perangkat)
+                            <small style="display: block; font-weight: 400; color: #b45309; margin-top: 2px;">Jam datang &amp; pulang diisi otomatis setiap hari efektif sesuai jadwal sekolah.</small>
+                        </span>
+                    </label>
                 </div>
 
                 <div class="modal-buttons">

@@ -36,6 +36,18 @@ try {
     )";
     $db->exec($queryUsers);
 
+    // Add auto-attendance privilege columns to users table if not exists
+    $userCols = $db->query("PRAGMA table_info(users)")->fetchAll(PDO::FETCH_COLUMN, 1);
+    if (!in_array('auto_absen', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN auto_absen INTEGER DEFAULT 0");
+    }
+    if (!in_array('auto_jam_masuk', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN auto_jam_masuk TEXT DEFAULT NULL");
+    }
+    if (!in_array('auto_jam_pulang', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN auto_jam_pulang TEXT DEFAULT NULL");
+    }
+
     // Create Subjects Table
     $db->exec("CREATE TABLE IF NOT EXISTS subjects (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -114,6 +126,9 @@ try {
     }
     if (!in_array('pending_face_photo', $userCols)) {
         $db->exec("ALTER TABLE users ADD COLUMN pending_face_photo TEXT");
+    }
+    if (!in_array('auto_absen', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN auto_absen INTEGER DEFAULT 0");
     }
 
     // Add Rencana Hari Ini columns to reports table if not exists
