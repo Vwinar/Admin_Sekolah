@@ -293,6 +293,7 @@ $stmt = $db->query("SELECT username, full_name, nip FROM users WHERE role = 'gur
 while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     $guru_users[$row['username']] = $row;
 }
+uksort($guru_users, 'strnatcasecmp');
 
 // Fetch Attendance
 $records = [];
@@ -388,7 +389,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
         unset($u);
     }
 }
-ksort($daily_summary);
+uksort($daily_summary, 'strnatcasecmp');
 
 // Stats
 $summary = [];
@@ -480,6 +481,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
         }
     }
 }
+uksort($summary, 'strnatcasecmp');
 
 ?>
 <!DOCTYPE html>
