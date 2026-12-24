@@ -1644,16 +1644,23 @@ if (!defaultBranding.school_name && !defaultBranding.logo_url) {
 
     let timer = null;
     let reqSeq = 0;
+    let lastChecked = null;
 
-    function lookupBranding() {
+    function lookupBranding(immediate) {
         const val = usernameInput.value.trim();
         clearTimeout(timer);
-        if (val.length < 2) {
+        if (val.length < 1) {
+            lastChecked = '';
             applySchoolBranding(defaultBranding.school_name, defaultBranding.logo_url, false);
             return;
         }
+        if (immediate && val === lastChecked) {
+            return;
+        }
         const curSeq = ++reqSeq;
+        const delay = immediate ? 0 : 400;
         timer = setTimeout(() => {
+            lastChecked = val;
             fetch('api/lookup_school_branding.php?username=' + encodeURIComponent(val), { credentials: 'same-origin' })
                 .then(res => res.ok ? res.json() : { found: false })
                 .then(data => {
@@ -1665,12 +1672,20 @@ if (!defaultBranding.school_name && !defaultBranding.logo_url) {
                     }
                 })
                 .catch(() => {});
-        }, 400);
+        }, delay);
     }
 
-    usernameInput.addEventListener('input', lookupBranding);
-    if (usernameInput.value.trim().length >= 2) {
-        lookupBranding();
+    usernameInput.addEventListener('input', () => lookupBranding(false));
+    usernameInput.addEventListener('change', () => lookupBranding(true));
+    if (usernameInput.value.trim().length >= 1) {
+        lookupBranding(true);
+    } else {
+        // Tangkap autofill browser yang terisi sedikit setelah DOM ready
+        setTimeout(() => {
+            if (usernameInput.value.trim().length >= 1) {
+                lookupBranding(true);
+            }
+        }, 150);
     }
 })();
 

@@ -31,7 +31,7 @@ $window[] = $now;
 $_SESSION['lookup_rate_window'] = $window;
 
 $username = trim(strtolower((string)($_GET['username'] ?? '')));
-if ($username === '' || strlen($username) < 2 || strlen($username) > 60) {
+if ($username === '' || strlen($username) > 60) {
     echo json_encode(['found' => false]);
     exit;
 }
