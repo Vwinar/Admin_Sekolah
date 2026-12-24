@@ -28,6 +28,7 @@ require_once '../utils/attendance_logic.php';
 
 // Status wajib foto kamera dari pengaturan sekolah
 $is_wajib_foto = ($settings['wajib_foto'] ?? 0) == 1;
+$school_name = resolve_tenant_school_name($db, $settings ?? null, 'Sekolah');
 
 // ADAPTER: Ensure variables match what user_home.php HTML expects
 $month_filter = date('Y-m');
@@ -435,8 +436,8 @@ if ($izin_exists) {
                     <h2 class="font-bold text-slate-800 text-sm leading-tight">
                         <?= htmlspecialchars($fullname) ?>
                     </h2>
-                    <span class="text-[10px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-lg font-semibold">Guru
-                        Warukulon</span>
+                    <span class="text-[10px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-lg font-semibold">Guru ·
+                        <?= htmlspecialchars($school_name) ?></span>
                 </div>
             </div>
 

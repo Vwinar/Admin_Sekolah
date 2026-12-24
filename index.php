@@ -1539,7 +1539,11 @@ $display_school_label = $active_school_count === 1
                     Sistem informasi sekolah terpadu berbasis SQLite per sekolah yang cepat, terisolasi, dan siap dipakai setiap hari oleh kepala sekolah, guru, dan siswa.
                 </p>
                 <p class="footer-note" style="margin-top: 16px;">
-                    <?= htmlspecialchars($school_name) ?> · Warukulon, Lamongan, Jawa Timur
+                    <?php if ($active_school_count === 1 && !empty($registered_schools[0]['school_address'])): ?>
+                        <?= htmlspecialchars($display_school_label) ?> · <?= htmlspecialchars($registered_schools[0]['school_address']) ?>
+                    <?php else: ?>
+                        <?= htmlspecialchars($display_school_label) ?> · Platform Sekolah Terpadu
+                    <?php endif; ?>
                 </p>
             </div>
 

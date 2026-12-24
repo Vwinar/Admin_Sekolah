@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$reservation['ok']) {
             $error = $reservation['message'];
         } else {
-            $provisioned = provision_school_database($school_code, $admin_username, $admin_password, $admin_fullname ?: $admin_username);
+            $provisioned = provision_school_database($school_code, $admin_username, $admin_password, $admin_fullname ?: $admin_username, $school_name);
 
             if ($provisioned) {
                 finalize_global_username($admin_username, $school_code, 1);

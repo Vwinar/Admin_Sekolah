@@ -19,6 +19,8 @@ $role = $_SESSION['role'];
 // This file sets variables like $date, $time, $late, $success, $error, $disable_absen_masuk, etc.
 require_once '../utils/attendance_logic.php';
 
+$school_name = resolve_tenant_school_name($db, $settings ?? null, 'Sekolah');
+
 // ADAPTER: Ensure variables match what user_home.php HTML expects
 $month_filter = date('Y-m');
 $rekap_records = [];
@@ -422,8 +424,8 @@ if ($izin_exists)
                     <h2 class="font-bold text-slate-800 text-sm leading-tight leading-none">
                         <?= htmlspecialchars($fullname) ?>
                     </h2>
-                    <span class="text-[10px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full font-semibold">Guru
-                        Warukulon</span>
+                    <span class="text-[10px] bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full font-semibold">Guru ·
+                        <?= htmlspecialchars($school_name) ?></span>
                 </div>
             </div>
 

@@ -97,6 +97,41 @@ function get_school_info(string $school_id): array
 }
 
 /**
+ * Selesaikan nama sekolah aktif untuk tenant saat ini.
+ * Memprioritaskan settings.school_name jika sudah dikustomisasi (bukan placeholder default),
+ * lalu fallback ke schools.school_name di superadmin.db.
+ */
+function resolve_tenant_school_name(?PDO $db = null, ?array $settings = null, string $fallback = 'Sekolah'): string
+{
+    if ($settings === null && $db !== null) {
+        try {
+            $stmt = $db->query("SELECT school_name FROM settings LIMIT 1");
+            $settings = $stmt ? ($stmt->fetch(PDO::FETCH_ASSOC) ?: []) : [];
+        } catch (Exception $e) {
+            $settings = [];
+        }
+    }
+
+    $candidate = trim((string)($settings['school_name'] ?? ''));
+    $placeholders = ['', 'Sekolah Baru', 'SD NEGERI CONTOH', 'SEKOLAH CONTOH', 'Nama Sekolah Tidak Ditemukan'];
+
+    if ($candidate !== '' && !in_array($candidate, $placeholders, true)) {
+        return $candidate;
+    }
+
+    $schoolId = get_current_school_id();
+    if ($schoolId && $schoolId !== 'default') {
+        $info = get_school_info($schoolId);
+        $registeredName = trim((string)($info['school_name'] ?? ''));
+        if ($registeredName !== '') {
+            return $registeredName;
+        }
+    }
+
+    return $candidate !== '' ? $candidate : $fallback;
+}
+
+/**
  * Provision database baru untuk sekolah yang baru didaftarkan.
  * Menyalin schema dari template dan menginisialisasi user admin pertama.
  *
@@ -110,7 +145,8 @@ function provision_school_database(
     string $school_code,
     string $admin_username,
     string $admin_password,
-    string $admin_fullname
+    string $admin_fullname,
+    string $school_name = 'Sekolah Baru'
 ): bool {
     if (!preg_match(SCHOOL_ID_PATTERN, $school_code)) {
         error_log("[Tenant] Invalid school_code for provisioning: $school_code");
@@ -133,7 +169,7 @@ function provision_school_database(
     );
 
     // Inisialisasi laporan.db
-    if (!init_laporan_db($school_dir . 'laporan.db', $admin_username, $admin_password, $admin_fullname)) {
+    if (!init_laporan_db($school_dir . 'laporan.db', $admin_username, $admin_password, $admin_fullname, $school_name)) {
         return false;
     }
 
@@ -153,7 +189,7 @@ function provision_school_database(
 /**
  * Inisialisasi database laporan.db untuk tenant baru
  */
-function init_laporan_db(string $path, string $admin_user, string $admin_pass, string $admin_name): bool
+function init_laporan_db(string $path, string $admin_user, string $admin_pass, string $admin_name, string $school_name = 'Sekolah Baru'): bool
 {
     try {
         $db = new PDO('sqlite:' . $path);
@@ -249,8 +285,9 @@ function init_laporan_db(string $path, string $admin_user, string $admin_pass, s
         )");
 
         // Insert default settings
-        $db->exec("INSERT OR IGNORE INTO settings (id, latitude, longitude, radius, waktu_masuk, waktu_pulang, school_name)
-                   VALUES (1, -6.200000, 106.816666, 100, '07:00:00', '14:00:00', 'Sekolah Baru')");
+        $stmtSettings = $db->prepare("INSERT OR IGNORE INTO settings (id, latitude, longitude, radius, waktu_masuk, waktu_pulang, school_name)
+                   VALUES (1, -6.200000, 106.816666, 100, '07:00:00', '14:00:00', ?)");
+        $stmtSettings->execute([trim($school_name) !== '' ? trim($school_name) : 'Sekolah Baru']);
 
         // Insert admin user
         $hashed = password_hash($admin_pass, PASSWORD_DEFAULT);

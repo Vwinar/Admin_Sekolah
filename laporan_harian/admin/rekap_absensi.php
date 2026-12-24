@@ -223,9 +223,10 @@ if ($result_nip) {
 }
 
 // Fetch settings for school name
-$settings_stmt = $db->query("SELECT school_name FROM settings LIMIT 1");
-$settings = $settings_stmt->fetch(PDO::FETCH_ASSOC);
-$school_name = $settings['school_name'] ?? 'Nama Sekolah Tidak Ditemukan';
+$settings_stmt = $db->query("SELECT * FROM settings LIMIT 1");
+$settings = $settings_stmt->fetch(PDO::FETCH_ASSOC) ?: [];
+$school_name = resolve_tenant_school_name($db, $settings, 'Nama Sekolah Tidak Ditemukan');
+$school_city = trim((string)($settings['school_city'] ?? ''));
 
 $indonesian_months = [
     '01' => 'Januari',
@@ -1112,7 +1113,9 @@ uksort($summary, 'strnatcasecmp');
 
             <!-- Print Header (Hidden on Screen) -->
             <div class="print-header hidden">
-                <h1>PEMERINTAH KABUPATEN LAMONGAN</h1>
+                <?php if ($school_city !== ''): ?>
+                <h1>PEMERINTAH <?= htmlspecialchars(strtoupper($school_city)) ?></h1>
+                <?php endif; ?>
                 <h1>DINAS PENDIDIKAN</h1>
                 <h2><?= htmlspecialchars(strtoupper($school_name)) ?></h2>
                 <p style="font-size: 9pt; font-weight: bold; margin: 3px 0 0 0;">REKAPITULASI ABSENSI GURU &mdash; BULAN: <?= htmlspecialchars(strtoupper($formatted_month_year)) ?></p>
@@ -1260,7 +1263,7 @@ uksort($summary, 'strnatcasecmp');
                     <div class="flex <?= $has_korwil ? 'justify-between items-start' : 'justify-end' ?> w-full">
                         <?= $korwil_signature_html ?>
                         <div class="mr-16 text-left text-[11px]">
-                            <p class="mb-1">Lamongan, <?= $formatted_tanggal_cetak ?></p>
+                            <p class="mb-1"><?= $school_city !== '' ? htmlspecialchars($school_city) . ', ' : '' ?><?= $formatted_tanggal_cetak ?></p>
                             <p class="mb-12">Kepala Sekolah</p>
                             <p class="font-bold underline"><?= htmlspecialchars($fullname) ?></p>
                             <p class="mt-0">NIP. <?= htmlspecialchars($admin_nip ?: '...........................') ?></p>
@@ -1274,7 +1277,9 @@ uksort($summary, 'strnatcasecmp');
                 <!-- Page Break For Print Output -->
                 <div class="page-break hidden print:block"></div>
                 <div class="print-header hidden">
-                    <h1>PEMERINTAH KABUPATEN LAMONGAN</h1>
+                    <?php if ($school_city !== ''): ?>
+                    <h1>PEMERINTAH <?= htmlspecialchars(strtoupper($school_city)) ?></h1>
+                    <?php endif; ?>
                     <h1>DINAS PENDIDIKAN</h1>
                     <h2><?= htmlspecialchars(strtoupper($school_name)) ?></h2>
                     <p style="font-size: 9pt; font-weight: bold; margin: 3px 0 0 0;">RINGKASAN ABSENSI GURU &mdash; BULAN: <?= htmlspecialchars(strtoupper($formatted_month_year)) ?></p>
@@ -1368,7 +1373,7 @@ uksort($summary, 'strnatcasecmp');
                     <div class="flex <?= $has_korwil ? 'justify-between items-start' : 'justify-end' ?> w-full">
                         <?= $korwil_signature_html ?>
                         <div class="mr-16 text-left text-[11px]">
-                            <p class="mb-1">Lamongan, <?= $formatted_tanggal_cetak ?></p>
+                            <p class="mb-1"><?= $school_city !== '' ? htmlspecialchars($school_city) . ', ' : '' ?><?= $formatted_tanggal_cetak ?></p>
                             <p class="mb-12">Kepala Sekolah</p>
                             <p class="font-bold underline"><?= htmlspecialchars($fullname) ?></p>
                             <p class="mt-0">NIP. <?= htmlspecialchars($admin_nip ?: '...........................') ?></p>
