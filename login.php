@@ -3,6 +3,8 @@
  * login.php — Halaman Login Terpadu Eduvay SaaS
  * Menangani semua role: superadmin, admin sekolah, guru, siswa
  */
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
 require_once __DIR__ . '/config/tenant.php';
 if (!file_exists(SUPERADMIN_DB_PATH)) {
     require_once __DIR__ . '/superadmin/config/superadmin_db.php';
@@ -1668,25 +1670,27 @@ if (!defaultBranding.school_name && !defaultBranding.logo_url) {
                     if (data && data.found) {
                         applySchoolBranding(data.school_name || '', data.logo_url || '', true);
                     } else {
-                        applySchoolBranding(defaultBranding.school_name, defaultBranding.logo_url, false);
+                        applySchoolBranding(INITIAL_BRANDING.school_name || '', INITIAL_BRANDING.logo_url || defaultBranding.logo_url, false);
                     }
                 })
                 .catch(() => {});
         }, delay);
     }
 
+    function checkAutofill() {
+        const val = usernameInput.value.trim();
+        if (val.length >= 1 && val !== lastChecked) {
+            lookupBranding(true);
+        }
+    }
+
     usernameInput.addEventListener('input', () => lookupBranding(false));
     usernameInput.addEventListener('change', () => lookupBranding(true));
-    if (usernameInput.value.trim().length >= 1) {
-        lookupBranding(true);
-    } else {
-        // Tangkap autofill browser yang terisi sedikit setelah DOM ready
-        setTimeout(() => {
-            if (usernameInput.value.trim().length >= 1) {
-                lookupBranding(true);
-            }
-        }, 150);
-    }
+    usernameInput.addEventListener('focus', checkAutofill);
+    window.addEventListener('load', checkAutofill);
+    window.addEventListener('pageshow', checkAutofill);
+    checkAutofill();
+    [150, 500, 1000].forEach((ms) => setTimeout(checkAutofill, ms));
 })();
 
 // Loading state on submit
