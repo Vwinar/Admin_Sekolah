@@ -1,6 +1,6 @@
 # Panduan Update Aman Aplikasi Warukulon (Eduvay SaaS) ke VPSIndonesia
 
-> **Aturan Penting:** Data sekolah tenant (database SQLite `superadmin.db`, `school_001/`, `school_002/`, dst.) berada di folder `saas_data/` dan `laporan_harian/database/`. **Jangan pernah menimpa folder tersebut** saat update kode ke VPS (misalnya jangan menggunakan `git archive` tanpa `--exclude`, karena file `.db` ikut ter-track di Git).
+> **Aturan Penting:** Data sekolah tenant (database SQLite `superadmin.db`, `school_001/`, `school_002/`, dst.) serta file upload runtime berada di folder `saas_data/`, `laporan_harian/database/`, `laporan_harian/uploads/`, `linum/uploads/`, `Journal/journal.db`, dan `linum/database.sqlite`. **Jangan pernah menimpa folder/file tersebut** saat update kode ke VPS (misalnya jangan menggunakan `git archive` tanpa `--exclude`, karena file `.db` ikut ter-track di Git).
 
 ---
 
@@ -25,7 +25,7 @@ git push origin main
 Jalankan perintah berikut di **PowerShell Windows lokal**:
 
 ```powershell
-tar --exclude=".git" --exclude="saas_data" --exclude="laporan_harian/database" -czf "$env:TEMP\warukulon_upd.tar.gz" -C "C:\xampp\htdocs\warukulon" . ; scp -P 20193 "$env:TEMP\warukulon_upd.tar.gz" deploy@38.101.58.133:/tmp/warukulon_upd.tar.gz ; Remove-Item "$env:TEMP\warukulon_upd.tar.gz" -Force ; ssh -p 20193 deploy@38.101.58.133 "sudo tar -xzf /tmp/warukulon_upd.tar.gz -C /opt/warukulon && rm -f /tmp/warukulon_upd.tar.gz && sudo chown -R www-data:www-data /opt/warukulon && sudo systemctl restart warukulon-frankenphp"
+tar --exclude=".git" --exclude="saas_data" --exclude="laporan_harian/database" --exclude="laporan_harian/uploads" --exclude="linum/uploads" --exclude="Journal/journal.db" --exclude="linum/database.sqlite" -czf "$env:TEMP\warukulon_upd.tar.gz" -C "C:\xampp\htdocs\warukulon" . ; scp -P 20193 "$env:TEMP\warukulon_upd.tar.gz" deploy@38.101.58.133:/tmp/warukulon_upd.tar.gz ; Remove-Item "$env:TEMP\warukulon_upd.tar.gz" -Force ; ssh -p 20193 deploy@38.101.58.133 "sudo tar -xzf /tmp/warukulon_upd.tar.gz -C /opt/warukulon && rm -f /tmp/warukulon_upd.tar.gz && sudo chown -R www-data:www-data /opt/warukulon && sudo systemctl restart warukulon-frankenphp"
 ```
 
 ### Alternatif: `git pull` Langsung di SSH VPS

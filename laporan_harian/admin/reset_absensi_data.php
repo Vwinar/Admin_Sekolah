@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once '../config/db_connect.php';
+require_once '../utils/cleanup_photos.php';
 
 // Validasi Admin
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
@@ -14,34 +15,31 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
 }
 require_csrf_token();
 
+$baseDir = dirname(__DIR__);
+$errors = [];
+
 try {
-    // 1. Truncate/Delete Attendance Table
+    // 1. Kumpulkan & hapus hanya file foto yang tercatat di database tenant aktif (aman lintas tenant)
+    $stmtAtt = $db->query("SELECT foto_masuk, foto_pulang FROM attendance WHERE foto_masuk IS NOT NULL OR foto_pulang IS NOT NULL");
+    foreach ($stmtAtt ? $stmtAtt->fetchAll(PDO::FETCH_ASSOC) : [] as $row) {
+        if (!empty($row['foto_masuk'])) {
+            _deletePhotoFile($row['foto_masuk'], $baseDir, $errors);
+        }
+        if (!empty($row['foto_pulang'])) {
+            _deletePhotoFile($row['foto_pulang'], $baseDir, $errors);
+        }
+    }
+
+    $stmtIzin = $db->query("SELECT foto FROM izin WHERE foto IS NOT NULL");
+    foreach ($stmtIzin ? $stmtIzin->fetchAll(PDO::FETCH_ASSOC) : [] as $row) {
+        if (!empty($row['foto'])) {
+            _deletePhotoFile($row['foto'], $baseDir, $errors);
+        }
+    }
+
+    // 2. Hapus data tabel Attendance & Izin tenant aktif
     $db->exec("DELETE FROM attendance");
-
-    // 2. Truncate/Delete Izin Table
     $db->exec("DELETE FROM izin");
-
-    // 3. Reset Auto Increment (Optional for SQLite)
-    // $db->exec("DELETE FROM sqlite_sequence WHERE name='attendance'");
-    // $db->exec("DELETE FROM sqlite_sequence WHERE name='izin'");
-
-    // 4. Also clear photos to keep sync? 
-    // Usually "Reset Data" implies cleaning everything. 
-    // Let's call the clear uploads logic or include it here.
-    // For now, let's keep it separate as per user UI (two buttons). 
-    // If the user wants to clear photos too, they should click the other button or we can include it.
-    // Based on the prompt "Warning: Ini akan menghapus SEMUA data absensi... dan foto bukti", 
-    // we SHOULD clear the photos here too.
-
-    $absensiDir = dirname(__DIR__) . '/uploads/absensi';
-    if (file_exists($absensiDir)) {
-        array_map('unlink', glob("$absensiDir/*.*"));
-    }
-
-    $legacyDir = dirname(__DIR__) . '/utils/uploads';
-    if (file_exists($legacyDir)) {
-        array_map('unlink', glob("$legacyDir/*.*"));
-    }
 
     $_SESSION['flash_message'] = "All attendance data and photos have been reset.";
 
@@ -52,5 +50,3 @@ try {
 header('Location: admin_absensi.php');
 exit();
 ?>
-
-

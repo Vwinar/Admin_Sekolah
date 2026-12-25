@@ -186,6 +186,118 @@ if (!defined('BASE_PATH')) {
     }
 
     /**
+     * Kompres dan ubah ukuran gambar di sisi server menggunakan PHP GD.
+     * - Jika $preserveTransparency = true dan format PNG/WEBP, transparansi & format asli dipertahankan.
+     * - Selain itu, disimpan sebagai JPEG dengan kualitas $jpegQuality (default 70).
+     */
+    function compress_and_save_image(
+        string $sourcePath,
+        string $destPath,
+        int $maxWidth = 600,
+        int $maxHeight = 600,
+        int $jpegQuality = 70,
+        bool $preserveTransparency = false
+    ): bool {
+        if (!is_file($sourcePath) || !extension_loaded('gd')) {
+            return false;
+        }
+
+        $info = @getimagesize($sourcePath);
+        if ($info === false) {
+            return false;
+        }
+
+        [$origW, $origH, $type] = $info;
+        if ($origW <= 0 || $origH <= 0) {
+            return false;
+        }
+
+        $src = null;
+        switch ($type) {
+            case IMAGETYPE_JPEG:
+                $src = function_exists('imagecreatefromjpeg') ? @imagecreatefromjpeg($sourcePath) : null;
+                break;
+            case IMAGETYPE_PNG:
+                $src = function_exists('imagecreatefrompng') ? @imagecreatefrompng($sourcePath) : null;
+                break;
+            case IMAGETYPE_WEBP:
+                $src = function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($sourcePath) : null;
+                break;
+            case IMAGETYPE_GIF:
+                $src = function_exists('imagecreatefromgif') ? @imagecreatefromgif($sourcePath) : null;
+                break;
+            default:
+                return false;
+        }
+
+        if (!$src) {
+            return false;
+        }
+
+        // Koreksi orientasi EXIF untuk foto kamera JPEG
+        if ($type === IMAGETYPE_JPEG && function_exists('exif_read_data') && function_exists('imagerotate')) {
+            $exif = @exif_read_data($sourcePath);
+            if (!empty($exif['Orientation'])) {
+                $rotated = null;
+                switch ((int)$exif['Orientation']) {
+                    case 3:
+                        $rotated = @imagerotate($src, 180, 0);
+                        break;
+                    case 6:
+                        $rotated = @imagerotate($src, -90, 0);
+                        break;
+                    case 8:
+                        $rotated = @imagerotate($src, 90, 0);
+                        break;
+                }
+                if ($rotated) {
+                    imagedestroy($src);
+                    $src = $rotated;
+                    $origW = imagesx($src);
+                    $origH = imagesy($src);
+                }
+            }
+        }
+
+        // Hitung ukuran proporsional (hanya memperkecil, tidak memperbesar)
+        $scale = min(1.0, $maxWidth / $origW, $maxHeight / $origH);
+        $newW = max(1, (int)round($origW * $scale));
+        $newH = max(1, (int)round($origH * $scale));
+
+        $dst = imagecreatetruecolor($newW, $newH);
+        if (!$dst) {
+            imagedestroy($src);
+            return false;
+        }
+
+        $keepAlpha = $preserveTransparency && in_array($type, [IMAGETYPE_PNG, IMAGETYPE_WEBP], true);
+        if ($keepAlpha) {
+            imagealphablending($dst, false);
+            imagesavealpha($dst, true);
+            $transparent = imagecolorallocatealpha($dst, 0, 0, 0, 127);
+            imagefilledrectangle($dst, 0, 0, $newW, $newH, $transparent);
+        } else {
+            $white = imagecolorallocate($dst, 255, 255, 255);
+            imagefilledrectangle($dst, 0, 0, $newW, $newH, $white);
+        }
+
+        imagecopyresampled($dst, $src, 0, 0, 0, 0, $newW, $newH, $origW, $origH);
+
+        $saved = false;
+        if ($keepAlpha && $type === IMAGETYPE_PNG) {
+            $saved = @imagepng($dst, $destPath, 6);
+        } elseif ($keepAlpha && $type === IMAGETYPE_WEBP && function_exists('imagewebp')) {
+            $saved = @imagewebp($dst, $destPath, max(0, min(100, $jpegQuality)));
+        } else {
+            $saved = @imagejpeg($dst, $destPath, max(10, min(95, $jpegQuality)));
+        }
+
+        imagedestroy($src);
+        imagedestroy($dst);
+        return $saved;
+    }
+
+    /**
      * Validasi dokumen yang diunggah (ekstensi whitelist & MIME check, blokir skrip berbahaya).
      */
     function validate_uploaded_document(array $file, int $maxBytes = 5242880, array $allowedExts = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'jpg', 'jpeg', 'png', 'webp']): array

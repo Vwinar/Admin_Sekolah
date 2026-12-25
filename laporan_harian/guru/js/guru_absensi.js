@@ -419,60 +419,103 @@ function hideLoadingSpinner() {
     }
 }
 
-// Face detection models loading state
+// Face detection models loading state (on-demand)
 let faceModelsLoaded = false;
+let faceModelsLoadingPromise = null;
+let faceApiScriptPromise = null;
 let useFaceMatching = true;
 let useFaceDetection = true;
 
+function ensureFaceApiLibrary() {
+    if (typeof faceapi !== 'undefined') {
+        return Promise.resolve(true);
+    }
+    if (faceApiScriptPromise) {
+        return faceApiScriptPromise;
+    }
+
+    faceApiScriptPromise = new Promise((resolve) => {
+        const script = document.createElement('script');
+        script.src = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js';
+        script.async = true;
+        script.onload = () => resolve(typeof faceapi !== 'undefined');
+        script.onerror = () => {
+            console.warn('Gagal memuat library face-api.js dari CDN. Beralih ke mode selfie dasar.');
+            resolve(false);
+        };
+        document.head.appendChild(script);
+    });
+
+    return faceApiScriptPromise;
+}
+
 async function loadFaceModels() {
     if (faceModelsLoaded) return;
-
-    if (typeof faceapi === 'undefined') {
-        console.warn("faceapi JS library is missing. Switching to basic selfie mode.");
+    if (!registeredDescriptorStr) {
         useFaceMatching = false;
         useFaceDetection = false;
         faceModelsLoaded = true;
         return;
     }
+    if (faceModelsLoadingPromise) {
+        return faceModelsLoadingPromise;
+    }
 
-    const modelUrl = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model';
-
-    // 1. Coba muat model Detector (ssdMobilenetv1 / tinyFaceDetector)
-    let detectorLoaded = false;
-    try {
-        await faceapi.nets.ssdMobilenetv1.loadFromUri(modelUrl);
-        detectorLoaded = true;
-    } catch (errDetector) {
-        console.warn("Gagal memuat ssdMobilenetv1. Mencoba tinyFaceDetector:", errDetector);
-        try {
-            await faceapi.nets.tinyFaceDetector.loadFromUri(modelUrl);
-            detectorLoaded = true;
-        } catch (errTiny) {
-            console.warn("Gagal memuat tinyFaceDetector juga. Beralih ke mode selfie dasar:", errTiny);
-            detectorLoaded = false;
+    faceModelsLoadingPromise = (async () => {
+        const libReady = await ensureFaceApiLibrary();
+        if (!libReady || typeof faceapi === 'undefined') {
+            console.warn("faceapi JS library is missing. Switching to basic selfie mode.");
+            useFaceMatching = false;
+            useFaceDetection = false;
+            faceModelsLoaded = true;
+            return;
         }
-    }
 
-    if (!detectorLoaded) {
-        useFaceMatching = false;
-        useFaceDetection = false;
+        const modelUrl = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/model';
+
+        // 1. Coba muat model Detector (ssdMobilenetv1 / tinyFaceDetector)
+        let detectorLoaded = false;
+        try {
+            await faceapi.nets.ssdMobilenetv1.loadFromUri(modelUrl);
+            detectorLoaded = true;
+        } catch (errDetector) {
+            console.warn("Gagal memuat ssdMobilenetv1. Mencoba tinyFaceDetector:", errDetector);
+            try {
+                await faceapi.nets.tinyFaceDetector.loadFromUri(modelUrl);
+                detectorLoaded = true;
+            } catch (errTiny) {
+                console.warn("Gagal memuat tinyFaceDetector juga. Beralih ke mode selfie dasar:", errTiny);
+                detectorLoaded = false;
+            }
+        }
+
+        if (!detectorLoaded) {
+            useFaceMatching = false;
+            useFaceDetection = false;
+            faceModelsLoaded = true;
+            return;
+        }
+
+        // 2. Jika detector berhasil, coba muat model Landmark & Recognition untuk Face Matching biometrik
+        try {
+            await faceapi.nets.faceLandmark68Net.loadFromUri(modelUrl);
+            await faceapi.nets.faceRecognitionNet.loadFromUri(modelUrl);
+            useFaceMatching = true;
+            useFaceDetection = true;
+        } catch (e) {
+            console.warn("Gagal memuat model Landmark/Recognition. Mengalihkan ke Mode Deteksi Wajah saja (Selfie):", e);
+            useFaceMatching = false;
+            useFaceDetection = true;
+        }
+
         faceModelsLoaded = true;
-        return;
-    }
+    })();
 
-    // 2. Jika detector berhasil, coba muat model Landmark & Recognition untuk Face Matching biometrik
     try {
-        await faceapi.nets.faceLandmark68Net.loadFromUri(modelUrl);
-        await faceapi.nets.faceRecognitionNet.loadFromUri(modelUrl);
-        useFaceMatching = true;
-        useFaceDetection = true;
-    } catch (e) {
-        console.warn("Gagal memuat model Landmark/Recognition. Mengalihkan ke Mode Deteksi Wajah saja (Selfie):", e);
-        useFaceMatching = false;
-        useFaceDetection = true;
+        await faceModelsLoadingPromise;
+    } finally {
+        faceModelsLoadingPromise = null;
     }
-
-    faceModelsLoaded = true;
 }
 
 function resetFotoInput(input, imgId, hiddenInputId) {
@@ -489,7 +532,7 @@ function resetFotoInput(input, imgId, hiddenInputId) {
 }
 
 // Helper to accept photo directly when faceapi is not working
-function acceptPhotoDirectly(imgElement, imgId, hiddenInputId) {
+function acceptPhotoDirectly(imgElement, imgId, hiddenInputId, input = null) {
     const MAX_WIDTH = 600;
     const MAX_HEIGHT = 600;
     let width = imgElement.width;
@@ -519,6 +562,9 @@ function acceptPhotoDirectly(imgElement, imgId, hiddenInputId) {
 
     const hidden = document.getElementById(hiddenInputId);
     if (hidden) hidden.value = compressed;
+
+    // Kosongkan input file agar file kamera mentah tidak ikut terkirim bersama base64 terkompresi
+    if (input) input.value = '';
 }
 
 async function previewFoto(event, imgId, hiddenInputId) {
@@ -557,15 +603,21 @@ async function previewFoto(event, imgId, hiddenInputId) {
                 // Mode Foto Opsional: Jika foto kamera tidak wajib dan wajah belum terdaftar, terima foto langsung tanpa face matching
                 if (isAttendance && !WAJIB_FOTO && !registeredDescriptorStr) {
                     showToast("Foto selfie diterima (Mode Opsional).", "info");
-                    acceptPhotoDirectly(imgElement, imgId, hiddenInputId);
+                    acceptPhotoDirectly(imgElement, imgId, hiddenInputId, input);
                     hideLoadingSpinner();
                     return;
+                }
+
+                // Pastikan library face-api.js dimuat on-demand saat dibutuhkan untuk verifikasi wajah
+                if (isAttendance && registeredDescriptorStr) {
+                    showLoadingSpinner("Memuat Modul Wajah...", "Menyiapkan library Face API");
+                    await ensureFaceApiLibrary();
                 }
 
                 // FALLBACK 1: If faceapi is completely missing, bypass all checks but still accept the image
                 if (isAttendance && typeof faceapi === 'undefined') {
                     showToast("Verifikasi wajah tidak aktif (perangkat tidak mendukung). Foto tetap diterima.", "warning");
-                    acceptPhotoDirectly(imgElement, imgId, hiddenInputId);
+                    acceptPhotoDirectly(imgElement, imgId, hiddenInputId, input);
                     hideLoadingSpinner();
                     return;
                 }
@@ -773,6 +825,21 @@ function showTab(tabName) {
             setTimeout(() => { mapElement._map.invalidateSize(); }, 200);
         }
         setLocation(section);
+
+        // Muat face-api.js & modelnya secara on-demand hanya saat tab absen dibuka & wajah sudah terdaftar
+        if ((section === 'Masuk' || section === 'Pulang') && registeredDescriptorStr) {
+            if (!faceModelsLoaded) {
+                loadFaceModels().then(() => {
+                    updateFaceDetectionStatus();
+                }).catch(err => {
+                    console.error("On-demand face models loading failed:", err);
+                    useFaceMatching = false;
+                    useFaceDetection = false;
+                    faceModelsLoaded = true;
+                    updateFaceDetectionStatus();
+                });
+            }
+        }
     }
 }
 
@@ -871,24 +938,6 @@ window.onload = function () {
 
     showTab(activeTab);
     updateFaceDetectionStatus();
-
-    // Preload faceapi models eagerly in background
-    if (typeof faceapi !== 'undefined') {
-        loadFaceModels().then(() => {
-            updateFaceDetectionStatus();
-        }).catch(err => {
-            console.error("Eager face models loading failed:", err);
-            useFaceMatching = false;
-            useFaceDetection = false;
-            faceModelsLoaded = true;
-            updateFaceDetectionStatus();
-        });
-    } else {
-        useFaceMatching = false;
-        useFaceDetection = false;
-        faceModelsLoaded = true;
-        updateFaceDetectionStatus();
-    }
 
     // Sesi Keep-Alive Heartbeat (setiap 5 menit)
     setInterval(() => {

@@ -25,7 +25,6 @@ function check(string $name, bool $condition, string $detail = ''): void
 
 $targets = [
     'laporan_harian/guru/absensi.php',
-    'laporan_harian/guru/absensi_preview.php',
 ];
 
 foreach ($targets as $rel) {

@@ -25,7 +25,6 @@ $root = dirname(__DIR__);
 // 1. Static source checks: no hardcoded Warukulon / Lamongan / Jawa Timur in target files
 $targets = [
     'laporan_harian/guru/absensi.php',
-    'laporan_harian/guru/absensi_preview.php',
     'laporan_harian/admin/rekap_absensi.php',
     'index.php',
 ];

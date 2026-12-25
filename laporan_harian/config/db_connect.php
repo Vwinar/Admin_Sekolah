@@ -23,6 +23,11 @@ try {
     $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
     $db->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
     $db->exec("PRAGMA busy_timeout = 5000;");
+    try {
+        $db->exec("PRAGMA journal_mode = WAL;");
+    } catch (PDOException $e) {
+        error_log("Failed to enable WAL mode: " . $e->getMessage());
+    }
 
     // Create Users Table
     $queryUsers = "CREATE TABLE IF NOT EXISTS users (
@@ -666,6 +671,7 @@ try {
                    )");
         // Create unique index
         $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_attendance_user_date ON attendance (user_id, date)");
+        $db->exec("CREATE INDEX IF NOT EXISTS idx_attendance_date ON attendance (date)");
     } catch (PDOException $e) {
         error_log("Failed to create UNIQUE INDEX on attendance: " . $e->getMessage());
     }
@@ -732,6 +738,7 @@ try {
         migrateIzinTableForDinasLuar($db);
         // Create unique index
         $db->exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_izin_user_date ON izin (user_id, date)");
+        $db->exec("CREATE INDEX IF NOT EXISTS idx_izin_date ON izin (date)");
     } catch (PDOException $e) {
         error_log("Failed to create UNIQUE INDEX on izin: " . $e->getMessage());
     }

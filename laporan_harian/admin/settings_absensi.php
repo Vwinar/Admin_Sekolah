@@ -56,9 +56,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!is_dir($upload_dir)) {
                 mkdir($upload_dir, 0755, true);
             }
-            $target_file = $upload_dir . uniqid() . '_logo.' . $check['ext'];
-            if (move_uploaded_file($_FILES['school_logo']['tmp_name'], $target_file)) {
+            $out_ext = in_array($check['ext'], ['png', 'webp'], true) ? $check['ext'] : 'jpg';
+            $target_file = $upload_dir . uniqid() . '_logo.' . $out_ext;
+            $saved = function_exists('compress_and_save_image')
+                ? compress_and_save_image($_FILES['school_logo']['tmp_name'], $target_file, 512, 512, 82, true)
+                : false;
+            if (!$saved) {
+                $target_file = $upload_dir . uniqid() . '_logo.' . $check['ext'];
+                $saved = move_uploaded_file($_FILES['school_logo']['tmp_name'], $target_file);
+            }
+            if ($saved) {
+                // Hapus logo lama agar tidak menjadi file orphan
+                if ($existing_logo_path && $existing_logo_path !== $target_file && file_exists($existing_logo_path)) {
+                    @unlink($existing_logo_path);
+                }
                 $logo_path = $target_file;
+            } else {
+                $logo_path = $existing_logo_path;
             }
         } else {
             $error = $check['error'];

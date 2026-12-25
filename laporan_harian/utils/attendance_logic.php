@@ -195,10 +195,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } elseif ($foto && $foto['error'] === UPLOAD_ERR_OK) {
                     $check = validate_uploaded_image($foto, 5 * 1024 * 1024);
                     if ($check['ok']) {
-                        $filename = 'masuk_' . $user_id . '_' . time() . '.' . $check['ext'];
+                        $filename = 'masuk_' . $user_id . '_' . time() . '.jpg';
                         $filepath = $uploadDir . '/' . $filename;
-                        if (move_uploaded_file($foto['tmp_name'], $filepath)) {
+                        if (function_exists('compress_and_save_image') && compress_and_save_image($foto['tmp_name'], $filepath, 600, 600, 70, false)) {
                             $foto_path = 'uploads/absensi/' . $filename;
+                        } else {
+                            $filename = 'masuk_' . $user_id . '_' . time() . '.' . $check['ext'];
+                            $filepath = $uploadDir . '/' . $filename;
+                            if (move_uploaded_file($foto['tmp_name'], $filepath)) {
+                                $foto_path = 'uploads/absensi/' . $filename;
+                            }
                         }
                     } else {
                         $error = $check['error'];
@@ -282,10 +288,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } elseif ($foto && $foto['error'] === UPLOAD_ERR_OK) {
                     $check = validate_uploaded_image($foto, 5 * 1024 * 1024);
                     if ($check['ok']) {
-                        $filename = 'pulang_' . $user_id . '_' . time() . '.' . $check['ext'];
+                        $filename = 'pulang_' . $user_id . '_' . time() . '.jpg';
                         $filepath = $uploadDir . '/' . $filename;
-                        if (move_uploaded_file($foto['tmp_name'], $filepath)) {
+                        if (function_exists('compress_and_save_image') && compress_and_save_image($foto['tmp_name'], $filepath, 600, 600, 70, false)) {
                             $foto_path = 'uploads/absensi/' . $filename;
+                        } else {
+                            $filename = 'pulang_' . $user_id . '_' . time() . '.' . $check['ext'];
+                            $filepath = $uploadDir . '/' . $filename;
+                            if (move_uploaded_file($foto['tmp_name'], $filepath)) {
+                                $foto_path = 'uploads/absensi/' . $filename;
+                            }
                         }
                     } else {
                         $error = $check['error'];
@@ -363,10 +375,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } elseif ($foto && $foto['error'] === UPLOAD_ERR_OK) {
                 $check = validate_uploaded_image($foto, 5 * 1024 * 1024);
                 if ($check['ok']) {
-                    $filename = $file_prefix . $user_id . '_' . time() . '.' . $check['ext'];
+                    $filename = $file_prefix . $user_id . '_' . time() . '.jpg';
                     $filepath = $uploadDir . '/' . $filename;
-                    if (move_uploaded_file($foto['tmp_name'], $filepath)) {
+                    if (function_exists('compress_and_save_image') && compress_and_save_image($foto['tmp_name'], $filepath, 600, 600, 70, false)) {
                         $foto_path = 'uploads/absensi/' . $filename;
+                    } else {
+                        $filename = $file_prefix . $user_id . '_' . time() . '.' . $check['ext'];
+                        $filepath = $uploadDir . '/' . $filename;
+                        if (move_uploaded_file($foto['tmp_name'], $filepath)) {
+                            $foto_path = 'uploads/absensi/' . $filename;
+                        }
                     }
                 } else {
                     $error = $check['error'];

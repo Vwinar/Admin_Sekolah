@@ -96,6 +96,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         if (!is_dir($faceUploadDir)) {
                             mkdir($faceUploadDir, 0777, true);
                         }
+
+                        // Hapus pending_face_photo lama agar tidak menumpuk sebagai file orphan
+                        if (!empty($user['pending_face_photo'])
+                            && $user['pending_face_photo'] !== ($user['face_photo'] ?? '')
+                            && file_exists($faceUploadDir . $user['pending_face_photo'])) {
+                            @unlink($faceUploadDir . $user['pending_face_photo']);
+                        }
                         
                         $pending_photo_filename = 'pending_face_' . $_SESSION['user_id'] . '_' . time() . '.' . $image_type;
                         file_put_contents($faceUploadDir . $pending_photo_filename, $decoded_data);

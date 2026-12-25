@@ -56,7 +56,6 @@ check('user_sidebar.php removes inline sky-blue pill badge', !str_contains($guru
 // 4. Guru pages: remove indigo #4f46e5 and backdrop-filter
 $guruPages = [
     'laporan_harian/guru/absensi.php',
-    'laporan_harian/guru/absensi_preview.php',
     'laporan_harian/guru/laporan_baru.php',
     'laporan_harian/guru/administrasi.php',
     'laporan_harian/guru/riwayat.php',
