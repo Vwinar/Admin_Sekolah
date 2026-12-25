@@ -163,7 +163,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $password    = $_POST['password'] ?? '';
     $remember_me = !empty($_POST['remember_me']);
 
-    if (!$username || !$password) {
+    if ($username === '' || $password === '') {
         $error = 'Username dan password wajib diisi.';
     } else {
 

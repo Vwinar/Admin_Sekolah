@@ -219,7 +219,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
             } else {
                 $db->beginTransaction();
 
-                if (!empty($new_password)) {
+                if ($new_password !== '') {
                     $hashed = password_hash($new_password, PASSWORD_DEFAULT);
                     $stmt = $db->prepare("UPDATE users SET username = ?, password = ?, role = ?, full_name = ?, subject = ?, assigned_class = ?, nip = ?, auto_absen = ? WHERE id = ?");
                     $stmt->execute([$username, $hashed, $role, $full_name, $subject, $assigned_class, $nip, $auto_absen, $user_id_to_edit]);
@@ -1239,13 +1239,13 @@ if (!function_exists('tgl_indo')) {
                         
                         <div class="form-group">
                             <label class="form-label">Username</label>
-                            <input type="text" name="username" id="addUsername" class="form-control" placeholder="Username untuk login" required autocomplete="off">
+                            <input type="text" name="username" id="addUsername" class="form-control" placeholder="Username untuk login" required autocomplete="off" data-lpignore="true" data-1p-ignore="true">
                             <small id="addUsernameFeedback" style="display: none; font-size: 0.72rem; margin-top: 0.3rem; font-weight: 600;"></small>
                         </div>
                         
                         <div class="form-group">
                             <label class="form-label">Password</label>
-                            <input type="password" name="password" class="form-control" placeholder="Kata sandi akun" required>
+                            <input type="password" name="password" id="addPassword" class="form-control" placeholder="Kata sandi akun" required autocomplete="new-password" data-lpignore="true" data-1p-ignore="true">
                         </div>
                         
                         <div class="form-group">
@@ -1383,13 +1383,13 @@ if (!function_exists('tgl_indo')) {
 
                 <div class="form-group">
                     <label class="form-label">Username</label>
-                    <input type="text" name="username" id="editUsername" class="form-control" required autocomplete="off">
+                    <input type="text" name="username" id="editUsername" class="form-control" required autocomplete="off" data-lpignore="true" data-1p-ignore="true">
                     <small id="editUsernameFeedback" style="display: none; font-size: 0.72rem; margin-top: 0.3rem; font-weight: 600;"></small>
                 </div>
 
                 <div class="form-group">
                     <label class="form-label">Password Baru (Opsional)</label>
-                    <input type="password" name="password" id="editPassword" class="form-control" placeholder="Biarkan kosong jika tidak ingin mengubah">
+                    <input type="password" name="password" id="editPassword" class="form-control" placeholder="Biarkan kosong jika tidak ingin mengubah" autocomplete="new-password" data-lpignore="true" data-1p-ignore="true">
                 </div>
 
                 <div class="form-group">

@@ -31,6 +31,8 @@ function toggleSiswaFields(formType) {
     }
 }
 
+let resetEditUsernameCheck = null;
+
 function openEditModal(id, username, fullName, role, subject, assignedClass, nip, autoAbsen = 0) {
     const editModal = document.getElementById('editModal');
     const idEl = document.getElementById('editUserId');
@@ -82,21 +84,29 @@ function openEditModal(id, username, fullName, role, subject, assignedClass, nip
             .catch(error => console.error('Error fetching student data:', error));
     }
 
-    const editFb = document.getElementById('editUsernameFeedback');
-    const editSubmitBtn = document.getElementById('editSubmitBtn');
-    if (editFb) {
-        editFb.style.display = 'none';
-        editFb.textContent = '';
-    }
-    if (editSubmitBtn) {
-        editSubmitBtn.disabled = false;
-        editSubmitBtn.style.opacity = '';
+    if (typeof resetEditUsernameCheck === 'function') {
+        resetEditUsernameCheck();
+    } else {
+        const editFb = document.getElementById('editUsernameFeedback');
+        const editSubmitBtn = document.getElementById('editSubmitBtn');
+        if (editFb) {
+            editFb.style.display = 'none';
+            editFb.textContent = '';
+        }
+        if (editSubmitBtn) {
+            editSubmitBtn.disabled = false;
+            editSubmitBtn.style.opacity = '';
+            editSubmitBtn.style.cursor = '';
+        }
     }
 
     if (editModal) editModal.style.display = 'flex';
 }
 
 function closeEditModal() {
+    if (typeof resetEditUsernameCheck === 'function') {
+        resetEditUsernameCheck();
+    }
     const editModal = document.getElementById('editModal');
     if (editModal) editModal.style.display = 'none';
 }
@@ -105,10 +115,11 @@ function setupRealtimeUsernameCheck(inputId, feedbackId, submitBtnId, getUserIdF
     const input = document.getElementById(inputId);
     const feedback = document.getElementById(feedbackId);
     const submitBtn = document.getElementById(submitBtnId);
-    if (!input || !feedback) return;
+    if (!input || !feedback) return null;
 
     let debounceTimer = null;
     let latestSeq = 0;
+    let activeController = null;
 
     function setSubmitBlocked(blocked) {
         if (!submitBtn) return;
@@ -117,14 +128,29 @@ function setupRealtimeUsernameCheck(inputId, feedbackId, submitBtnId, getUserIdF
         submitBtn.style.cursor = blocked ? 'not-allowed' : '';
     }
 
+    function reset() {
+        clearTimeout(debounceTimer);
+        debounceTimer = null;
+        latestSeq++;
+        if (activeController) {
+            activeController.abort();
+            activeController = null;
+        }
+        feedback.style.display = 'none';
+        feedback.textContent = '';
+        setSubmitBlocked(false);
+    }
+
     input.addEventListener('input', function () {
         const val = input.value.trim();
         clearTimeout(debounceTimer);
+        if (activeController) {
+            activeController.abort();
+            activeController = null;
+        }
 
         if (val === '') {
-            feedback.style.display = 'none';
-            feedback.textContent = '';
-            setSubmitBlocked(false);
+            reset();
             return;
         }
 
@@ -143,10 +169,17 @@ function setupRealtimeUsernameCheck(inputId, feedbackId, submitBtnId, getUserIdF
                 params.append('user_id', uid);
             }
 
-            fetch('../../api/check_username.php?' + params.toString(), { credentials: 'same-origin' })
+            const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            activeController = controller;
+
+            fetch('../../api/check_username.php?' + params.toString(), {
+                credentials: 'same-origin',
+                signal: controller ? controller.signal : undefined
+            })
                 .then(res => res.json())
                 .then(data => {
-                    if (seq !== latestSeq) return;
+                    if (seq !== latestSeq || input.value.trim() !== val) return;
+                    activeController = null;
                     if (data.exists) {
                         feedback.style.display = 'block';
                         feedback.style.color = '#dc2626';
@@ -159,13 +192,17 @@ function setupRealtimeUsernameCheck(inputId, feedbackId, submitBtnId, getUserIdF
                         setSubmitBlocked(false);
                     }
                 })
-                .catch(() => {
+                .catch(err => {
+                    if (err && err.name === 'AbortError') return;
                     if (seq !== latestSeq) return;
+                    activeController = null;
                     feedback.style.display = 'none';
                     setSubmitBlocked(false);
                 });
         }, 300);
     });
+
+    return reset;
 }
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -178,7 +215,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     setupRealtimeUsernameCheck('addUsername', 'addUsernameFeedback', 'addSubmitBtn', null);
-    setupRealtimeUsernameCheck('editUsername', 'editUsernameFeedback', 'editSubmitBtn', () => {
+    resetEditUsernameCheck = setupRealtimeUsernameCheck('editUsername', 'editUsernameFeedback', 'editSubmitBtn', () => {
         const el = document.getElementById('editUserId');
         return el ? el.value : '';
     });
