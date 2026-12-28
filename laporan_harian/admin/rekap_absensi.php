@@ -706,7 +706,8 @@ uksort($summary, $sortByDuk);
 
             body {
                 background: white !important;
-                -webkit-print-color-adjust: exact;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
                 color: black !important;
                 padding: 0 !important;
                 margin: 0 !important;
@@ -762,12 +763,67 @@ uksort($summary, $sortByDuk);
                 text-align: center !important;
             }
 
-            /* Clear cell colors on print */
+            /* Clear generic utility backgrounds, then apply clean semantic print tints below */
             .bg-slate-50, .bg-blue-50, .bg-teal-50, .bg-emerald-50, .bg-amber-50, .bg-[#e6f1f4], .bg-rose-50,
             .text-slate-400, .text-blue-600, .text-teal-700, .text-emerald-600, .text-amber-600, .text-[#1b6c80], .text-rose-600, .text-rose-500 {
                 background-color: transparent !important;
                 background: transparent !important;
                 color: black !important;
+            }
+
+            /* Distinguish Sundays, Holidays, Izin, DL, ABS, and Late cleanly on printed A4 */
+            table th {
+                background-color: #f4f6f8 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            table th.th-minggu,
+            table td.status-minggu {
+                background-color: #fde8e8 !important;
+                color: #831c1e !important;
+                font-weight: 700 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            table th.th-libur,
+            table td.status-libur {
+                background-color: #e6f1f4 !important;
+                color: #134e5c !important;
+                font-weight: 700 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            table td.status-izin {
+                background-color: #e0f2fe !important;
+                color: #075985 !important;
+                font-weight: 600 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            table td.status-dl {
+                background-color: #d1fae5 !important;
+                color: #065f46 !important;
+                font-weight: 600 !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+
+            table td.status-abs {
+                color: #7c8083 !important;
+            }
+
+            table td.status-lambat {
+                color: #92400e !important;
+                font-weight: 700 !important;
+            }
+
+            table td.status-tepat {
+                color: #04250e !important;
+                font-weight: 600 !important;
             }
 
             .print-header {
@@ -1151,11 +1207,15 @@ uksort($summary, $sortByDuk);
                                     <?php for ($d = 1; $d <= intval($jumlah_hari); $d++): 
                                         $d_str = sprintf('%04d-%02d-%02d', $year, $month_num_filter, $d);
                                         $is_sun = (date('N', strtotime($d_str)) == 7);
-                                        $th_class = $is_sun 
-                                            ? 'border border-slate-200 p-1 text-center font-bold text-rose-600 bg-rose-50/60 w-8 min-w-[32px]' 
-                                            : 'border border-slate-200 p-1 text-center font-semibold text-slate-600 w-8 min-w-[32px]';
+                                        $is_hol = isset($holidays[$d_str]);
+                                        $th_title = $is_hol ? $holidays[$d_str] : ($is_sun ? 'Hari Minggu' : 'Tanggal ' . $d);
+                                        $th_class = $is_sun
+                                            ? 'th-minggu border border-slate-200 p-1 text-center font-bold text-rose-600 bg-rose-50/60 w-8 min-w-[32px]'
+                                            : ($is_hol
+                                                ? 'th-libur border border-slate-200 p-1 text-center font-bold text-[#134e5c] bg-[#e6f1f4] w-8 min-w-[32px]'
+                                                : 'border border-slate-200 p-1 text-center font-semibold text-slate-600 w-8 min-w-[32px]');
                                     ?>
-                                        <th class="<?= $th_class ?>" title="<?= $is_sun ? 'Hari Minggu' : 'Tanggal ' . $d ?>">
+                                        <th class="<?= $th_class ?>" title="<?= htmlspecialchars($th_title) ?>">
                                             <?= $d ?>
                                             <?php if ($is_sun): ?>
                                                 <div class="text-[8px] font-normal leading-none text-rose-500 mt-0.5 no-print">Min</div>
@@ -1187,8 +1247,12 @@ uksort($summary, $sortByDuk);
                                                 return 'status-lambat text-amber-600 bg-amber-50/50 font-semibold';
                                             }
                                         }
-                                        // Holiday
-                                        return 'status-libur text-[#1b6c80] bg-[#e6f1f4]/60 font-medium';
+                                        // Sunday vs National Holiday / Cuti Bersama
+                                        $vUp = strtoupper(trim((string) $val));
+                                        if ($vUp === 'MING' || strpos($vUp, 'MINGGU') !== false) {
+                                            return 'status-minggu text-rose-700 bg-rose-50 font-semibold';
+                                        }
+                                        return 'status-libur text-[#134e5c] bg-[#e6f1f4] font-semibold';
                                     }
                                 }
                                 
@@ -1248,8 +1312,13 @@ uksort($summary, $sortByDuk);
                                         <!-- Row 3: Tanda Tangan -->
                                         <td class="border border-slate-200 p-0 sticky-c2 group-hover:bg-slate-50">&nbsp;</td>
                                         <td class="border border-slate-200 text-center p-1 text-[10px] font-bold text-slate-400 bg-slate-50/30 sticky-c3 group-hover:bg-slate-50">TTD</td>
-                                        <?php for ($d = 1; $d <= intval($jumlah_hari); $d++): ?>
-                                            <td class="border border-slate-200 bg-slate-50/10">&nbsp;</td>
+                                        <?php for ($d = 1; $d <= intval($jumlah_hari); $d++):
+                                            $d_str_ttd = sprintf('%04d-%02d-%02d', $year, $month_num_filter, $d);
+                                            $is_sun_ttd = (date('N', strtotime($d_str_ttd)) == 7);
+                                            $is_hol_ttd = isset($holidays[$d_str_ttd]);
+                                            $ttd_cls = $is_sun_ttd ? 'status-minggu bg-rose-50/40' : ($is_hol_ttd ? 'status-libur bg-[#e6f1f4]/40' : 'bg-slate-50/10');
+                                        ?>
+                                            <td class="border border-slate-200 <?= $ttd_cls ?>">&nbsp;</td>
                                         <?php endfor; ?>
                                     </tr>
                                 <?php endforeach; ?>
@@ -1262,7 +1331,9 @@ uksort($summary, $sortByDuk);
                 <div class="hidden print:block mt-2 text-[9px]">
                     <strong>Keterangan:</strong>
                     DTG = Datang &middot; PLG = Pulang &middot; TTD = Tanda Tangan &middot;
-                    IZIN = Izin &middot; DL = Dinas Luar &middot; ABS = Tidak Absen &middot; Ming = Minggu
+                    IZIN = Izin &middot; DL = Dinas Luar &middot; ABS = Tidak Absen &middot;
+                    <span style="color:#831c1e;"><strong>Ming</strong> = Minggu (merah muda)</span> &middot;
+                    <span style="color:#134e5c;"><strong>CB</strong> = Cuti Bersama, <strong>PHBN</strong> = Libur Nasional (biru-teal muda)</span>
                 </div>
 
                 <!-- Signature Page 1 (Print Only) -->
