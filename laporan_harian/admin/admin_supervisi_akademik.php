@@ -227,12 +227,14 @@ if (($action === 'edit' || $action === 'add') && isset($_GET['id'])) {
         }
 
         .section-header {
-            background-color: #f3f4f6;
-            padding: 10px 15px;
-            font-weight: 700;
-            border-left: 4px solid var(--primary);
+            background-color: #f4f6f8;
+            padding: 10px 14px;
+            font-weight: 600;
+            border: 1px solid #e4e7e9;
+            border-radius: 6px;
             margin: 20px 0 10px 0;
-            font-size: 1.1rem;
+            font-size: 0.95rem;
+            color: #131416;
         }
 
         .score-table {
@@ -751,7 +753,7 @@ if (($action === 'edit' || $action === 'add') && isset($_GET['id'])) {
                             </div>
 
                             <div
-                                style="background:#f0f9ff; padding:10px; border-left:4px solid #0ea5e9; margin-bottom:15px; font-size:0.9rem;">
+                                style="background:#f4f6f8; padding:10px 14px; border:1px solid #e4e7e9; border-radius:6px; margin-bottom:15px; font-size:0.875rem; color:#131416;">>
                                 <strong>Kriteria Penilaian:</strong><br>
                                 <strong>4 (Sangat Baik):</strong> Terlihat Jelas & Konsisten (Membudaya)<br>
                                 <strong>3 (Baik):</strong> Terlihat Sering (Sudah Efektif)<br>

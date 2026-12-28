@@ -7,9 +7,34 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'guru') {
     exit;
 }
 
+// CSRF token
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrf_token = $_SESSION['csrf_token'];
+
+function deleteUploadSafe(string $uploadDir, ?string $filename): void {
+    if (empty($filename)) return;
+    $realDir = realpath($uploadDir);
+    $realFile = realpath($uploadDir . basename($filename));
+    if ($realDir && $realFile && str_starts_with($realFile, $realDir . DIRECTORY_SEPARATOR) && is_file($realFile)) {
+        @unlink($realFile);
+    }
+}
+
 // Handle Deletion
-if (isset($_POST['delete_id'])) {
-    $delId = $_POST['delete_id'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['delete_id'])) {
+    $posted_csrf = $_POST['csrf_token'] ?? '';
+    $tabRedirect = in_array($_POST['tab_source'] ?? 'tab1', ['tab1', 'tab2', 'tab3', 'tab4'], true)
+        ? $_POST['tab_source']
+        : 'tab1';
+
+    if (!hash_equals($csrf_token, (string) $posted_csrf)) {
+        header("Location: riwayat.php?err=csrf&tab=" . urlencode($tabRedirect));
+        exit;
+    }
+
+    $delId = (int) $_POST['delete_id'];
 
     // Verify ownership first
     $stmt = $db->prepare("SELECT * FROM reports WHERE id = ? AND user_id = ?");
@@ -17,30 +42,21 @@ if (isset($_POST['delete_id'])) {
     $report = $stmt->fetch();
 
     if ($report) {
-        // Delete files
-        if (!empty($report['module_file'])) {
-            $filePath = __DIR__ . '/../uploads/' . $report['module_file'];
-            if (file_exists($filePath))
-                unlink($filePath);
-        }
-        if (!empty($report['evaluation_file'])) {
-            $imgPath = __DIR__ . '/../uploads/' . $report['evaluation_file'];
-            if (file_exists($imgPath))
-                unlink($imgPath);
-        }
+        $uploadDir = __DIR__ . '/../uploads/';
+        deleteUploadSafe($uploadDir, $report['module_file'] ?? null);
+        deleteUploadSafe($uploadDir, $report['evaluation_file'] ?? null);
 
-        // Delete DB record
-        $delStmt = $db->prepare("DELETE FROM reports WHERE id = ?");
-        $delStmt->execute([$delId]);
+        // Delete DB record with defense-in-depth ownership check
+        $delStmt = $db->prepare("DELETE FROM reports WHERE id = ? AND user_id = ?");
+        $delStmt->execute([$delId, $_SESSION['user_id']]);
 
-        $tabRedirect = $_POST['tab_source'] ?? 'tab1';
-        header("Location: riwayat.php?deleted=1&tab=" . $tabRedirect);
+        header("Location: riwayat.php?deleted=1&tab=" . urlencode($tabRedirect));
         exit;
     }
 }
 
 $user_id = $_SESSION['user_id'];
-$reports = $db->prepare("SELECT * FROM reports WHERE user_id = ? ORDER BY report_date DESC");
+$reports = $db->prepare("SELECT * FROM reports WHERE user_id = ? ORDER BY COALESCE(NULLIF(plan_date, ''), report_date) DESC, CAST(REPLACE(COALESCE(NULLIF(plan_time, ''), 'Jam ke-99'), 'Jam ke-', '') AS INTEGER) ASC, id DESC");
 $reports->execute([$user_id]);
 $allReports = $reports->fetchAll();
 
@@ -75,7 +91,9 @@ $tab4Reports = array_filter($allReports, function ($report) {
 });
 
 $msg = $_GET['msg'] ?? '';
-$activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
+$err = ($_GET['err'] ?? '') === 'csrf' ? 'Sesi formulir tidak valid atau kedaluwarsa. Muat ulang halaman lalu coba kembali.' : '';
+$rawTab = $_GET['tab'] ?? 'tab1';
+$activeTab = in_array($rawTab, ['tab1', 'tab2', 'tab3', 'tab4'], true) ? $rawTab : 'tab1';
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -85,8 +103,10 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Riwayat Laporan</title>
     <link rel="stylesheet" href="../assets/style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    <link rel="stylesheet" href="../assets/admin_antislop.css">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
         rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
     <style>
@@ -104,24 +124,27 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
         }
 
         .modal-content-pdf {
-            background-color: #383838;
+            background-color: #131416;
             margin: 2% auto;
             padding: 0;
-            width: 80%;
+            width: 85%;
+            max-width: 960px;
             height: 90%;
-            border-radius: 8px;
+            border-radius: 10px;
+            border: 1px solid #2b2d30;
             display: flex;
             flex-direction: column;
+            overflow: hidden;
         }
 
         .modal-header-pdf {
-            padding: 1rem;
+            padding: 0.875rem 1.25rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: #2b2b2b;
+            background: #131416;
             color: white;
-            border-radius: 8px 8px 0 0;
+            border-bottom: 1px solid #2b2d30;
         }
 
         .modal-body-pdf {
@@ -131,7 +154,78 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
             display: flex;
             flex-direction: column;
             align-items: center;
-            background: #383838;
+            background: #1a1c1f;
+        }
+
+        .action-cell {
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+            white-space: nowrap;
+        }
+
+        .action-cell a,
+        .action-cell button {
+            font-size: 0.8125rem;
+            text-decoration: none;
+            white-space: nowrap;
+        }
+
+        .action-cell a:hover,
+        .action-cell button:hover {
+            text-decoration: underline;
+        }
+
+        .header-action-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            height: 36px;
+            padding: 0 0.875rem;
+            border-radius: 6px;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            white-space: nowrap;
+            text-decoration: none;
+            width: auto !important;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .header-action-primary {
+            background: #1b6c80;
+            border: 1px solid #1b6c80;
+            color: #ffffff;
+        }
+
+        .header-action-primary:hover {
+            background: #145363;
+            border-color: #145363;
+        }
+
+        .header-action-secondary {
+            background: #ffffff;
+            border: 1px solid #cdced1;
+            color: #131416;
+        }
+
+        .header-action-secondary:hover {
+            background: #f4f6f8;
+            border-color: #b4b7bc;
+        }
+
+        .tabs .tab-btn.active {
+            color: #131416;
+            border-bottom-color: #1b6c80;
+            font-weight: 600;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
         }
 
         canvas {
@@ -354,31 +448,42 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                     </button>
                     <h1 style="margin: 0; font-size: 1.25rem; line-height: 1;">Riwayat Laporan</h1>
                 </div>
-                <div class="header-right">
-                    <a href="dashboard_guru.php" class="btn btn-secondary back-btn">
-                        <i class="fas fa-arrow-left me-1"></i> <span class="btn-text">Kembali</span>
+                <div class="header-right" style="display: flex; align-items: center; gap: 0.5rem;">
+                    <a href="laporan_baru.php?tab=tab1" class="header-action-btn header-action-primary">
+                        <i class="fas fa-plus" aria-hidden="true"></i>
+                        <span class="btn-text">Buat Laporan</span>
+                    </a>
+                    <a href="dashboard_guru.php" class="header-action-btn header-action-secondary back-btn">
+                        <i class="fas fa-arrow-left" aria-hidden="true"></i>
+                        <span class="btn-text">Kembali</span>
                     </a>
                 </div>
             </header>
 
             <?php if ($msg): ?>
                 <div
-                    style="background: #d1fae5; color: #065f46; padding: 1rem; border-radius: var(--radius); margin-bottom: 2rem;">
+                    style="background: #dcfae5; border: 1px solid #a7f3d0; color: #04250e; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1.25rem; font-size: 0.8125rem;">
                     <?= htmlspecialchars($msg) ?>
+                </div>
+            <?php endif; ?>
+            <?php if ($err): ?>
+                <div
+                    style="background: #ffedea; border: 1px solid #fecaca; color: #831c1e; padding: 0.75rem 1rem; border-radius: 8px; margin-bottom: 1.25rem; font-size: 0.8125rem;" role="alert">
+                    <?= htmlspecialchars($err) ?>
                 </div>
             <?php endif; ?>
 
             <div class="card">
                 <!-- TAB NAVIGATION -->
-                <div class="tabs">
-                    <button type="button" class="tab-btn <?= $activeTab == 'tab1' ? 'active' : '' ?>"
-                        onclick="switchTab('tab1')">1. Rencana Hari Ini</button>
-                    <button type="button" class="tab-btn <?= $activeTab == 'tab2' ? 'active' : '' ?>"
-                        onclick="switchTab('tab2')">2. Hari Ini</button>
-                    <button type="button" class="tab-btn <?= $activeTab == 'tab3' ? 'active' : '' ?>"
-                        onclick="switchTab('tab3')">3. Evaluasi</button>
-                    <button type="button" class="tab-btn <?= $activeTab == 'tab4' ? 'active' : '' ?>"
-                        onclick="switchTab('tab4')">4. Rencana Besok</button>
+                <div class="tabs" role="tablist">
+                    <button type="button" class="tab-btn <?= $activeTab == 'tab1' ? 'active' : '' ?>" data-tab="tab1"
+                        onclick="switchTab('tab1')">Rencana Hari Ini</button>
+                    <button type="button" class="tab-btn <?= $activeTab == 'tab2' ? 'active' : '' ?>" data-tab="tab2"
+                        onclick="switchTab('tab2')">Hari Ini</button>
+                    <button type="button" class="tab-btn <?= $activeTab == 'tab3' ? 'active' : '' ?>" data-tab="tab3"
+                        onclick="switchTab('tab3')">Evaluasi</button>
+                    <button type="button" class="tab-btn <?= $activeTab == 'tab4' ? 'active' : '' ?>" data-tab="tab4"
+                        onclick="switchTab('tab4')">Rencana Besok</button>
                 </div>
 
                 <!-- TAB 1: RENCANA HARI INI (NEW) -->
@@ -400,34 +505,37 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                             <tbody>
                                 <?php if (count($tab1Reports) === 0): ?>
                                     <tr>
-                                        <td colspan="7"
-                                            style="text-align: center; padding: 2rem; color: var(--text-muted);">
-                                            <div>
-                                                <div style="font-size: 3rem; margin-bottom: 1rem;"></div>
-                                                <div style="font-weight: 600; margin-bottom: 0.5rem;">Belum Ada Rencana
-                                                    Harian</div>
-                                                <div style="font-size: 0.875rem;">Buat rencana pembelajaran pertama Anda
-                                                    hari ini</div>
-                                            </div>
+                                        <td colspan="8"
+                                            style="text-align: center; padding: 2.5rem 1.5rem; color: var(--text-muted);">
+                                            <div style="font-size: 1.5rem; color: #595d60; margin-bottom: 0.5rem;"><i class="far fa-file-lines" aria-hidden="true"></i></div>
+                                            <div style="font-weight: 600; color: #131416; margin-bottom: 0.25rem;">Belum ada rencana harian</div>
+                                            <div style="font-size: 0.8125rem; margin-bottom: 0.875rem;">Buat rencana pembelajaran pertama Anda untuk hari ini.</div>
+                                            <a href="laporan_baru.php?tab=tab1" class="chip-btn chip-btn-blue" style="display: inline-flex; width: auto;">Buat Laporan</a>
                                         </td>
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($tab1Reports as $row): ?>
                                         <?php
+                                        $has1 = !empty($row['plan_topic']) || !empty($row['plan_learning_objective']) || !empty($row['plan_method_type']) || !empty($row['module_file']);
+                                        $has2 = !empty($row['material_taught']) || !empty($row['attendance']) || !empty($row['achievement']);
+                                        $has3 = !empty($row['reflection']) || !empty($row['improvement_notes']) || !empty($row['evaluation_file']);
+                                        $has4 = !empty($row['plan_material']) || !empty($row['plan_media']) || !empty($row['plan_goal']);
+                                        $nextIncomplete = !$has2 ? 'tab2' : (!$has3 ? 'tab3' : (!$has4 ? 'tab4' : ''));
                                         $stages = [];
-                                        if (!empty($row['plan_topic']) || !empty($row['plan_learning_objective']) || !empty($row['plan_method_type']))
-                                            $stages[] = ['label' => 'Rencana', 'class' => 'badge-revision'];
-                                        if (!empty($row['material_taught']) || !empty($row['attendance']))
-                                            $stages[] = ['label' => 'Hari Ini', 'class' => 'badge-approved'];
-                                        if (!empty($row['reflection']) || !empty($row['evaluation_file']))
-                                            $stages[] = ['label' => 'Evaluasi', 'class' => 'badge-warning', 'style' => 'background-color: #fef3c7; color: #d97706;'];
-                                        if (!empty($row['plan_material']) || !empty($row['plan_goal']))
-                                            $stages[] = ['label' => 'Besok', 'class' => 'badge-pending'];
+                                        if ($has1) $stages[] = ['label' => 'Rencana', 'class' => 'badge-revision'];
+                                        if ($has2) $stages[] = ['label' => 'KBM', 'class' => 'badge-approved'];
+                                        if ($has3) $stages[] = ['label' => 'Evaluasi', 'class' => 'badge-pending', 'style' => 'background-color: #fffbeb; color: #92400e; border: 1px solid #fde68a;'];
+                                        if ($has4) $stages[] = ['label' => 'Besok', 'class' => 'badge-pending'];
                                         ?>
                                         <tr>
-                                            <td><?= date('d M Y', strtotime($row['report_date'])) ?></td>
-                                            <td><?= htmlspecialchars($row['subject'] ?? $row['plan_subject'] ?? '-') ?></td>
-                                            <td><?= htmlspecialchars($row['class_name'] ?? $row['plan_class'] ?? '-') ?></td>
+                                            <td style="font-variant-numeric: tabular-nums;">
+                                                <div><?= date('d M Y', strtotime(($row['plan_date'] ?? '') ?: $row['report_date'])) ?></div>
+                                                <?php if (!empty($row['plan_time'])): ?>
+                                                    <div style="font-size: 0.75rem; color: #595d60; margin-top: 2px;"><?= htmlspecialchars($row['plan_time']) ?></div>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td><?= htmlspecialchars(($row['plan_subject'] ?? '') ?: ($row['subject'] ?? '-')) ?></td>
+                                            <td><?= htmlspecialchars(($row['plan_class'] ?? '') ?: ($row['class_name'] ?? '-')) ?></td>
                                             <td>
                                                 <div
                                                     style="font-weight:600; font-size:0.9em; color:var(--primary); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
@@ -440,18 +548,19 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                                             </td>
                                             <td>
                                                 <?php if (!empty($row['module_file'])):
-                                                    $ext = pathinfo($row['module_file'], PATHINFO_EXTENSION);
-                                                    if (strtolower($ext) === 'pdf'):
+                                                    $safeMod = basename($row['module_file']);
+                                                    $ext = strtolower(pathinfo($safeMod, PATHINFO_EXTENSION));
+                                                    if ($ext === 'pdf'):
                                                         ?>
                                                         <button type="button"
-                                                            onclick="viewPdf('../uploads/<?= $row['module_file'] ?>'); return false;"
-                                                            style="display:inline-flex; align-items:center; gap:4px; font-size:0.85em; background:#f0f9ff; color:#0ea5e9; padding:4px 8px; border-radius:4px; border: none; cursor: pointer;">
-                                                            <span>📄</span> PDF
+                                                            onclick="viewPdf(<?= htmlspecialchars(json_encode('../uploads/' . $safeMod), ENT_QUOTES) ?>); return false;"
+                                                            style="display:inline-flex; align-items:center; gap:4px; font-size:0.8125rem; background:#e6f1f4; color:#134e5c; padding:4px 8px; border-radius:4px; border: 1px solid #b8d8e0; cursor: pointer;">
+                                                            <i class="fas fa-file-lines" aria-hidden="true"></i> PDF
                                                         </button>
                                                     <?php else: ?>
-                                                        <a href="../uploads/<?= $row['module_file'] ?>" target="_blank"
-                                                            style="display:inline-flex; align-items:center; gap:4px; font-size:0.85em; background:#f0f9ff; color:#0ea5e9; padding:4px 8px; border-radius:4px; text-decoration:none;">
-                                                            <span>📄</span> File
+                                                        <a href="../uploads/<?= htmlspecialchars($safeMod) ?>" target="_blank" rel="noopener"
+                                                            style="display:inline-flex; align-items:center; gap:4px; font-size:0.8125rem; background:#e6f1f4; color:#134e5c; padding:4px 8px; border-radius:4px; border: 1px solid #b8d8e0; text-decoration:none;">
+                                                            <i class="fas fa-file-lines" aria-hidden="true"></i> File
                                                         </a>
                                                     <?php endif; ?>
                                                 <?php else: ?>
@@ -461,8 +570,7 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                                             <td>
                                                 <div style="display: flex; gap: 4px; flex-wrap: wrap;">
                                                     <?php foreach ($stages as $stage): ?>
-                                                        <span class="badge <?= $stage['class'] ?>" <?= isset($stage['style']) ? 'style="' . $stage['style'] . '"' : '' ?>
-                                                            style="font-size: 0.7rem; padding: 2px 6px;">
+                                                        <span class="badge <?= $stage['class'] ?>" style="font-size: 0.7rem; padding: 2px 6px;<?= isset($stage['style']) ? ' ' . $stage['style'] : '' ?>">
                                                             <?= $stage['label'] ?>
                                                         </span>
                                                     <?php endforeach; ?>
@@ -474,7 +582,7 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                                             <td style="text-align: center;">
                                                 <?php if (!empty($row['admin_comment'])): ?>
                                                     <div class="tooltip-container" onclick="this.classList.toggle('active')">
-                                                        <span style="font-size: 1.2rem;">📝</span>
+                                                        <i class="fas fa-note-sticky" style="color: #595d60;" aria-hidden="true"></i>
                                                         <div class="tooltip-text">
                                                             <?= htmlspecialchars($row['admin_comment']) ?>
                                                         </div>
@@ -483,17 +591,24 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                                                     <span style="color: var(--text-muted);">-</span>
                                                 <?php endif; ?>
                                             </td>
-                                            <td style="display: flex; gap: 0.5rem; align-items: center;">
-                                                <a href="laporan_detail.php?id=<?= $row['id'] ?>&tab=tab1"
-                                                    style="color: var(--primary); font-weight: 500;">Lihat</a>
-                                                <a href="laporan_baru.php?id=<?= $row['id'] ?>&tab=tab1"
-                                                    style="color: #f59e0b; font-weight: 500;">Edit</a>
-                                                <form method="POST" onsubmit="confirmDelete(event, this)" style="margin:0;">
-                                                    <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
-                                                    <input type="hidden" name="tab_source" value="tab1">
-                                                    <button type="submit"
-                                                        style="background: none; border: none; color: #ef4444; font-weight: 500; cursor: pointer; padding: 0;">Hapus</button>
-                                                </form>
+                                            <td>
+                                                <div class="action-cell">
+                                                    <?php if ($nextIncomplete !== ''): ?>
+                                                        <a href="laporan_baru.php?id=<?= $row['id'] ?>&tab=<?= $nextIncomplete ?>"
+                                                            style="color: #1b6c80; font-weight: 600;">Lanjutkan</a>
+                                                    <?php endif; ?>
+                                                    <a href="laporan_detail.php?id=<?= $row['id'] ?>&tab=tab1"
+                                                        style="color: #595d60; font-weight: 500;">Lihat</a>
+                                                    <a href="laporan_baru.php?id=<?= $row['id'] ?>&tab=tab1"
+                                                        style="color: #595d60; font-weight: 500;">Edit</a>
+                                                    <form method="POST" onsubmit="confirmDelete(event, this)" style="margin:0;">
+                                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                                                        <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
+                                                        <input type="hidden" name="tab_source" value="tab1">
+                                                        <button type="submit"
+                                                            style="background: none; border: none; color: #c4242a; font-weight: 500; cursor: pointer; padding: 0;">Hapus</button>
+                                                    </form>
+                                                </div>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
@@ -524,21 +639,27 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                             <tbody>
                                 <?php if (count($tab2Reports) === 0): ?>
                                     <tr>
-                                        <td colspan="9"
-                                            style="text-align: center; padding: 2rem; color: var(--text-muted);">
-                                            <div>
-                                                <div style="font-size: 3rem; margin-bottom: 1rem;"></div>
-                                                <div style="font-weight: 600; margin-bottom: 0.5rem;">Belum Ada Laporan
-                                                    Harian</div>
-                                                <div style="font-size: 0.875rem;">Laporan pelaksanaan pembelajaran akan
-                                                    muncul di sini</div>
-                                            </div>
+                                        <td colspan="10"
+                                            style="text-align: center; padding: 2.5rem 1.5rem; color: var(--text-muted);">
+                                            <div style="font-size: 1.5rem; color: #595d60; margin-bottom: 0.5rem;"><i class="far fa-clipboard" aria-hidden="true"></i></div>
+                                            <div style="font-weight: 600; color: #131416; margin-bottom: 0.25rem;">Belum ada laporan harian</div>
+                                            <div style="font-size: 0.8125rem; margin-bottom: 0.875rem;">Laporan pelaksanaan pembelajaran akan tampil di sini.</div>
+                                            <a href="laporan_baru.php?tab=tab2" class="chip-btn chip-btn-blue" style="display: inline-flex; width: auto;">Isi Laporan Harian</a>
                                         </td>
                                     </tr>
                                 <?php else: ?>
-                                    <?php foreach ($tab2Reports as $row): ?>
+                                    <?php foreach ($tab2Reports as $row):
+                                        $has3Row = !empty($row['reflection']) || !empty($row['improvement_notes']) || !empty($row['evaluation_file']);
+                                        $has4Row = !empty($row['plan_material']) || !empty($row['plan_media']) || !empty($row['plan_goal']);
+                                        $nextTab2 = !$has3Row ? 'tab3' : (!$has4Row ? 'tab4' : '');
+                                    ?>
                                         <tr>
-                                            <td><?= date('d M Y', strtotime($row['report_date'])) ?></td>
+                                            <td style="font-variant-numeric: tabular-nums;">
+                                                <div><?= date('d M Y', strtotime($row['report_date'])) ?></div>
+                                                <?php if (!empty($row['plan_time'])): ?>
+                                                    <div style="font-size: 0.75rem; color: #595d60; margin-top: 2px;"><?= htmlspecialchars($row['plan_time']) ?></div>
+                                                <?php endif; ?>
+                                            </td>
                                             <td><?= htmlspecialchars($row['subject'] ?? '') ?></td>
                                             <td><?= htmlspecialchars($row['class_name'] ?? '') ?></td>
                                             <td>
@@ -569,7 +690,7 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                                             <td style="text-align: center;">
                                                 <?php if (!empty($row['admin_comment'])): ?>
                                                     <div class="tooltip-container" onclick="this.classList.toggle('active')">
-                                                        <span style="font-size: 1.2rem;">📝</span>
+                                                        <i class="fas fa-note-sticky" style="color: #595d60;" aria-hidden="true"></i>
                                                         <div class="tooltip-text">
                                                             <?= htmlspecialchars($row['admin_comment']) ?>
                                                         </div>
@@ -578,17 +699,24 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                                                     <span style="color: var(--text-muted);">-</span>
                                                 <?php endif; ?>
                                             </td>
-                                            <td style="display: flex; gap: 0.5rem; align-items: center;">
-                                                <a href="laporan_detail.php?id=<?= $row['id'] ?>&tab=tab2"
-                                                    style="color: var(--primary); font-weight: 500;">Lihat</a>
-                                                <a href="laporan_baru.php?id=<?= $row['id'] ?>&tab=tab2"
-                                                    style="color: #f59e0b; font-weight: 500;">Edit</a>
-                                                <form method="POST" onsubmit="confirmDelete(event, this)" style="margin:0;">
-                                                    <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
-                                                    <input type="hidden" name="tab_source" value="tab2">
-                                                    <button type="submit"
-                                                        style="background: none; border: none; color: #ef4444; font-weight: 500; cursor: pointer; padding: 0;">Hapus</button>
-                                                </form>
+                                            <td>
+                                                <div class="action-cell">
+                                                    <?php if ($nextTab2 !== ''): ?>
+                                                        <a href="laporan_baru.php?id=<?= $row['id'] ?>&tab=<?= $nextTab2 ?>"
+                                                            style="color: #1b6c80; font-weight: 600;">Lanjutkan</a>
+                                                    <?php endif; ?>
+                                                    <a href="laporan_detail.php?id=<?= $row['id'] ?>&tab=tab2"
+                                                        style="color: #595d60; font-weight: 500;">Lihat</a>
+                                                    <a href="laporan_baru.php?id=<?= $row['id'] ?>&tab=tab2"
+                                                        style="color: #595d60; font-weight: 500;">Edit</a>
+                                                    <form method="POST" onsubmit="confirmDelete(event, this)" style="margin:0;">
+                                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                                                        <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
+                                                        <input type="hidden" name="tab_source" value="tab2">
+                                                        <button type="submit"
+                                                            style="background: none; border: none; color: #c4242a; font-weight: 500; cursor: pointer; padding: 0;">Hapus</button>
+                                                    </form>
+                                                </div>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
@@ -615,39 +743,38 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                             <tbody>
                                 <?php if (count($tab3Reports) === 0): ?>
                                     <tr>
-                                        <td colspan="5"
-                                            style="text-align: center; padding: 2rem; color: var(--text-muted);">
-                                            <div>
-                                                <div style="font-size: 3rem; margin-bottom: 1rem;">⭐</div>
-                                                <div style="font-weight: 600; margin-bottom: 0.5rem;">Belum Ada Evaluasi
-                                                </div>
-                                            </div>
+                                        <td colspan="6"
+                                            style="text-align: center; padding: 2.5rem 1.5rem; color: var(--text-muted);">
+                                            <div style="font-size: 1.5rem; color: #595d60; margin-bottom: 0.5rem;"><i class="far fa-star" aria-hidden="true"></i></div>
+                                            <div style="font-weight: 600; color: #131416; margin-bottom: 0.25rem;">Belum ada evaluasi</div>
+                                            <div style="font-size: 0.8125rem;">Tambahkan refleksi dan bukti pembelajaran dari formulir laporan.</div>
                                         </td>
                                     </tr>
                                 <?php else: ?>
                                     <?php foreach ($tab3Reports as $row): ?>
                                         <tr>
-                                            <td><?= date('d M Y', strtotime($row['report_date'])) ?></td>
-                                            <td><?= htmlspecialchars($row['subject']) ?></td>
+                                            <td style="font-variant-numeric: tabular-nums;"><?= date('d M Y', strtotime($row['report_date'])) ?></td>
+                                            <td><?= htmlspecialchars(($row['subject'] ?? '') ?: ($row['plan_subject'] ?? '-')) ?></td>
                                             <td>
                                                 <div
                                                     style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
-                                                    <?= htmlspecialchars($row['reflection']) ?>
+                                                    <?= htmlspecialchars($row['reflection'] ?? '-') ?>
                                                 </div>
                                             </td>
                                             <td>
                                                 <?php if (!empty($row['evaluation_file'])):
-                                                    $ext = pathinfo($row['evaluation_file'], PATHINFO_EXTENSION);
-                                                    if (strtolower($ext) === 'pdf'):
+                                                    $safeEval = basename($row['evaluation_file']);
+                                                    $ext = strtolower(pathinfo($safeEval, PATHINFO_EXTENSION));
+                                                    if ($ext === 'pdf'):
                                                         ?>
                                                         <button type="button"
-                                                            onclick="viewPdf('../uploads/<?= $row['evaluation_file'] ?>'); return false;"
-                                                            style="background:none; border:none; color: var(--success); cursor: pointer; font-size: 1rem;">
-                                                            📷 Ada (PDF)
+                                                            onclick="viewPdf(<?= htmlspecialchars(json_encode('../uploads/' . $safeEval), ENT_QUOTES) ?>); return false;"
+                                                            style="background:none; border:none; color: var(--success); cursor: pointer; font-size: 0.8125rem; font-weight: 500;">
+                                                            <i class="fas fa-file-pdf" aria-hidden="true"></i> Ada (PDF)
                                                         </button>
                                                     <?php else: ?>
-                                                        <a href="../uploads/<?= $row['evaluation_file'] ?>" target="_blank"
-                                                            style="color: var(--success); text-decoration:none;">📷 Ada</a>
+                                                        <a href="../uploads/<?= htmlspecialchars($safeEval) ?>" target="_blank" rel="noopener"
+                                                            style="color: var(--success); text-decoration:none; font-size: 0.8125rem; font-weight: 500;"><i class="fas fa-image" aria-hidden="true"></i> Ada</a>
                                                     <?php endif; ?>
                                                 <?php else: ?>
                                                     <span style="color: var(--text-muted);">-</span>
@@ -656,7 +783,7 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                                             <td style="text-align: center;">
                                                 <?php if (!empty($row['admin_comment'])): ?>
                                                     <div class="tooltip-container" onclick="this.classList.toggle('active')">
-                                                        <span style="font-size: 1.2rem;">📝</span>
+                                                        <i class="fas fa-note-sticky" style="color: #595d60;" aria-hidden="true"></i>
                                                         <div class="tooltip-text">
                                                             <?= htmlspecialchars($row['admin_comment']) ?>
                                                         </div>
@@ -665,17 +792,20 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                                                     <span style="color: var(--text-muted);">-</span>
                                                 <?php endif; ?>
                                             </td>
-                                            <td style="display: flex; gap: 0.5rem; align-items: center;">
-                                                <a href="laporan_detail.php?id=<?= $row['id'] ?>&tab=tab3"
-                                                    style="color: var(--primary); font-weight: 500;">Lihat</a>
-                                                <a href="laporan_baru.php?id=<?= $row['id'] ?>&tab=tab3"
-                                                    style="color: #f59e0b; font-weight: 500;">Edit</a>
-                                                <form method="POST" onsubmit="confirmDelete(event, this)" style="margin:0;">
-                                                    <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
-                                                    <input type="hidden" name="tab_source" value="tab3">
-                                                    <button type="submit"
-                                                        style="background: none; border: none; color: #ef4444; font-weight: 500; cursor: pointer; padding: 0;">Hapus</button>
-                                                </form>
+                                            <td>
+                                                <div class="action-cell">
+                                                    <a href="laporan_detail.php?id=<?= $row['id'] ?>&tab=tab3"
+                                                        style="color: var(--primary); font-weight: 500;">Lihat</a>
+                                                    <a href="laporan_baru.php?id=<?= $row['id'] ?>&tab=tab3"
+                                                        style="color: #92400e; font-weight: 500;">Edit</a>
+                                                    <form method="POST" onsubmit="confirmDelete(event, this)" style="margin:0;">
+                                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                                                        <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
+                                                        <input type="hidden" name="tab_source" value="tab3">
+                                                        <button type="submit"
+                                                            style="background: none; border: none; color: #c4242a; font-weight: 500; cursor: pointer; padding: 0;">Hapus</button>
+                                                    </form>
+                                                </div>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
@@ -691,7 +821,7 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                         <table style="font-size: 0.85rem;">
                             <thead>
                                 <tr>
-                                    <th style="width: 10%;">Tanggal Saat Ini</th>
+                                    <th style="width: 16%;">Target Tanggal &amp; Mapel</th>
                                     <th style="width: 25%;">Target Besok</th>
                                     <th style="width: 25%;">Rencana Materi</th>
                                     <th style="width: 20%;">Media</th>
@@ -702,19 +832,26 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                             <tbody>
                                 <?php if (count($tab4Reports) === 0): ?>
                                     <tr>
-                                        <td colspan="5"
-                                            style="text-align: center; padding: 2rem; color: var(--text-muted);">
-                                            <div>
-                                                <div style="font-size: 3rem; margin-bottom: 1rem;">📅</div>
-                                                <div style="font-weight: 600; margin-bottom: 0.5rem;">Belum Ada Rencana
-                                                    Besok</div>
-                                            </div>
+                                        <td colspan="6"
+                                            style="text-align: center; padding: 2.5rem 1.5rem; color: var(--text-muted);">
+                                            <div style="font-size: 1.5rem; color: #595d60; margin-bottom: 0.5rem;"><i class="far fa-calendar" aria-hidden="true"></i></div>
+                                            <div style="font-weight: 600; color: #131416; margin-bottom: 0.25rem;">Belum ada rencana besok</div>
+                                            <div style="font-size: 0.8125rem;">Siapkan materi dan media untuk pertemuan berikutnya.</div>
                                         </td>
                                     </tr>
                                 <?php else: ?>
-                                    <?php foreach ($tab4Reports as $row): ?>
+                                    <?php foreach ($tab4Reports as $row):
+                                        $nextDateDisplay = ($row['next_plan_date'] ?? '') ?: $row['report_date'];
+                                        $nextSubjDisplay = ($row['next_plan_subject'] ?? '') ?: (($row['subject'] ?? '') ?: '-');
+                                        $nextClassDisplay = ($row['next_plan_class'] ?? '') ?: ($row['class_name'] ?? '');
+                                    ?>
                                         <tr>
-                                            <td><?= date('d M Y', strtotime($row['report_date'])) ?></td>
+                                            <td style="font-variant-numeric: tabular-nums;">
+                                                <div><?= date('d M Y', strtotime($nextDateDisplay)) ?></div>
+                                                <div style="font-size: 0.75rem; color: #595d60; margin-top: 2px;">
+                                                    <?= htmlspecialchars($nextSubjDisplay) ?><?= $nextClassDisplay !== '' ? ' · ' . htmlspecialchars($nextClassDisplay) : '' ?>
+                                                </div>
+                                            </td>
                                             <td>
                                                 <div
                                                     style="display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">
@@ -736,7 +873,7 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                                             <td style="text-align: center;">
                                                 <?php if (!empty($row['admin_comment'])): ?>
                                                     <div class="tooltip-container" onclick="this.classList.toggle('active')">
-                                                        <span style="font-size: 1.2rem;">📝</span>
+                                                        <i class="fas fa-note-sticky" style="color: #595d60;" aria-hidden="true"></i>
                                                         <div class="tooltip-text">
                                                             <?= htmlspecialchars($row['admin_comment']) ?>
                                                         </div>
@@ -745,17 +882,20 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                                                     <span style="color: var(--text-muted);">-</span>
                                                 <?php endif; ?>
                                             </td>
-                                            <td style="display: flex; gap: 0.5rem; align-items: center;">
-                                                <a href="laporan_detail.php?id=<?= $row['id'] ?>&tab=tab4"
-                                                    style="color: var(--primary); font-weight: 500;">Lihat</a>
-                                                <a href="laporan_baru.php?id=<?= $row['id'] ?>&tab=tab4"
-                                                    style="color: #f59e0b; font-weight: 500;">Edit</a>
-                                                <form method="POST" onsubmit="confirmDelete(event, this)" style="margin:0;">
-                                                    <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
-                                                    <input type="hidden" name="tab_source" value="tab4">
-                                                    <button type="submit"
-                                                        style="background: none; border: none; color: #ef4444; font-weight: 500; cursor: pointer; padding: 0;">Hapus</button>
-                                                </form>
+                                            <td>
+                                                <div class="action-cell">
+                                                    <a href="laporan_detail.php?id=<?= $row['id'] ?>&tab=tab4"
+                                                        style="color: var(--primary); font-weight: 500;">Lihat</a>
+                                                    <a href="laporan_baru.php?id=<?= $row['id'] ?>&tab=tab4"
+                                                        style="color: #92400e; font-weight: 500;">Edit</a>
+                                                    <form method="POST" onsubmit="confirmDelete(event, this)" style="margin:0;">
+                                                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
+                                                        <input type="hidden" name="delete_id" value="<?= $row['id'] ?>">
+                                                        <input type="hidden" name="tab_source" value="tab4">
+                                                        <button type="submit"
+                                                            style="background: none; border: none; color: #c4242a; font-weight: 500; cursor: pointer; padding: 0;">Hapus</button>
+                                                    </form>
+                                                </div>
                                             </td>
                                         </tr>
                                     <?php endforeach; ?>
@@ -794,14 +934,8 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
                 target.classList.add('active');
             }
 
-            // Activate button
-            // Using logic less prone to index errors:
-            btns.forEach(b => {
-                if (b.innerText.includes('1.') && tabName === 'tab1') b.classList.add('active');
-                if (b.innerText.includes('2.') && tabName === 'tab2') b.classList.add('active');
-                if (b.innerText.includes('3.') && tabName === 'tab3') b.classList.add('active');
-                if (b.innerText.includes('4.') && tabName === 'tab4') b.classList.add('active');
-            });
+            const activeBtn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+            if (activeBtn) activeBtn.classList.add('active');
         }
 
         // Initialize on page load
@@ -850,14 +984,14 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
 
     <!-- Toast Element -->
     <div id="toast" class="toast toast-success">
-        <span>✅</span>
+        <i class="fas fa-check" aria-hidden="true"></i>
         <span id="toast-message">Laporan berhasil dihapus!</span>
     </div>
 
     <!-- Confirmation Modal -->
     <div id="deleteModal" class="confirm-modal">
         <div class="confirm-modal-content">
-            <div class="modal-icon-danger">🗑️</div>
+            <div class="modal-icon-danger"><i class="fas fa-trash" aria-hidden="true"></i></div>
             <h3 style="margin-bottom: 8px; font-size: 1.1rem; color: #1f2937;">Konfirmasi Hapus</h3>
             <p style="color: #6b7280; font-size: 0.9rem; margin-bottom: 20px;">
                 Apakah Anda yakin ingin menghapus laporan ini? Tindakan ini tidak dapat dibatalkan.
@@ -1070,13 +1204,13 @@ $activeTab = $_GET['tab'] ?? 'tab1'; // Default to tab1
             }
         });
 
-        // Close on outside click
-        window.onclick = function (event) {
+        // Close on outside click (safe listener, doesn't overwrite others)
+        window.addEventListener('click', function (event) {
             const modal = document.getElementById('deleteModal');
-            if (event.target == modal) {
+            if (event.target === modal) {
                 closeDeleteModal();
             }
-        }
+        });
     </script>
 
 </body>

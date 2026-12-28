@@ -74,7 +74,7 @@ function showDetailModal(data) {
         (data.foto_pulang.startsWith('../') ? data.foto_pulang : '../' + data.foto_pulang) : null;
 
     const mapHtml = data.lokasi_lat ?
-        `<div class="relative overflow-hidden rounded-xl border border-slate-200 shadow-inner h-52 w-full">
+        `<div class="relative overflow-hidden rounded-xl border border-slate-200  h-52 w-full">
             <iframe 
                 width="100%" 
                 height="100%" 
@@ -94,81 +94,81 @@ function showDetailModal(data) {
     else if (data.status === 'Terlambat') badgeClass = 'bg-amber-50 text-amber-700 border border-amber-100';
     else if (data.status === 'Izin') badgeClass = 'bg-blue-50 text-blue-700 border border-blue-100';
     else if (data.status === 'DL' || data.status === 'Dinas Luar') badgeClass = 'bg-teal-50 text-teal-700 border border-teal-100';
-    else if (data.status === 'Libur') badgeClass = 'bg-purple-50 text-purple-700 border border-purple-100';
+    else if (data.status === 'Libur') badgeClass = 'bg-[#e6f1f4] text-[#134e5c] border border-[#b8d8e0]';
 
     const esc = str => String(str ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const html = `
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div class="bg-slate-50/50 rounded-2xl border border-slate-150 p-4 space-y-3 shadow-inner">
+            <div class="bg-slate-50/50 rounded-xl border border-slate-200 p-4 space-y-2.5">
                 <div class="grid grid-cols-3 py-1.5 border-b border-slate-100">
-                    <span class="text-xs text-slate-400 font-bold uppercase tracking-wider col-span-1">Nama</span>
-                    <span class="text-sm text-slate-800 font-bold col-span-2">${esc(data.full_name || data.username)}</span>
+                    <span class="text-xs text-slate-500 font-medium col-span-1">Nama</span>
+                    <span class="text-sm text-slate-900 font-semibold col-span-2">${esc(data.full_name || data.username)}</span>
                 </div>
                 <div class="grid grid-cols-3 py-1.5 border-b border-slate-100">
-                    <span class="text-xs text-slate-400 font-bold uppercase tracking-wider col-span-1">NIP</span>
-                    <span class="text-sm text-slate-700 font-semibold col-span-2">${esc(data.nip || '-')}</span>
+                    <span class="text-xs text-slate-500 font-medium col-span-1">NIP</span>
+                    <span class="text-sm text-slate-700 font-medium tabular-nums col-span-2">${esc(data.nip || '-')}</span>
                 </div>
                 <div class="grid grid-cols-3 py-1.5 border-b border-slate-100">
-                    <span class="text-xs text-slate-400 font-bold uppercase tracking-wider col-span-1">Tanggal</span>
-                    <span class="text-sm text-slate-700 font-semibold col-span-2"><i class="far fa-calendar-alt text-slate-400 mr-1.5"></i>${esc(data.date)}</span>
+                    <span class="text-xs text-slate-500 font-medium col-span-1">Tanggal</span>
+                    <span class="text-sm text-slate-700 font-medium tabular-nums col-span-2"><i class="far fa-calendar-alt text-slate-400 mr-1.5"></i>${esc(data.date)}</span>
                 </div>
                 <div class="grid grid-cols-3 py-1.5 border-b border-slate-100 items-center">
-                    <span class="text-xs text-slate-400 font-bold uppercase tracking-wider col-span-1">Status</span>
+                    <span class="text-xs text-slate-500 font-medium col-span-1">Status</span>
                     <div class="col-span-2">
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${badgeClass}">
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${badgeClass}">
                             ${esc(data.status)}
                         </span>
                     </div>
                 </div>
                 <div class="grid grid-cols-3 py-1.5 border-b border-slate-100">
-                    <span class="text-xs text-slate-400 font-bold uppercase tracking-wider col-span-1">Jam Masuk</span>
-                    <span class="text-sm text-slate-700 font-semibold col-span-2"><i class="far fa-clock text-slate-400 mr-1.5"></i>${data.jam_masuk ? esc(data.jam_masuk.substring(0, 5)) : '-'}</span>
+                    <span class="text-xs text-slate-500 font-medium col-span-1">Jam masuk</span>
+                    <span class="text-sm text-slate-700 font-medium tabular-nums col-span-2"><i class="far fa-clock text-slate-400 mr-1.5"></i>${data.jam_masuk ? esc(data.jam_masuk.substring(0, 5)) : '-'}</span>
                 </div>
                 <div class="grid grid-cols-3 py-1.5 border-b border-slate-100">
-                    <span class="text-xs text-slate-400 font-bold uppercase tracking-wider col-span-1">Jam Pulang</span>
-                    <span class="text-sm text-slate-700 font-semibold col-span-2"><i class="far fa-clock text-slate-400 mr-1.5"></i>${data.jam_pulang ? esc(data.jam_pulang.substring(0, 5)) : '-'}</span>
+                    <span class="text-xs text-slate-500 font-medium col-span-1">Jam pulang</span>
+                    <span class="text-sm text-slate-700 font-medium tabular-nums col-span-2"><i class="far fa-clock text-slate-400 mr-1.5"></i>${data.jam_pulang ? esc(data.jam_pulang.substring(0, 5)) : '-'}</span>
                 </div>
                 <div class="grid grid-cols-3 py-1.5 border-b border-slate-100">
-                    <span class="text-xs text-slate-400 font-bold uppercase tracking-wider col-span-1">Durasi Kerja</span>
-                    <span class="text-sm text-slate-700 font-semibold col-span-2">${esc(data.durasi || '-')}</span>
+                    <span class="text-xs text-slate-500 font-medium col-span-1">Durasi kerja</span>
+                    <span class="text-sm text-slate-700 font-medium tabular-nums col-span-2">${esc(data.durasi || '-')}</span>
                 </div>
                 <div class="grid grid-cols-3 py-1.5 border-b border-slate-100">
-                    <span class="text-xs text-slate-400 font-bold uppercase tracking-wider col-span-1">Jarak</span>
-                    <span class="text-sm text-slate-700 font-semibold col-span-2">${data.jarak ? Math.round(data.jarak) + ' meter' : '-'}</span>
+                    <span class="text-xs text-slate-500 font-medium col-span-1">Jarak</span>
+                    <span class="text-sm text-slate-700 font-medium tabular-nums col-span-2">${data.jarak ? Math.round(data.jarak) + ' meter' : '-'}</span>
                 </div>
                 <div class="grid grid-cols-3 py-1.5">
-                    <span class="text-xs text-slate-400 font-bold uppercase tracking-wider col-span-1">Keterangan</span>
-                    <span class="text-sm text-slate-700 font-semibold col-span-2">${esc(data.keterangan || '-')}</span>
+                    <span class="text-xs text-slate-500 font-medium col-span-1">Keterangan</span>
+                    <span class="text-sm text-slate-700 font-medium col-span-2">${esc(data.keterangan || '-')}</span>
                 </div>
             </div>
             
             <div class="flex flex-col justify-between">
-                <span class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 pl-1"><i class="fas fa-map-marker-alt text-brand-600 mr-1"></i> Lokasi Rekaman</span>
+                <span class="block text-xs font-medium text-slate-600 mb-2 pl-1"><i class="fas fa-map-marker-alt text-brand-600 mr-1"></i> Lokasi rekaman</span>
                 ${mapHtml}
                 
                 <div class="grid grid-cols-2 gap-3 mt-4">
                     <div class="flex flex-col">
-                        <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 pl-1">Foto Masuk</span>
+                        <span class="block text-xs font-medium text-slate-500 mb-1.5 pl-1">Foto masuk</span>
                         ${fotoMasukPath ? `
-                            <div class="relative overflow-hidden rounded-xl border border-slate-200 shadow-sm aspect-video bg-slate-50 flex items-center justify-center cursor-pointer group" onclick="showImagePreview('${fotoMasukPath}', 'Foto Masuk - ${data.full_name || data.username}')">
+                            <div class="relative overflow-hidden rounded-lg border border-slate-200 aspect-video bg-slate-50 flex items-center justify-center cursor-pointer group" onclick="showImagePreview('${fotoMasukPath}', 'Foto Masuk - ${data.full_name || data.username}')">
                                 <img src="${fotoMasukPath}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" alt="Foto Masuk" 
-                                    onerror="this.parentElement.innerHTML = '<div class=\\'text-center text-rose-500 text-[10px] font-medium p-3\\'><i class=\\'fas fa-image-slash text-base mb-1 block\\'></i>Foto tidak ditemukan</div>';">
-                                <div class="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs gap-1.5 font-semibold">
+                                    onerror="this.parentElement.innerHTML = '<div class=\\'text-center text-rose-600 text-[11px] font-medium p-3\\'><i class=\\'fas fa-image-slash text-base mb-1 block\\'></i>Foto tidak ditemukan</div>';">
+                                <div class="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs gap-1.5 font-medium">
                                     <i class="fas fa-search-plus text-sm"></i> Perbesar
                                 </div>
                             </div>
                         ` : `
-                            <div class="flex flex-col items-center justify-center border border-dashed border-slate-200 rounded-xl p-3 bg-slate-50/50 text-slate-400 aspect-video">
+                            <div class="flex flex-col items-center justify-center border border-dashed border-slate-200 rounded-lg p-3 bg-slate-50/50 text-slate-500 aspect-video">
                                 <i class="far fa-image text-lg mb-1"></i>
-                                <span class="text-[9px] italic">Tidak ada foto</span>
+                                <span class="text-[11px]">Tidak ada foto</span>
                             </div>
                         `}
                     </div>
                     
                     <div class="flex flex-col">
-                        <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 pl-1">Foto Pulang</span>
+                        <span class="block text-xs font-medium text-slate-500 mb-1.5 pl-1">Foto pulang</span>
                         ${fotoPulangPath ? `
-                            <div class="relative overflow-hidden rounded-xl border border-slate-200 shadow-sm aspect-video bg-slate-50 flex items-center justify-center cursor-pointer group" onclick="showImagePreview('${fotoPulangPath}', 'Foto Pulang - ${data.full_name || data.username}')">
+                            <div class="relative overflow-hidden rounded-lg border border-slate-200 aspect-video bg-slate-50 flex items-center justify-center cursor-pointer group" onclick="showImagePreview('${fotoPulangPath}', 'Foto Pulang - ${data.full_name || data.username}')">
                                 <img src="${fotoPulangPath}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" alt="Foto Pulang" 
                                     onerror="this.parentElement.innerHTML = '<div class=\\'text-center text-rose-500 text-[10px] font-medium p-3\\'><i class=\\'fas fa-image-slash text-base mb-1 block\\'></i>Foto tidak ditemukan</div>';">
                                 <div class="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs gap-1.5 font-semibold">

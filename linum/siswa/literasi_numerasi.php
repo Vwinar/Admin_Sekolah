@@ -161,7 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         /* Hero Banner */
         .hero-banner {
-            background: linear-gradient(135deg, #4361ee 0%, #3f37c9 100%);
+            background: #131416;
             color: #ffffff;
             border-radius: var(--radius-lg, 0.75rem);
             padding: 2.2rem 2rem;
@@ -236,7 +236,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .book-cover-placeholder {
             width: 48px;
             height: 56px;
-            background: linear-gradient(135deg, #e0e7ff 0%, #c7d2fe 100%);
+            background: #e6f1f4;
             color: #4361ee;
             border-radius: 8px;
             display: flex;
@@ -519,11 +519,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
             <div class="col-6 col-lg-3">
                 <div class="stat-card-clean">
-                    <div class="stat-icon-wrapper" style="background: #faf5ff; color: #7c3aed;">
+                    <div class="stat-icon-wrapper" style="background: #e6f1f4; color: #1b6c80;">
                         <i class="fas fa-star"></i>
                     </div>
                     <div>
-                        <div class="fs-4 fw-bold text-dark"><?php echo $reviewedCount; ?> <span class="fs-6 text-muted fw-normal">(<?php echo $avgRatingDisplay; ?>★)</span></div>
+                        <div class="fs-4 fw-bold text-dark"><?php echo $reviewedCount; ?> <span class="fs-6 text-muted fw-normal">(rata-rata <?php echo $avgRatingDisplay; ?>/5)</span></div>
                         <div class="small text-muted fw-medium">Telah Dinilai Guru</div>
                     </div>
                 </div>

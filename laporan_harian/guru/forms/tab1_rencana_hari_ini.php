@@ -1,6 +1,7 @@
 <!-- FORM TAB 1: RENCANA HARI INI -->
 <form method="POST" enctype="multipart/form-data" id="tab1"
     class="tab-content <?= $activeTab == 'tab1' ? 'active' : '' ?>">
+    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token ?? '') ?>">
     <input type="hidden" name="save_section" value="tab1">
 
     <h3 class="mb-2">Form Input Rencana</h3>
@@ -100,16 +101,16 @@
             gap: 0.5rem;
             font-size: 0.875rem;
             background: #fff;
-            border: 1px solid #e2e8f0;
+            border: 1px solid #e4e7e9;
             padding: 0.5rem 0.75rem;
             border-radius: 0.375rem;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
         }
 
         .checkbox-item-label:hover {
-            background: #f8fafc;
-            border-color: #cbd5e1;
+            background: #f4f6f8;
+            border-color: #cdced1;
         }
 
         .checkbox-item-label input[type="checkbox"] {
@@ -153,27 +154,27 @@
 
     <!-- MOVED FROM TAB 2: Upload Modul Ajar -->
     <div class="form-group"
-        style="background: #f0f9ff; padding: 1rem; border-radius: 0.5rem; border: 1px dashed #bae6fd;">
-        <label class="form-label">Upload Modul Ajar (PDF) - <small>Opsional</small></label>
+        style="background: #f4f6f8; padding: 1rem; border-radius: 0.5rem; border: 1px dashed #cdced1;">
+        <label class="form-label">Upload Modul Ajar (PDF) - <small>Opsional · Maks. 1,5 MB</small></label>
 
         <input type="hidden" name="delete_module_file" id="delete_module_file" value="0">
 
         <?php if (!empty($reportData['module_file'])): ?>
             <div id="existing_file_preview"
-                style="display: flex; align-items: center; gap: 10px; margin-bottom: 0.5rem; background: white; padding: 5px 10px; border-radius: 4px; border: 1px solid #e0e7ff; width: fit-content;">
-                <span style="font-size: 0.8rem; color: #0284c7;">📄 File saat ini: <a href="javascript:void(0)"
-                        onclick="previewExistingPdf('../uploads/<?= htmlspecialchars($reportData['module_file']) ?>')"
-                        style="font-weight: 500; text-decoration: underline;">Lihat PDF</a></span>
+                style="display: flex; align-items: center; gap: 10px; margin-bottom: 0.5rem; background: white; padding: 6px 10px; border-radius: 6px; border: 1px solid #e4e7e9; width: fit-content;">
+                <span style="font-size: 0.8125rem; color: #1b6c80;"><i class="fas fa-file-pdf" aria-hidden="true"></i> File saat ini: <a href="javascript:void(0)"
+                        onclick="previewExistingPdf(<?= htmlspecialchars(json_encode('../uploads/' . basename($reportData['module_file'])), ENT_QUOTES) ?>)"
+                        style="font-weight: 500; text-decoration: underline; color: #1b6c80;">Lihat PDF</a></span>
                 <button type="button" class="btn btn-sm btn-danger" onclick="markFileForDeletion()"
-                    style="padding: 2px 8px; font-size: 0.7rem; border-radius: 4px; background: #ef4444; color: white; border: none; cursor: pointer;"
+                    style="padding: 2px 8px; font-size: 0.75rem; border-radius: 4px; background: #ffedea; color: #831c1e; border: 1px solid #fecaca; cursor: pointer;"
                     title="Hapus File">
-                    ✕ Hapus
+                    <i class="fas fa-xmark" aria-hidden="true"></i> Hapus
                 </button>
             </div>
-            <div id="delete_file_msg" style="display: none; color: #ef4444; font-size: 0.8rem; margin-bottom: 0.5rem;">
-                ⚠️ File akan dihapus saat disimpan.
+            <div id="delete_file_msg" style="display: none; color: #831c1e; font-size: 0.8125rem; margin-bottom: 0.5rem;">
+                <i class="fas fa-triangle-exclamation" aria-hidden="true"></i> File akan dihapus saat disimpan.
                 <button type="button" onclick="undoDeleteFile()"
-                    style="background:none; border:none; text-decoration:underline; color:#0284c7; cursor:pointer; font-size:0.8rem; margin-left:5px;">Batal</button>
+                    style="background:none; border:none; text-decoration:underline; color:#1b6c80; cursor:pointer; font-size:0.8125rem; margin-left:5px;">Batal</button>
             </div>
         <?php endif; ?>
 
@@ -185,7 +186,7 @@
                 style="background: #f1f5f9; padding: 0.5rem 1rem; font-size: 0.75rem; font-weight: 600; color: #64748b; border-bottom: 1px solid #e2e8f0;">
                 Preview PDF Baru
                 <button type="button" onclick="clearFileUpload()"
-                    style="float: right; color: #ef4444; background: none; border: none; cursor: pointer; font-weight: bold;">✕
+                    style="float: right; color: #c4242a; background: none; border: none; cursor: pointer; font-weight: bold;" aria-label="Hapus file"><i class="fas fa-xmark" aria-hidden="true"></i>
                     Batal Upload</button>
             </div>
             <div id="pdf_renderer_container"
@@ -227,13 +228,12 @@
 
     <div style="display: flex; justify-content: flex-end; gap: 0.75rem; flex-wrap: wrap;">
         <button type="submit" name="stay_on_tab" value="1" class="btn chip-btn chip-btn-blue" style="width: auto;">
-            <span class="btn-icon">💾</span>
+            <i class="fas fa-floppy-disk" aria-hidden="true"></i>
             <span class="btn-text">Simpan Rencana</span>
         </button>
-        <button type="submit" class="btn chip-btn chip-btn-orange" style="width: auto;"
-            onclick="this.form.stay_on_tab.value='0'">
-            <span class="btn-icon">➡️</span>
-            <span class="btn-text">Simpan & Lanjut ke Laporan Harian</span>
+        <button type="submit" name="stay_on_tab" value="0" class="btn chip-btn chip-btn-neutral" style="width: auto;">
+            <span class="btn-text">Simpan &amp; Lanjut ke KBM Hari Ini</span>
+            <i class="fas fa-arrow-right" aria-hidden="true"></i>
         </button>
     </div>
 </form>

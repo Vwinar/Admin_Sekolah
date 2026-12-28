@@ -17,10 +17,19 @@ function closeModal() {
     if (modal) modal.style.display = 'none';
 }
 
+function toggleExemptFotoDate(formType) {
+    const cb = formType === 'add' ? document.getElementById('addExemptFoto') : document.getElementById('editExemptFoto');
+    const wrap = formType === 'add' ? document.getElementById('addExemptFotoDateWrap') : document.getElementById('editExemptFotoDateWrap');
+    if (wrap && cb) {
+        wrap.style.display = cb.checked ? 'block' : 'none';
+    }
+}
+
 function toggleSiswaFields(formType) {
     const roleSelect = formType === 'add' ? document.getElementById('addRoleSelect') : document.getElementById('editRole');
     const siswaFields = formType === 'add' ? document.getElementById('addSiswaFields') : document.getElementById('editSiswaFields');
     const autoAbsenGroup = formType === 'add' ? document.getElementById('addAutoAbsenGroup') : document.getElementById('editAutoAbsenGroup');
+    const exemptFotoGroup = formType === 'add' ? document.getElementById('addExemptFotoGroup') : document.getElementById('editExemptFotoGroup');
 
     if (!roleSelect) return;
     if (siswaFields) {
@@ -29,11 +38,14 @@ function toggleSiswaFields(formType) {
     if (autoAbsenGroup) {
         autoAbsenGroup.style.display = (roleSelect.value === 'guru') ? 'block' : 'none';
     }
+    if (exemptFotoGroup) {
+        exemptFotoGroup.style.display = (roleSelect.value === 'guru') ? 'block' : 'none';
+    }
 }
 
 let resetEditUsernameCheck = null;
 
-function openEditModal(id, username, fullName, role, subject, assignedClass, nip, autoAbsen = 0) {
+function openEditModal(id, username, fullName, role, subject, assignedClass, nip, autoAbsen = 0, exemptFoto = 0, exemptFotoUntil = '') {
     const editModal = document.getElementById('editModal');
     const idEl = document.getElementById('editUserId');
     const userEl = document.getElementById('editUsername');
@@ -44,6 +56,8 @@ function openEditModal(id, username, fullName, role, subject, assignedClass, nip
     const nipEl = document.getElementById('editNip');
     const pwEl = document.getElementById('editPassword');
     const autoAbsenEl = document.getElementById('editAutoAbsen');
+    const exemptFotoEl = document.getElementById('editExemptFoto');
+    const exemptFotoUntilEl = document.getElementById('editExemptFotoUntil');
 
     if (idEl) idEl.value = id;
     if (userEl) userEl.value = username;
@@ -54,8 +68,11 @@ function openEditModal(id, username, fullName, role, subject, assignedClass, nip
     if (nipEl) nipEl.value = nip || '';
     if (pwEl) pwEl.value = '';
     if (autoAbsenEl) autoAbsenEl.checked = (Number(autoAbsen) === 1);
+    if (exemptFotoEl) exemptFotoEl.checked = (Number(exemptFoto) === 1);
+    if (exemptFotoUntilEl) exemptFotoUntilEl.value = exemptFotoUntil || '';
 
     toggleSiswaFields('edit');
+    toggleExemptFotoDate('edit');
 
     if (role === 'siswa') {
         const genderL = document.getElementById('editGenderL');

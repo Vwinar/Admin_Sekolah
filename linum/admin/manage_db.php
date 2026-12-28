@@ -231,7 +231,7 @@ require_once 'include_header.php';
     }
 
     .stats-card {
-        border-left: 4px solid var(--primary-color);
+        border: 1px solid #e4e7e9;
     }
 
     .stats-card .icon {
@@ -301,7 +301,7 @@ require_once 'include_header.php';
 
     .action-card {
         height: 100%;
-        border-left: 4px solid;
+        border: 1px solid #e4e7e9;
     }
 
     .action-card.summaries {

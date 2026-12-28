@@ -12,28 +12,28 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'admin') {
 $admin_menu = [
     // --- 1. KURIKULUM & PEMBELAJARAN ---
     'kurikulum' => [
-        'title' => '1. KURIKULUM & PEMBELAJARAN',
+        'title' => 'Kurikulum & pembelajaran',
         'icon' => 'journal-bookmark',
         'items' => [
             ['name' => 'Kalender Pendidikan', 'desc' => 'Jadwal kegiatan akademik tahunan.', 'link' => 'admin_administrasi_managedata.php?type=kalender'],
             ['name' => 'Jadwal Pelajaran & Piket', 'desc' => 'Alokasi waktu mapel dan piket guru.', 'link' => 'admin_administrasi_managedata.php?type=jadwal_pelajaran'],
-            ['name' => 'Dokumen Kurikulum (KTSP)', 'desc' => 'KTSP, Kurikulum, Muatan Lokal.', 'link' => 'admin_administrasi_managedata.php?type=ktsp'],
-            ['name' => 'Administrasi Guru', 'desc' => 'Silabus, RPP, Bahan Ajar.', 'link' => 'admin_administrasi_managedata.php?type=admin_guru'],
-            ['name' => 'Analisis & Pemetaan', 'desc' => 'SK-KD, KKM, Prota, Promes.', 'link' => 'admin_administrasi_managedata.php?type=pemetaan_sk_kd'],
-            ['name' => 'Analisis Akademik Guru', 'desc' => 'Rekap Analisis UTS/UAS dari Seluruh Kelas.', 'link' => 'admin_analisis_akademik.php'],
-            ['name' => 'Supervisi Akademik', 'desc' => 'Jadwal, Instrumen & Laporan Supervisi Kelas.', 'link' => 'admin_supervisi_akademik.php'],
-            ['name' => 'Asesmen & Penilaian', 'desc' => 'Legger, Analisis Hasil, Remedial.', 'link' => 'admin_administrasi_managedata.php?type=legger'],
-            ['name' => 'Laporan Hasil Belajar', 'desc' => 'Arsip Raport, SKHUN, Ijazah.', 'link' => 'admin_administrasi_managedata.php?type=ijazah']
+            ['name' => 'Dokumen Kurikulum (KTSP)', 'desc' => 'KTSP, kurikulum, dan muatan lokal.', 'link' => 'admin_administrasi_managedata.php?type=ktsp'],
+            ['name' => 'Administrasi Guru', 'desc' => 'Silabus, RPP, dan bahan ajar.', 'link' => 'admin_administrasi_managedata.php?type=admin_guru'],
+            ['name' => 'Analisis & Pemetaan', 'desc' => 'SK-KD, KKM, Prota, dan Promes.', 'link' => 'admin_administrasi_managedata.php?type=pemetaan_sk_kd'],
+            ['name' => 'Analisis Akademik Guru', 'desc' => 'Rekap analisis UTS/UAS seluruh kelas.', 'link' => 'admin_analisis_akademik.php'],
+            ['name' => 'Supervisi Akademik', 'desc' => 'Jadwal, instrumen, dan laporan supervisi kelas.', 'link' => 'admin_supervisi_akademik.php'],
+            ['name' => 'Asesmen & Penilaian', 'desc' => 'Legger, analisis hasil, dan remedial.', 'link' => 'admin_administrasi_managedata.php?type=legger'],
+            ['name' => 'Laporan Hasil Belajar', 'desc' => 'Arsip rapor, SKHUN, dan ijazah.', 'link' => 'admin_administrasi_managedata.php?type=ijazah']
         ]
     ],
 
     // --- 2. KESISWAAN ---
     'kesiswaan' => [
-        'title' => '2. ADMINISTRASI KESISWAAN',
+        'title' => 'Kesiswaan',
         'icon' => 'mortarboard',
         'items' => [
-            ['name' => 'Buku Induk & Klapper', 'desc' => 'Database lengkap siswa.', 'link' => 'users.php'],
-            ['name' => 'Data Nilai Per Kelas', 'desc' => 'Rekap nilai siswa terkelompok per kelas.', 'link' => 'admin_nilai_perkelas.php'],
+            ['name' => 'Buku Induk & Klapper', 'desc' => 'Basis data lengkap siswa.', 'link' => 'users.php'],
+            ['name' => 'Data Nilai Per Kelas', 'desc' => 'Rekap nilai siswa per kelas.', 'link' => 'admin_nilai_perkelas.php'],
             ['name' => 'Mutasi Siswa', 'desc' => 'Catatan siswa masuk dan keluar.', 'link' => 'admin_administrasi_managedata.php?type=mutasi'],
             ['name' => 'Kenaikan & Kelulusan', 'desc' => 'Daftar kelulusan dan kenaikan kelas.', 'link' => 'admin_administrasi_managedata.php?type=kelulusan'],
             ['name' => 'Prestasi & Karya', 'desc' => 'Arsip prestasi dan karya siswa.', 'link' => 'admin_administrasi_managedata.php?type=prestasi_siswa'],
@@ -44,25 +44,25 @@ $admin_menu = [
 
     // --- 3. PENDIDIK & TENAGA KEPENDIDIKAN ---
     'ptk' => [
-        'title' => '3. PENDIDIK & TENAGA KEPENDIDIKAN',
-        'icon' => 'people-fill',
+        'title' => 'Pendidik & tenaga kependidikan',
+        'icon' => 'people',
         'items' => [
-            ['name' => 'Data & File PTK', 'desc' => 'Buku Induk dan Arsip File Guru/Staf.', 'link' => 'admin_administrasi_managedata.php?type=file_ptk'],
-            ['name' => 'SK Pembagian Tugas', 'desc' => 'SK Mengajar dan Tugas Tambahan.', 'link' => 'admin_administrasi_managedata.php?type=sk'],
+            ['name' => 'Data & File PTK', 'desc' => 'Buku induk dan arsip file guru/staf.', 'link' => 'admin_administrasi_managedata.php?type=file_ptk'],
+            ['name' => 'SK Pembagian Tugas', 'desc' => 'SK mengajar dan tugas tambahan.', 'link' => 'admin_administrasi_managedata.php?type=sk'],
             ['name' => 'Presensi PTK', 'desc' => 'Rekap kehadiran guru dan staf.', 'link' => 'admin_absensi.php'],
-            ['name' => 'Pembinaan & PKG', 'desc' => 'Pembinaan Profesi, PKG, PKB, SKP.', 'link' => 'admin_pembinaan_guru.php'],
+            ['name' => 'Pembinaan & PKG', 'desc' => 'Pembinaan profesi, PKG, PKB, dan SKP.', 'link' => 'admin_pembinaan_guru.php'],
             ['name' => 'Supervisi Administrasi', 'desc' => 'Pemeriksaan kelengkapan administrasi guru.', 'link' => 'admin_supervisi_admin.php']
         ]
     ],
 
     // --- 4. KEUANGAN & SARANA PRASARANA ---
     'keuangan_sarpras' => [
-        'title' => '4. KEUANGAN & SARPRAS',
+        'title' => 'Keuangan & sarana prasarana',
         'icon' => 'building',
         'items' => [
-            ['name' => 'Manajemen Keuangan', 'desc' => 'RKAS, BKU, Kas Pembantu, Pajak.', 'link' => 'admin_administrasi_managedata.php?type=bku'],
-            ['name' => 'Laporan & Realisasi', 'desc' => 'LPJ, Realisasi Anggaran.', 'link' => 'admin_administrasi_managedata.php?type=lpj'],
-            ['name' => 'Inventaris & Aset', 'desc' => 'Buku Inventaris, Aset, Log Barang.', 'link' => 'admin_administrasi_managedata.php?type=inventaris'],
+            ['name' => 'Manajemen Keuangan', 'desc' => 'RKAS, BKU, kas pembantu, dan pajak.', 'link' => 'admin_administrasi_managedata.php?type=bku'],
+            ['name' => 'Laporan & Realisasi', 'desc' => 'LPJ dan realisasi anggaran.', 'link' => 'admin_administrasi_managedata.php?type=lpj'],
+            ['name' => 'Inventaris & Aset', 'desc' => 'Buku inventaris, aset, dan log barang.', 'link' => 'admin_administrasi_managedata.php?type=inventaris'],
             ['name' => 'Pemeliharaan', 'desc' => 'Program dan jadwal perbaikan.', 'link' => 'admin_administrasi_managedata.php?type=pemeliharaan'],
             ['name' => 'Denah & Master Plan', 'desc' => 'Peta sekolah dan dokumen kepemilikan.', 'link' => 'admin_administrasi_managedata.php?type=master_plan']
         ]
@@ -70,20 +70,25 @@ $admin_menu = [
 
     // --- 5. MANAJEMEN & HUMAS ---
     'manajemen' => [
-        'title' => '5. MANAJEMEN & HUMAS',
+        'title' => 'Manajemen & humas',
         'icon' => 'briefcase',
         'items' => [
             ['name' => 'Visi, Misi & Program KS', 'desc' => 'Arah kebijakan dan program kerja.', 'link' => 'admin_administrasi_managedata.php?type=program_ks'],
             ['name' => 'Buku Harian KS', 'desc' => 'Catatan harian aktivitas Kepala Sekolah.', 'link' => 'admin_diary_ks.php'],
-            ['name' => 'Catatan Khusus', 'desc' => 'Anecdotal Record (Siswa/Guru).', 'link' => 'admin_catatan_khusus.php'],
-            ['name' => 'Persuratan', 'desc' => 'Surat Masuk dan Surat Keluar.', 'link' => 'admin_administrasi_managedata.php?type=surat_masuk'],
+            ['name' => 'Catatan Khusus', 'desc' => 'Catatan anekdotal siswa dan guru.', 'link' => 'admin_catatan_khusus.php'],
+            ['name' => 'Persuratan', 'desc' => 'Surat masuk dan surat keluar.', 'link' => 'admin_administrasi_managedata.php?type=surat_masuk'],
             ['name' => 'Notulen Rapat', 'desc' => 'Catatan hasil rapat dinas/sekolah.', 'link' => 'admin_administrasi_notulen.php'],
             ['name' => 'Buku Tamu', 'desc' => 'Pencatatan tamu sekolah.', 'link' => 'admin_administrasi_managedata.php?type=buku_tamu'],
-            ['name' => 'Hubungan Masyarakat', 'desc' => 'Komite Sekolah, MoU Kemitraan.', 'link' => 'admin_administrasi_managedata.php?type=komite'],
-            ['name' => 'Evaluasi & Akreditasi', 'desc' => 'EDS dan Dokumen Akreditasi.', 'link' => 'admin_administrasi_managedata.php?type=akreditasi']
+            ['name' => 'Hubungan Masyarakat', 'desc' => 'Komite sekolah dan MoU kemitraan.', 'link' => 'admin_administrasi_managedata.php?type=komite'],
+            ['name' => 'Evaluasi & Akreditasi', 'desc' => 'EDS dan dokumen akreditasi.', 'link' => 'admin_administrasi_managedata.php?type=akreditasi']
         ]
     ]
 ];
+
+$total_items = 0;
+foreach ($admin_menu as $m) {
+    $total_items += count($m['items']);
+}
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -91,309 +96,238 @@ $admin_menu = [
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Administrasi Sekolah - Kepala Sekolah</title>
+    <title>Administrasi Sekolah — Eduvay</title>
     <link rel="stylesheet" href="../assets/style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
-        rel="stylesheet">
-    <!-- Bootstrap Icons -->
+    <link rel="stylesheet" href="../assets/admin_antislop.css">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
     <style>
-        .admin-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 1.5rem;
-            margin-top: 1rem;
+        .adm-header {
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+            flex-wrap: wrap;
         }
 
-        .admin-card {
-            background: white;
-            border-radius: 16px;
-            padding: 1.5rem;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
-            border: 1px solid var(--border);
-            transition: all 0.3s ease;
-            cursor: pointer;
+        .adm-header-left {
             display: flex;
-            flex-direction: column;
+            align-items: center;
+            gap: 0.75rem;
+            min-width: 0;
+        }
+
+        .adm-header h1 {
+            margin: 0;
+            font-size: 1.375rem;
+            font-weight: 600;
+            color: #131416;
+            letter-spacing: -0.02em;
+        }
+
+        .adm-header p {
+            margin: 0.2rem 0 0;
+            font-size: 0.8125rem;
+            color: #595d60;
+        }
+
+        .adm-search-wrap {
+            position: relative;
+            width: 280px;
+            max-width: 100%;
+        }
+
+        .adm-search-wrap i {
+            position: absolute;
+            left: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #7c8083;
+            font-size: 0.8125rem;
+            pointer-events: none;
+        }
+
+        .adm-search-input {
+            width: 100%;
+            height: 36px;
+            padding: 0 0.75rem 0 2.1rem;
+            border: 1px solid #d6d9dc;
+            border-radius: 6px;
+            font-size: 0.8125rem;
+            font-family: inherit;
+            background: #ffffff;
+            color: #131416;
+            box-sizing: border-box;
+        }
+
+        .adm-search-input:focus {
+            outline: none;
+            border-color: #1b6c80;
+            box-shadow: 0 0 0 2px rgba(27, 108, 128, 0.12);
+        }
+
+        .adm-jump-nav {
+            display: flex;
+            align-items: center;
+            gap: 0.25rem;
+            flex-wrap: wrap;
+            border-bottom: 1px solid #e4e7e9;
+            margin-bottom: 1.5rem;
+            padding-bottom: 0;
+        }
+
+        .adm-jump-link {
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: #595d60;
+            text-decoration: none;
+            padding: 0.55rem 0.75rem;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -1px;
+            white-space: nowrap;
+            transition: color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .adm-jump-link:hover {
+            color: #131416;
+            border-bottom-color: #1b6c80;
+        }
+
+        .adm-section {
+            margin-bottom: 2rem;
+            scroll-margin-top: 1rem;
+        }
+
+        .adm-section-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.45rem;
+            border-bottom: 1px solid #eff1f2;
+        }
+
+        .adm-section-title {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            margin: 0;
+            font-size: 0.9375rem;
+            font-weight: 600;
+            color: #131416;
+        }
+
+        .adm-section-title i {
+            color: #1b6c80;
+            font-size: 0.95rem;
+        }
+
+        .adm-section-count {
+            font-size: 0.75rem;
+            color: #595d60;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .adm-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.75rem;
+        }
+
+        .adm-item {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 0.75rem;
+            padding: 0.95rem 1rem;
+            background: #ffffff;
+            border: 1px solid #e4e7e9;
+            border-radius: 8px;
             text-decoration: none;
             color: inherit;
-            height: 100%;
-            position: relative;
-            overflow: hidden;
+            min-width: 0;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
         }
 
-        .admin-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 12px 20px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
-            border-color: var(--primary);
+        .adm-item:hover {
+            border-color: #1b6c80;
+            background: #f9fbfc;
         }
 
-        .admin-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 4px;
-            height: 100%;
-            background: var(--primary);
-            opacity: 0;
-            transition: opacity 0.3s ease;
+        .adm-item-body {
+            min-width: 0;
         }
 
-        .admin-card:hover::before {
-            opacity: 1;
-        }
-
-        .admin-card-icon {
-            font-size: 1.75rem;
-            margin-bottom: 1rem;
-            color: var(--primary);
-            width: 50px;
-            height: 50px;
-            background: rgba(79, 70, 229, 0.1);
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .admin-card h3 {
-            font-size: 1.1rem;
-            margin: 0 0 0.5rem 0;
-            color: var(--text-main);
-            font-weight: 700;
-        }
-
-        .admin-card p {
-            font-size: 0.9rem;
-            color: var(--text-muted);
-            margin: 0;
-            line-height: 1.5;
-            flex-grow: 1;
-        }
-
-        .section-separator {
-            margin-top: 3rem;
-            margin-bottom: 1.5rem;
-            border-bottom: 2px solid var(--border);
-            padding-bottom: 0.5rem;
-            display: flex;
-            align-items: center;
-            gap: 1rem;
-        }
-
-        .section-separator h2 {
-            font-size: 1.25rem;
-            font-weight: 800;
-            color: var(--text-main);
-            margin: 0;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .section-separator .icon-wrapper {
-            background: var(--primary);
-            color: white;
-            padding: 0.5rem;
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .badge-status {
-            display: inline-block;
-            padding: 0.25rem 0.5rem;
-            font-size: 0.75rem;
+        .adm-item-title {
+            font-size: 0.875rem;
             font-weight: 600;
-            border-radius: 4px;
-            background: #f3f4f6;
-            color: #6b7280;
-            margin-top: 1rem;
-            align-self: flex-start;
+            color: #131416;
+            line-height: 1.3;
+            margin: 0 0 0.2rem 0;
         }
 
-        /* Mobile Responsive Styles */
+        .adm-item-desc {
+            font-size: 0.8125rem;
+            color: #595d60;
+            line-height: 1.4;
+            margin: 0;
+        }
+
+        .adm-item-arrow {
+            color: #9ca3af;
+            font-size: 0.875rem;
+            flex-shrink: 0;
+            margin-top: 2px;
+            transition: color 0.15s ease, transform 0.15s ease;
+        }
+
+        .adm-item:hover .adm-item-arrow {
+            color: #1b6c80;
+            transform: translateX(2px);
+        }
+
+        .adm-empty {
+            display: none;
+            padding: 2rem 1rem;
+            text-align: center;
+            color: #595d60;
+            font-size: 0.875rem;
+            border: 1px dashed #cdced1;
+            border-radius: 8px;
+        }
+
+        @media (max-width: 1024px) {
+            .adm-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
         @media (max-width: 768px) {
-
-            /* Force header to stay horizontal - Override style.css */
-            .main-content .header,
-            main.main-content .header,
-            .header {
-                flex-direction: row !important;
-                align-items: center !important;
-                gap: 0.75rem !important;
+            .adm-header {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.75rem;
             }
 
-            .header>div:first-child {
-                flex-direction: row !important;
-                display: flex !important;
-                align-items: center !important;
+            .adm-search-wrap {
+                width: 100%;
             }
 
-            /* Grid adjustments for mobile - 3 columns */
-            .admin-grid {
-                grid-template-columns: repeat(3, 1fr);
+            .adm-jump-nav {
+                flex-wrap: nowrap;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+
+            .adm-grid {
+                grid-template-columns: 1fr;
                 gap: 0.5rem;
-                margin-top: 0.5rem;
             }
 
-            /* Card adjustments - very compact, only show title */
-            .admin-card {
-                padding: 0.625rem;
-                border-radius: 8px;
-                text-align: center;
-            }
-
-            .admin-card h3 {
-                font-size: 0.7rem;
-                margin-bottom: 0;
-                line-height: 1.3;
-                overflow: hidden;
-                display: -webkit-box;
-                -webkit-line-clamp: 3;
-                -webkit-box-orient: vertical;
-                word-break: break-word;
-            }
-
-            /* Hide description on mobile */
-            .admin-card p {
-                display: none;
-            }
-
-            /* Hide or make icon smaller */
-            .admin-card-icon {
-                width: 28px;
-                height: 28px;
-                font-size: 1rem;
-                margin: 0 auto 0.4rem;
-            }
-
-            /* Hide badge on mobile */
-            .badge-status {
-                display: none;
-            }
-
-            /* Section separator adjustments - more compact */
-            .section-separator {
-                margin-top: 1.25rem;
-                margin-bottom: 0.625rem;
-                flex-wrap: wrap;
-                padding-bottom: 0.375rem;
-            }
-
-            .section-separator h2 {
-                font-size: 0.85rem;
-                letter-spacing: 0.3px;
-            }
-
-            .section-separator .icon-wrapper {
-                padding: 0.3rem;
-                font-size: 0.75rem;
-                width: 24px;
-                height: 24px;
-            }
-
-            .section-separator:first-of-type {
-                margin-top: 0.625rem;
-            }
-
-            /* Header adjustments for mobile */
-            .header {
-                margin-bottom: 1rem !important;
-            }
-
-            .header>div {
-                width: 100% !important;
-                display: flex !important;
-                flex-direction: row !important;
-                align-items: center !important;
-                gap: 0.75rem !important;
-            }
-
-            .header div>div {
-                flex: 1 !important;
-                min-width: 0 !important;
-            }
-
-            .header h1 {
-                font-size: 1rem !important;
-                margin: 0 !important;
-                line-height: 1.3 !important;
-                white-space: normal !important;
-                word-break: break-word !important;
-            }
-
-            .header p {
-                font-size: 0.75rem !important;
-                margin: 0.125rem 0 0 0 !important;
-                line-height: 1.3 !important;
-            }
-
-            .sidebar-toggle {
-                flex-shrink: 0 !important;
-                width: 2.25rem !important;
-                height: 2.25rem !important;
-            }
-
-            .main-content {
-                padding: 0.875rem !important;
-            }
-        }
-
-        /* Small mobile devices - extra compact */
-        @media (max-width: 480px) {
-            .admin-grid {
-                gap: 0.375rem;
-            }
-
-            .admin-card {
-                padding: 0.5rem;
-                border-radius: 6px;
-            }
-
-            .admin-card h3 {
-                font-size: 0.625rem;
-                line-height: 1.25;
-                -webkit-line-clamp: 3;
-            }
-
-            .admin-card-icon {
-                width: 24px;
-                height: 24px;
-                font-size: 0.875rem;
-                margin-bottom: 0.3rem;
-            }
-
-            .section-separator h2 {
-                font-size: 0.75rem;
-            }
-
-            .section-separator .icon-wrapper {
-                width: 22px;
-                height: 22px;
-                padding: 0.25rem;
-                font-size: 0.7rem;
-            }
-
-            /* Header extra compact for small devices */
-            .header h1 {
-                font-size: 0.9rem !important;
-            }
-
-            .header p {
-                font-size: 0.7rem !important;
-                display: none;
-                /* Hide description on very small screens */
-            }
-
-            .sidebar-toggle {
-                width: 2rem;
-                height: 2rem;
-            }
-
-            .main-content {
-                padding: 0.625rem;
+            .adm-item {
+                padding: 0.85rem 0.95rem;
             }
         }
     </style>
@@ -404,8 +338,8 @@ $admin_menu = [
         <?php include '../layout/admin_sidebar.php'; ?>
 
         <main class="main-content">
-            <header class="header">
-                <div style="display: flex; align-items: center; gap: 1rem;">
+            <header class="adm-header">
+                <div class="adm-header-left">
                     <button class="sidebar-toggle" id="sidebarToggle" aria-label="Toggle Sidebar">
                         <span></span>
                         <span></span>
@@ -413,48 +347,87 @@ $admin_menu = [
                     </button>
                     <div>
                         <h1>Administrasi Sekolah</h1>
-                        <p style="color: var(--text-muted)">Pusat pengelolaan dokumen dan administrasi Kepala Sekolah.
-                        </p>
+                        <p><?= $total_items ?> dokumen dan modul manajemen sekolah.</p>
                     </div>
+                </div>
+                <div class="adm-search-wrap">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input type="search" id="admSearch" class="adm-search-input" placeholder="Cari menu administrasi..." aria-label="Cari menu administrasi">
                 </div>
             </header>
 
-            <!-- Render ALL Categories -->
-            <?php foreach ($admin_menu as $key => $menu): ?>
-                <div class="section-separator" id="<?= $key ?>">
-                    <div class="icon-wrapper">
-                        <i class="bi bi-<?= $menu['icon'] ?>"></i>
-                    </div>
-                    <h2><?= str_replace('ADMINISTRASI ', '', $menu['title']) // Simplify title ?></h2>
-                </div>
+            <nav class="adm-jump-nav" aria-label="Kategori administrasi">
+                <?php foreach ($admin_menu as $key => $menu): ?>
+                    <a href="#<?= htmlspecialchars($key) ?>" class="adm-jump-link"><?= htmlspecialchars($menu['title']) ?></a>
+                <?php endforeach; ?>
+            </nav>
 
-                <div class="admin-grid">
-                    <?php foreach ($menu['items'] as $item): ?>
-                        <?php
-                        $hasLink = $item['link'] !== '#';
-                        $onClick = $hasLink ? "window.location.href='{$item['link']}'" : "alert('Fitur " . addslashes($item['name']) . " sedang dalam pengembangan.')";
+            <?php foreach ($admin_menu as $key => $menu): ?>
+                <section class="adm-section" id="<?= htmlspecialchars($key) ?>">
+                    <div class="adm-section-head">
+                        <h2 class="adm-section-title">
+                            <i class="bi bi-<?= htmlspecialchars($menu['icon']) ?>" aria-hidden="true"></i>
+                            <span><?= htmlspecialchars($menu['title']) ?></span>
+                        </h2>
+                        <span class="adm-section-count"><?= count($menu['items']) ?> menu</span>
+                    </div>
+
+                    <div class="adm-grid">
+                        <?php foreach ($menu['items'] as $item):
+                            $href = $item['link'] !== '#' ? $item['link'] : '#';
+                            $searchBlob = strtolower($item['name'] . ' ' . $item['desc'] . ' ' . $menu['title']);
                         ?>
-                        <div class="admin-card" onclick="<?= $onClick ?>">
-                            <div class="admin-card-icon">
-                                <i class="bi bi-folder2-open"></i>
-                            </div>
-                            <h3><?= htmlspecialchars($item['name']) ?></h3>
-                            <p><?= htmlspecialchars($item['desc']) ?></p>
-                            <?php if (!$hasLink): ?>
-                                <span class="badge-status">Segera Hadir</span>
-                            <?php endif; ?>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
+                            <a href="<?= htmlspecialchars($href) ?>" class="adm-item" data-search="<?= htmlspecialchars($searchBlob) ?>">
+                                <div class="adm-item-body">
+                                    <h3 class="adm-item-title"><?= htmlspecialchars($item['name']) ?></h3>
+                                    <p class="adm-item-desc"><?= htmlspecialchars($item['desc']) ?></p>
+                                </div>
+                                <i class="bi bi-chevron-right adm-item-arrow" aria-hidden="true"></i>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                </section>
             <?php endforeach; ?>
 
+            <div id="admEmpty" class="adm-empty">
+                Tidak ada menu administrasi yang cocok dengan kata kunci pencarian.
+            </div>
         </main>
     </div>
 
-    <!-- Sidebar Toggle Script -->
     <script src="js/admin_sidebar.js"></script>
+    <script>
+        (function () {
+            const input = document.getElementById('admSearch');
+            const sections = document.querySelectorAll('.adm-section');
+            const emptyState = document.getElementById('admEmpty');
+            if (!input) return;
+
+            input.addEventListener('input', function () {
+                const q = this.value.toLowerCase().trim();
+                let totalVisible = 0;
+
+                sections.forEach(sec => {
+                    const items = sec.querySelectorAll('.adm-item');
+                    let secVisible = 0;
+                    items.forEach(item => {
+                        const hay = item.getAttribute('data-search') || '';
+                        const match = q === '' || hay.includes(q);
+                        item.style.display = match ? '' : 'none';
+                        if (match) {
+                            secVisible++;
+                            totalVisible++;
+                        }
+                    });
+                    sec.style.display = secVisible > 0 ? '' : 'none';
+                });
+
+                if (emptyState) {
+                    emptyState.style.display = totalVisible === 0 ? 'block' : 'none';
+                }
+            });
+        })();
+    </script>
 </body>
 
 </html>
-
-

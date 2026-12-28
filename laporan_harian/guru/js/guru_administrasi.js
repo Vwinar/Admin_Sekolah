@@ -215,7 +215,7 @@ async function viewPdf(filename) {
         console.error("PDF Load Error:", err);
         if (loading) {
             loading.style.display = 'block';
-            loading.style.color = '#ef4444';
+            loading.style.color = '#c4242a';
             loading.innerText = 'Gagal memuat PDF: ' + err.message;
         }
     }

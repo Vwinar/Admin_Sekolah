@@ -375,10 +375,10 @@ if (empty($multiple_accounts_found)) {
             --surface-hover: #293548;
             --left-bg: #0b1120;
             --left-border: rgba(255, 255, 255, 0.06);
-            --primary: #4f46e5;
-            --primary-hover: #4338ca;
-            --primary-subtle: rgba(79, 70, 229, 0.12);
-            --primary-border: rgba(99, 102, 241, 0.25);
+            --primary: #1b6c80;
+            --primary-hover: #145363;
+            --primary-subtle: rgba(27, 108, 128, 0.14);
+            --primary-border: rgba(27, 108, 128, 0.3);
             --text: #f8fafc;
             --text-secondary: #cbd5e1;
             --text-muted: #94a3b8;
@@ -390,8 +390,8 @@ if (empty($multiple_accounts_found)) {
             --logo-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
             --input-bg: rgba(255, 255, 255, 0.04);
             --input-border: rgba(255, 255, 255, 0.1);
-            --input-focus-bg: rgba(79, 70, 229, 0.06);
-            --input-focus-border: #6366f1;
+            --input-focus-bg: rgba(27, 108, 128, 0.08);
+            --input-focus-border: #1b6c80;
             --dropdown-bg: #0f172a;
             --dropdown-hover: #1e293b;
             --toggle-btn-bg: #1e293b;
@@ -401,7 +401,7 @@ if (empty($multiple_accounts_found)) {
             --hero-desc-color: #94a3b8;
             --role-card-bg: rgba(255, 255, 255, 0.03);
             --role-card-border: rgba(255, 255, 255, 0.06);
-            --role-card-hover-border: rgba(99, 102, 241, 0.3);
+            --role-card-hover-border: rgba(27, 108, 128, 0.35);
             --role-card-text: #cbd5e1;
             --info-strip-bg: rgba(255, 255, 255, 0.03);
             --info-strip-border: rgba(255, 255, 255, 0.06);

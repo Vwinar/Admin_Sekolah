@@ -52,6 +52,12 @@ try {
     if (!in_array('auto_jam_pulang', $userCols)) {
         $db->exec("ALTER TABLE users ADD COLUMN auto_jam_pulang TEXT DEFAULT NULL");
     }
+    if (!in_array('exempt_foto', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN exempt_foto INTEGER DEFAULT 0");
+    }
+    if (!in_array('exempt_foto_until', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN exempt_foto_until TEXT DEFAULT NULL");
+    }
 
     // Create Subjects Table
     $db->exec("CREATE TABLE IF NOT EXISTS subjects (
@@ -135,6 +141,29 @@ try {
     if (!in_array('auto_absen', $userCols)) {
         $db->exec("ALTER TABLE users ADD COLUMN auto_absen INTEGER DEFAULT 0");
     }
+    if (!in_array('exempt_foto', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN exempt_foto INTEGER DEFAULT 0");
+    }
+    if (!in_array('exempt_foto_until', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN exempt_foto_until TEXT DEFAULT NULL");
+    }
+
+    if (!function_exists('is_user_exempt_foto')) {
+        function is_user_exempt_foto(?array $user, ?string $today = null): bool {
+            if (!$user || empty($user['exempt_foto'])) {
+                return false;
+            }
+            $until = trim((string) ($user['exempt_foto_until'] ?? ''));
+            if ($until === '') {
+                return true; // Tanpa batas waktu / permanen hingga dinonaktifkan admin
+            }
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $until)) {
+                return false;
+            }
+            $refDate = $today ?: date('Y-m-d');
+            return $refDate <= $until;
+        }
+    }
 
     // Add Rencana Hari Ini columns to reports table if not exists
     $reportCols = $db->query("PRAGMA table_info(reports)")->fetchAll(PDO::FETCH_COLUMN, 1);
@@ -167,6 +196,15 @@ try {
     }
     if (!in_array('plan_notes', $reportCols)) {
         $db->exec("ALTER TABLE reports ADD COLUMN plan_notes TEXT");
+    }
+    if (!in_array('next_plan_date', $reportCols)) {
+        $db->exec("ALTER TABLE reports ADD COLUMN next_plan_date TEXT");
+    }
+    if (!in_array('next_plan_subject', $reportCols)) {
+        $db->exec("ALTER TABLE reports ADD COLUMN next_plan_subject TEXT");
+    }
+    if (!in_array('next_plan_class', $reportCols)) {
+        $db->exec("ALTER TABLE reports ADD COLUMN next_plan_class TEXT");
     }
 
     // Create Students Table

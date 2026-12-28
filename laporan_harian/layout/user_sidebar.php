@@ -140,3 +140,14 @@ $has_photo  = !empty($current_user['profile_photo']) && file_exists(__DIR__ . '/
         </a>
     </nav>
 </aside>
+<script>
+(function () {
+    // Always keep mobile drawer closed on initial load (prevents overlay popping open right after login)
+    if (window.innerWidth <= 768) {
+        var layout = document.querySelector('.dashboard-layout');
+        if (layout) layout.classList.add('sidebar-collapsed');
+        var toggle = document.getElementById('sidebarToggle');
+        if (toggle) toggle.classList.remove('active');
+    }
+})();
+</script>

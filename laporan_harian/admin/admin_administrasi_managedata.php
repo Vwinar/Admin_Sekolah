@@ -99,7 +99,7 @@ $config = [
         'title' => 'Mata Pelajaran',
         'desc' => 'Master data mata pelajaran resmi sekolah untuk guru dan siswa.',
         'icon' => 'fa-book-bookmark',
-        'badge_color' => '#15803d',
+        'badge_color' => '#1b6c80',
         'fields' => ['name']
     ],
     'kelas' => [
@@ -108,7 +108,7 @@ $config = [
         'title' => 'Kelas & Rombongan Belajar',
         'desc' => 'Master data kelas dan rombongan belajar peserta didik.',
         'icon' => 'fa-chalkboard',
-        'badge_color' => '#0284c7',
+        'badge_color' => '#1b6c80',
         'fields' => ['name']
     ],
     'ruang' => [
@@ -128,7 +128,7 @@ $config = [
         'title' => 'Kalender Pendidikan',
         'desc' => 'Jadwal dan alokasi waktu kegiatan akademik tahunan sekolah.',
         'icon' => 'fa-calendar-days',
-        'badge_color' => '#0891b2',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'jadwal_pelajaran' => [
@@ -137,7 +137,7 @@ $config = [
         'title' => 'Jadwal Pelajaran & Piket',
         'desc' => 'Alokasi waktu tatap muka mapel dan pembagian jadwal piket guru.',
         'icon' => 'fa-clock',
-        'badge_color' => '#0891b2',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'ktsp' => [
@@ -146,7 +146,7 @@ $config = [
         'title' => 'Dokumen Kurikulum (KOSP/KTSP)',
         'desc' => 'KTSP, KOSP, Muatan Lokal, dan landasan kurikulum sekolah.',
         'icon' => 'fa-file-lines',
-        'badge_color' => '#0891b2',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'admin_guru' => [
@@ -155,7 +155,7 @@ $config = [
         'title' => 'Administrasi Guru (Silabus / RPP / Modul)',
         'desc' => 'Perangkat ajar guru, modul pembelajaran, dan RPP/silabus per kelas.',
         'icon' => 'fa-folder-open',
-        'badge_color' => '#0891b2',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'class_name', 'related_user_id', 'file_path', 'description']
     ],
     'pemetaan_sk_kd' => [
@@ -164,7 +164,7 @@ $config = [
         'title' => 'Analisis & Pemetaan (CP, TP, ATP, KKTP)',
         'desc' => 'Analisis Capaian Pembelajaran, Alur Tujuan, dan Kriteria Kelulusan.',
         'icon' => 'fa-diagram-project',
-        'badge_color' => '#0891b2',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'class_name', 'related_user_id', 'file_path', 'description']
     ],
     'legger' => [
@@ -173,7 +173,7 @@ $config = [
         'title' => 'Legger Nilai Siswa',
         'desc' => 'Rekapitulasi nilai rapor dan prestasi belajar per semester.',
         'icon' => 'fa-table-list',
-        'badge_color' => '#0891b2',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'category', 'semester', 'class_name', 'related_user_id', 'file_path', 'description']
     ],
     'ijazah' => [
@@ -182,7 +182,7 @@ $config = [
         'title' => 'Arsip Ijazah & SKHUN',
         'desc' => 'Penyimpanan berkas dan nomor seri ijazah kelulusan siswa.',
         'icon' => 'fa-certificate',
-        'badge_color' => '#0891b2',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'kkm' => [
@@ -191,7 +191,7 @@ $config = [
         'title' => 'Dokumen Penetapan KKM / KKTP',
         'desc' => 'Kriteria Ketuntasan Minimal dan penetapan nilai acuan.',
         'icon' => 'fa-sliders',
-        'badge_color' => '#0891b2',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
 
@@ -202,7 +202,7 @@ $config = [
         'title' => 'Buku Mutasi Siswa',
         'desc' => 'Catatan berkas perpindahan siswa masuk dan siswa keluar.',
         'icon' => 'fa-arrow-right-arrow-left',
-        'badge_color' => '#2563eb',
+        'badge_color' => '#1b6c80',
         'fields' => ['date', 'student_id', 'student_name', 'type', 'from_school', 'to_school', 'reason']
     ],
     'kelulusan' => [
@@ -211,7 +211,7 @@ $config = [
         'title' => 'Buku Kenaikan & Kelulusan',
         'desc' => 'Daftar rekapitulasi kelulusan akhir dan kenaikan kelas siswa.',
         'icon' => 'fa-user-graduate',
-        'badge_color' => '#2563eb',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'prestasi_siswa' => [
@@ -220,7 +220,7 @@ $config = [
         'title' => 'Dokumen Prestasi Siswa',
         'desc' => 'Arsip piagam dan medali perlombaan akademik/non-akademik siswa.',
         'icon' => 'fa-trophy',
-        'badge_color' => '#2563eb',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'karya_siswa' => [
@@ -229,7 +229,7 @@ $config = [
         'title' => 'Karya & Kreativitas Siswa',
         'desc' => 'Portofolio karya sastra, seni, dan karya ilmiah siswa.',
         'icon' => 'fa-palette',
-        'badge_color' => '#2563eb',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'tata_tertib' => [
@@ -238,7 +238,7 @@ $config = [
         'title' => 'Tata Tertib & Program 7K',
         'desc' => 'Peraturan tata tertib siswa dan program kebersihan/keindahan 7K.',
         'icon' => 'fa-clipboard-list',
-        'badge_color' => '#2563eb',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
 
@@ -249,7 +249,7 @@ $config = [
         'title' => 'File / Berkas Portofolio PTK',
         'desc' => 'Arsip ijazah, sertifikat pendidik, dan SK pengangkatan guru/staf.',
         'icon' => 'fa-id-card',
-        'badge_color' => '#059669',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'sk' => [
@@ -258,7 +258,7 @@ $config = [
         'title' => 'SK Pembagian Tugas Guru',
         'desc' => 'Surat Keputusan pembagian jam mengajar dan tugas tambahan PTK.',
         'icon' => 'fa-file-signature',
-        'badge_color' => '#059669',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'related_user_id', 'category', 'file_path']
     ],
     'buku_induk_ptk' => [
@@ -267,7 +267,7 @@ $config = [
         'title' => 'Buku Induk Pegawai',
         'desc' => 'Data riwayat kepangkatan, masa kerja, dan arsip data PTK.',
         'icon' => 'fa-address-book',
-        'badge_color' => '#059669',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'pkb' => [
@@ -276,7 +276,7 @@ $config = [
         'title' => 'Laporan PKB & Sertifikat Seminar',
         'desc' => 'Pengembangan Keprofesian Berkelanjutan dan diklat pelatihan guru.',
         'icon' => 'fa-graduation-cap',
-        'badge_color' => '#059669',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'pkg' => [
@@ -285,7 +285,7 @@ $config = [
         'title' => 'Laporan PKG / SKP / Kinerja',
         'desc' => 'Penilaian Kinerja Guru dan Sasaran Kinerja Pegawai.',
         'icon' => 'fa-chart-line',
-        'badge_color' => '#059669',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
 
@@ -296,7 +296,7 @@ $config = [
         'title' => 'RKAS / RKT / RAPBS',
         'desc' => 'Rencana Kegiatan dan Anggaran Sekolah serta rencana kerja tahunan.',
         'icon' => 'fa-file-invoice-dollar',
-        'badge_color' => '#d97706',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'bku' => [
@@ -305,7 +305,7 @@ $config = [
         'title' => 'Buku Kas Umum (BKU)',
         'desc' => 'Pencatatan arus kas masuk, pengeluaran, dan bukti transaksi keuangan.',
         'icon' => 'fa-wallet',
-        'badge_color' => '#d97706',
+        'badge_color' => '#1b6c80',
         'fields' => ['date', 'type', 'amount', 'category', 'description', 'proof_file']
     ],
     'lpj' => [
@@ -314,7 +314,7 @@ $config = [
         'title' => 'LPJ Keuangan & SPJ',
         'desc' => 'Laporan Pertanggungjawaban dana BOS dan bantuan operasional.',
         'icon' => 'fa-receipt',
-        'badge_color' => '#d97706',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'category', 'related_user_id', 'file_path', 'description']
     ],
     'inventaris' => [
@@ -323,7 +323,7 @@ $config = [
         'title' => 'Buku Inventaris Barang',
         'desc' => 'Pencatatan sarana prasarana, kondisi barang, dan lokasi penempatan.',
         'icon' => 'fa-boxes-stacked',
-        'badge_color' => '#d97706',
+        'badge_color' => '#1b6c80',
         'fields' => ['item_name', 'quantity', 'condition', 'location', 'acquisition_date', 'price', 'notes']
     ],
     'pemeliharaan' => [
@@ -332,7 +332,7 @@ $config = [
         'title' => 'Pemeliharaan Sarpras',
         'desc' => 'Jadwal perbaikan berkala, renovasi ruang, dan pemeliharaan alat.',
         'icon' => 'fa-wrench',
-        'badge_color' => '#d97706',
+        'badge_color' => '#1b6c80',
         'fields' => ['date', 'subject', 'details', 'notes']
     ],
 
@@ -343,7 +343,7 @@ $config = [
         'title' => 'Program Kerja KS',
         'desc' => 'Program kerja manajerial, supervisi, dan kewirausahaan Kepala Sekolah.',
         'icon' => 'fa-briefcase',
-        'badge_color' => '#7e22ce',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'surat_masuk' => [
@@ -352,7 +352,7 @@ $config = [
         'title' => 'Surat Masuk',
         'desc' => 'Arsip surat dinas masuk beserta lembar disposisi Kepala Sekolah.',
         'icon' => 'fa-envelope-open-text',
-        'badge_color' => '#7e22ce',
+        'badge_color' => '#1b6c80',
         'fields' => ['reference_number', 'date', 'sender', 'subject', 'file_path', 'disposition']
     ],
     'surat_keluar' => [
@@ -361,7 +361,7 @@ $config = [
         'title' => 'Surat Keluar',
         'desc' => 'Arsip surat dinas keluar, nomor agenda, dan berkas pengiriman.',
         'icon' => 'fa-paper-plane',
-        'badge_color' => '#7e22ce',
+        'badge_color' => '#1b6c80',
         'fields' => ['reference_number', 'date', 'sender', 'subject', 'file_path']
     ],
     'buku_tamu' => [
@@ -370,7 +370,7 @@ $config = [
         'title' => 'Buku Tamu Dinas & Umum',
         'desc' => 'Pencatatan kunjungan tamu dinas, orang tua, dan instansi mitra.',
         'icon' => 'fa-book',
-        'badge_color' => '#7e22ce',
+        'badge_color' => '#1b6c80',
         'fields' => ['date', 'time_in', 'time_out', 'name', 'organization', 'position', 'phone', 'purpose', 'pic_school', 'result']
     ],
     'komite' => [
@@ -379,7 +379,7 @@ $config = [
         'title' => 'Dokumen Komite Sekolah',
         'desc' => 'Struktur kepengurusan komite, berita acara rapat, dan AD/ART.',
         'icon' => 'fa-handshake',
-        'badge_color' => '#7e22ce',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'mou' => [
@@ -388,7 +388,7 @@ $config = [
         'title' => 'Dokumen MoU Kemitraan',
         'desc' => 'Nota kesepahaman kerja sama dengan puskesmas, kepolisian, dan mitra.',
         'icon' => 'fa-file-contract',
-        'badge_color' => '#7e22ce',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'sop' => [
@@ -397,7 +397,7 @@ $config = [
         'title' => 'Standar Operasional Prosedur (SOP)',
         'desc' => 'Pedoman baku pelaksanaan pelayanan dan operasional satuan pendidikan.',
         'icon' => 'fa-shield-halved',
-        'badge_color' => '#7e22ce',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ],
     'akreditasi' => [
@@ -406,7 +406,7 @@ $config = [
         'title' => 'Dokumen Akreditasi & IASP',
         'desc' => 'Arsip instrumen akreditasi, portofolio bukti fisik, dan sertifikat.',
         'icon' => 'fa-award',
-        'badge_color' => '#7e22ce',
+        'badge_color' => '#1b6c80',
         'fields' => ['title', 'file_path', 'description']
     ]
 ];
@@ -644,12 +644,12 @@ if (!$is_hub_view) {
         }
 
         body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background-color: #f8fafc;
+            font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+            background-color: #f5f7f6;
             color: var(--text-body);
         }
 
-        /* Enforce Radius LG everywhere */
+        /* Consistent border radii */
         .card,
         .btn,
         .badge,
@@ -662,7 +662,7 @@ if (!$is_hub_view) {
         .modal-content,
         .alert,
         .master-card {
-            border-radius: var(--radius-lg) !important;
+            border-radius: 8px !important;
         }
 
         /* ── Header Styling ── */
@@ -678,12 +678,12 @@ if (!$is_hub_view) {
         .header-left-box {
             display: flex;
             align-items: center;
-            gap: 1rem;
+            gap: 0.875rem;
         }
 
         .header-title-box h1 {
             font-size: 1.375rem;
-            font-weight: 800;
+            font-weight: 600;
             color: var(--text-heading);
             margin: 0;
             letter-spacing: -0.02em;
@@ -698,55 +698,45 @@ if (!$is_hub_view) {
         .date-pill-badge {
             display: inline-flex;
             align-items: center;
-            gap: 0.5rem;
-            padding: 0.5rem 1rem;
+            gap: 0.45rem;
+            padding: 0.4rem 0.75rem;
             background: #ffffff;
             border: 1px solid var(--border-color);
-            color: var(--text-body);
+            border-radius: 6px;
+            color: var(--text-muted);
             font-size: 0.813rem;
-            font-weight: 600;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+            font-weight: 500;
         }
 
-        /* ── KPI Summary Cards ── */
+        /* ── KPI Summary Strip (Single divided container) ── */
         .kpi-summary-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 1rem;
+            background: #ffffff;
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
             margin-bottom: 1.5rem;
+            overflow: hidden;
         }
 
         .kpi-card {
-            background: #ffffff;
-            border: 1px solid var(--border-color);
-            padding: 1rem 1.15rem;
+            background: transparent !important;
+            border: none !important;
+            border-right: 1px solid var(--border-color) !important;
+            border-radius: 0 !important;
+            padding: 1rem 1.25rem;
             display: flex;
             align-items: center;
-            gap: 0.875rem;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            box-shadow: none !important;
         }
 
-        .kpi-card:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.06);
+        .kpi-card:last-child {
+            border-right: none !important;
         }
 
         .kpi-icon-wrapper {
-            width: 44px;
-            height: 44px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.15rem;
-            border-radius: var(--radius-lg);
-            flex-shrink: 0;
+            display: none !important;
         }
-
-        .icon-pokok { background: #ecfdf5; color: #059669; }
-        .icon-kurikulum { background: #e0f2fe; color: #0284c7; }
-        .icon-sarpras { background: #fef3c7; color: #d97706; }
-        .icon-manajemen { background: #faf5ff; color: #7e22ce; }
 
         .kpi-content {
             display: flex;
@@ -754,18 +744,20 @@ if (!$is_hub_view) {
         }
 
         .kpi-label {
-            font-size: 0.75rem;
-            font-weight: 600;
+            font-size: 0.8125rem;
+            font-weight: 500;
             color: var(--text-muted);
             line-height: 1.2;
         }
 
         .kpi-number {
-            font-size: 1.4rem;
-            font-weight: 800;
+            font-size: 1.75rem;
+            font-weight: 500;
             color: var(--text-heading);
-            line-height: 1.2;
-            margin-top: 0.2rem;
+            line-height: 1.15;
+            margin-top: 0.3rem;
+            font-variant-numeric: tabular-nums;
+            letter-spacing: -0.02em;
         }
 
         /* ── Hub Directory Grid ── */
@@ -781,7 +773,7 @@ if (!$is_hub_view) {
         .filter-tabs-group {
             display: flex;
             align-items: center;
-            gap: 0.4rem;
+            gap: 0.35rem;
             flex-wrap: wrap;
         }
 
@@ -790,23 +782,22 @@ if (!$is_hub_view) {
             border: 1px solid var(--border-color);
             color: var(--text-muted);
             font-size: 0.813rem;
-            font-weight: 600;
-            padding: 0.45rem 0.85rem;
+            font-weight: 500;
+            padding: 0.4rem 0.75rem;
             cursor: pointer;
-            transition: all 0.15s ease;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+            transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            box-shadow: none;
         }
 
         .filter-tab:hover {
-            border-color: #cbd5e1;
-            color: var(--text-body);
+            border-color: #cdced1;
+            color: var(--text-heading);
         }
 
         .filter-tab.active {
-            background: var(--brand-green-deep);
-            border-color: var(--brand-green-deep);
+            background: #131416;
+            border-color: #131416;
             color: #ffffff;
-            box-shadow: 0 2px 6px rgba(13, 69, 20, 0.25);
         }
 
         .search-box-wrapper {
@@ -819,80 +810,79 @@ if (!$is_hub_view) {
             left: 0.85rem;
             top: 50%;
             transform: translateY(-50%);
-            color: #94a3b8;
-            font-size: 0.85rem;
+            color: #595d60;
+            font-size: 0.813rem;
         }
 
         .search-input {
             width: 100%;
-            padding: 0.5rem 0.85rem 0.5rem 2.25rem;
-            border: 1px solid var(--border-color);
+            padding: 0.45rem 0.85rem 0.45rem 2.2rem;
+            border: 1px solid #cdced1;
             background: #ffffff;
             font-size: 0.813rem;
             color: var(--text-heading);
             outline: none;
-            transition: border-color 0.15s, box-shadow 0.15s;
+            transition: border-color 0.15s ease;
         }
 
         .search-input:focus {
-            border-color: var(--brand-green-medium);
-            box-shadow: 0 0 0 3px rgba(21, 128, 61, 0.12);
+            border-color: #1b6c80;
         }
 
         .master-hub-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-            gap: 1.25rem;
-            margin-bottom: 2.5rem;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
         }
 
         .master-card {
             background: #ffffff;
             border: 1px solid var(--border-color);
-            border-radius: var(--radius-lg);
-            padding: 1.35rem;
+            border-radius: 8px;
+            padding: 1.15rem 1.25rem;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
             position: relative;
         }
 
         .master-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 20px -3px rgba(15, 23, 42, 0.08);
-            border-color: #cbd5e1;
+            border-color: #cdced1;
+            background: #fbfcfc;
         }
 
         .card-top {
             display: flex;
             align-items: flex-start;
-            gap: 1rem;
-            margin-bottom: 1rem;
+            gap: 0.75rem;
+            margin-bottom: 0.875rem;
         }
 
         .card-icon {
-            width: 48px;
-            height: 48px;
-            border-radius: var(--radius-lg);
+            width: 20px;
+            height: 20px;
+            margin-top: 2px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.25rem;
+            font-size: 0.9rem;
+            color: #595d60;
+            background: transparent;
             flex-shrink: 0;
         }
 
         .card-info h3 {
-            font-size: 0.95rem;
-            font-weight: 800;
+            font-size: 0.9375rem;
+            font-weight: 600;
             color: var(--text-heading);
             margin: 0 0 0.25rem 0;
             line-height: 1.3;
         }
 
         .card-info p {
-            font-size: 0.78rem;
+            font-size: 0.8125rem;
             color: var(--text-muted);
             margin: 0;
             line-height: 1.45;
@@ -902,54 +892,58 @@ if (!$is_hub_view) {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            border-top: 1px solid #f1f5f9;
-            padding-top: 0.85rem;
-            margin-top: 0.5rem;
+            gap: 0.5rem;
+            border-top: 1px solid #eff1f2;
+            padding-top: 0.75rem;
+            margin-top: 0.25rem;
+        }
+
+        .card-meta {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.75rem;
+            color: #595d60;
         }
 
         .record-badge {
-            font-size: 0.72rem;
-            font-weight: 700;
-            padding: 0.25rem 0.65rem;
-            border-radius: var(--radius-lg);
-            background: #f1f5f9;
-            color: #475569;
-            border: 1px solid #e2e8f0;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: #131416;
+            font-variant-numeric: tabular-nums;
         }
 
         .btn-card-link {
             display: inline-flex;
             align-items: center;
-            gap: 0.4rem;
-            font-size: 0.78rem;
-            font-weight: 700;
-            color: var(--brand-green-deep);
+            gap: 0.35rem;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: #1b6c80;
             text-decoration: none;
-            padding: 0.35rem 0.75rem;
-            border-radius: var(--radius-lg);
-            background: var(--brand-green-soft);
-            border: 1px solid var(--brand-green-border);
-            transition: all 0.15s ease;
+            padding: 0.25rem 0.5rem;
+            border-radius: 6px;
+            background: transparent;
+            border: 1px solid transparent;
+            transition: background-color 0.15s ease, color 0.15s ease;
         }
 
         .btn-card-link:hover {
-            background: var(--brand-green-deep);
-            color: #ffffff;
-            border-color: var(--brand-green-deep);
+            background: #e6f1f4;
+            color: #145363;
         }
 
         /* ── Specific Type Table Card ── */
         .table-card {
             background: #ffffff;
             border: 1px solid var(--border-color);
-            border-radius: var(--radius-lg);
+            border-radius: 10px;
             overflow: hidden;
-            box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.05);
             margin-bottom: 2rem;
         }
 
         .table-toolbar-box {
-            padding: 1.25rem 1.25rem 0.75rem 1.25rem;
+            padding: 1rem 1.25rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
@@ -959,46 +953,44 @@ if (!$is_hub_view) {
         }
 
         .btn-action-primary {
-            background: var(--brand-green-deep);
+            background: #131416;
             color: #ffffff !important;
-            border: 1px solid var(--brand-green-deep);
-            padding: 0.5rem 1rem;
+            border: 1px solid #131416;
+            padding: 0.45rem 0.9rem;
             font-size: 0.813rem;
-            font-weight: 700;
+            font-weight: 500;
             display: inline-flex;
             align-items: center;
             gap: 0.4rem;
-            border-radius: var(--radius-lg);
+            border-radius: 6px;
             cursor: pointer;
-            box-shadow: 0 2px 6px rgba(13, 69, 20, 0.25);
-            transition: all 0.15s ease;
+            transition: background-color 0.15s ease;
             text-decoration: none;
         }
 
         .btn-action-primary:hover {
-            background: var(--brand-green-medium);
-            border-color: var(--brand-green-medium);
-            transform: translateY(-1px);
+            background: #292c30;
+            border-color: #292c30;
         }
 
         .btn-back {
             background: #ffffff;
-            border: 1px solid var(--border-color);
-            color: #475569;
-            padding: 0.5rem 0.95rem;
+            border: 1px solid #cdced1;
+            color: #131416;
+            padding: 0.45rem 0.85rem;
             font-size: 0.813rem;
-            font-weight: 600;
+            font-weight: 500;
             display: inline-flex;
             align-items: center;
             gap: 0.4rem;
-            border-radius: var(--radius-lg);
+            border-radius: 6px;
             text-decoration: none;
-            transition: all 0.15s ease;
+            transition: background-color 0.15s ease;
         }
 
         .btn-back:hover {
-            background: #f1f5f9;
-            color: #0f172a;
+            background: #f4f6f8;
+            color: #131416;
         }
 
         .table-responsive {
@@ -1009,38 +1001,34 @@ if (!$is_hub_view) {
 
         table.data-table {
             width: 100%;
-            border-collapse: separate;
-            border-spacing: 0;
+            border-collapse: collapse;
             text-align: left;
         }
 
         table.data-table thead th {
-            background: #f8fafc;
-            color: #475569;
-            font-size: 0.72rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            padding: 0.875rem 1rem;
+            background: #ffffff;
+            color: #595d60;
+            font-size: 0.75rem;
+            font-weight: 500;
+            padding: 0.75rem 1rem;
             border-bottom: 1px solid var(--border-color);
             white-space: nowrap;
         }
 
         table.data-table tbody tr {
-            border-bottom: 1px solid #f1f5f9;
-            transition: background-color 0.15s ease;
+            transition: background-color 0.12s ease;
         }
 
         table.data-table tbody tr:hover {
-            background-color: #f8fafc;
+            background-color: #f4f6f8;
         }
 
         table.data-table tbody td {
-            padding: 0.875rem 1rem;
+            padding: 0.75rem 1rem;
             vertical-align: middle;
             font-size: 0.813rem;
             color: var(--text-body);
-            border-bottom: 1px solid #f1f5f9;
+            border-bottom: 1px solid #eff1f2;
         }
 
         /* ── Modals ── */
@@ -1057,11 +1045,11 @@ if (!$is_hub_view) {
 
         .modal-content {
             background: #ffffff;
-            border-radius: var(--radius-lg);
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+            border-radius: 10px;
+            box-shadow: 0 16px 40px rgba(0, 0, 0, 0.16);
             width: 100%;
             max-width: 580px;
-            padding: 1.75rem;
+            padding: 1.5rem;
             border: 1px solid var(--border-color);
             position: relative;
             max-height: 90vh;
@@ -1069,8 +1057,8 @@ if (!$is_hub_view) {
         }
 
         .modal-content-pdf {
-            background: #1e293b;
-            border-radius: var(--radius-lg);
+            background: #131416;
+            border-radius: 10px;
             width: 90%;
             max-width: 960px;
             height: 90vh;
@@ -1080,23 +1068,23 @@ if (!$is_hub_view) {
         }
 
         .modal-header-pdf {
-            padding: 1rem 1.5rem;
+            padding: 0.875rem 1.25rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: #0f172a;
+            background: #131416;
             color: #ffffff;
-            border-bottom: 1px solid #334155;
+            border-bottom: 1px solid #2b2d30;
         }
 
         .modal-body-pdf {
             flex: 1;
             overflow-y: auto;
-            padding: 1.5rem;
+            padding: 1.25rem;
             display: flex;
             flex-direction: column;
             align-items: center;
-            background: #1e293b;
+            background: #1a1c1f;
         }
 
         #pdfModal {
@@ -1188,39 +1176,27 @@ if (!$is_hub_view) {
                 <!-- KPI Summary Cards -->
                 <div class="kpi-summary-grid no-print">
                     <div class="kpi-card">
-                        <div class="kpi-icon-wrapper icon-pokok">
-                            <i class="fas fa-layer-group"></i>
-                        </div>
                         <div class="kpi-content">
-                            <span class="kpi-label">Data Pokok Sekolah</span>
+                            <span class="kpi-label">Data pokok sekolah</span>
                             <span class="kpi-number"><?= $cat_kpi['pokok'] ?? 0 ?></span>
                         </div>
                     </div>
                     <div class="kpi-card">
-                        <div class="kpi-icon-wrapper icon-kurikulum">
-                            <i class="fas fa-book-open"></i>
-                        </div>
                         <div class="kpi-content">
-                            <span class="kpi-label">Kurikulum & KBM</span>
-                            <span class="kpi-number" style="color: #0284c7;"><?= $cat_kpi['kurikulum'] ?? 0 ?></span>
+                            <span class="kpi-label">Kurikulum &amp; KBM</span>
+                            <span class="kpi-number"><?= $cat_kpi['kurikulum'] ?? 0 ?></span>
                         </div>
                     </div>
                     <div class="kpi-card">
-                        <div class="kpi-icon-wrapper icon-sarpras">
-                            <i class="fas fa-boxes-stacked"></i>
-                        </div>
                         <div class="kpi-content">
-                            <span class="kpi-label">Sarpras & Keuangan</span>
-                            <span class="kpi-number" style="color: #d97706;"><?= $cat_kpi['sarpras'] ?? 0 ?></span>
+                            <span class="kpi-label">Sarpras &amp; keuangan</span>
+                            <span class="kpi-number"><?= $cat_kpi['sarpras'] ?? 0 ?></span>
                         </div>
                     </div>
                     <div class="kpi-card">
-                        <div class="kpi-icon-wrapper icon-manajemen">
-                            <i class="fas fa-users-gear"></i>
-                        </div>
                         <div class="kpi-content">
-                            <span class="kpi-label">Kesiswaan & Humas</span>
-                            <span class="kpi-number" style="color: #7e22ce;"><?= ($cat_kpi['kesiswaan'] ?? 0) + ($cat_kpi['manajemen'] ?? 0) ?></span>
+                            <span class="kpi-label">Kesiswaan &amp; humas</span>
+                            <span class="kpi-number"><?= ($cat_kpi['kesiswaan'] ?? 0) + ($cat_kpi['manajemen'] ?? 0) ?></span>
                         </div>
                     </div>
                 </div>
@@ -1261,23 +1237,22 @@ if (!$is_hub_view) {
                              data-title="<?= htmlspecialchars(strtolower($cfg['title'])) ?>"
                              data-desc="<?= htmlspecialchars(strtolower($cfg['desc'])) ?>">
                             <div class="card-top">
-                                <div class="card-icon" style="background: <?= $cfg['badge_color'] ?>18; color: <?= $cfg['badge_color'] ?>;">
+                                <div class="card-icon">
                                     <i class="fas <?= $cfg['icon'] ?>"></i>
                                 </div>
                                 <div class="card-info">
-                                    <span style="font-size: 0.6875rem; font-weight: 700; color: <?= $cfg['badge_color'] ?>; text-transform: uppercase; letter-spacing: 0.05em; display: block; margin-bottom: 0.2rem;">
-                                        <?= $cat_name ?>
-                                    </span>
                                     <h3><?= htmlspecialchars($cfg['title']) ?></h3>
                                     <p><?= htmlspecialchars($cfg['desc']) ?></p>
                                 </div>
                             </div>
                             <div class="card-bottom">
-                                <span class="record-badge">
-                                    <i class="fas fa-database mr-1" style="font-size: 0.7rem;"></i> <?= $cnt ?> Data
-                                </span>
+                                <div class="card-meta">
+                                    <span class="record-badge"><?= $cnt ?> data</span>
+                                    <span>·</span>
+                                    <span><?= $cat_name ?></span>
+                                </div>
                                 <a href="admin_administrasi_managedata.php?type=<?= $cfg_key ?>" class="btn-card-link">
-                                    Kelola Data <i class="fas fa-arrow-right"></i>
+                                    Kelola <i class="fas fa-arrow-right"></i>
                                 </a>
                             </div>
                         </div>
@@ -1367,7 +1342,7 @@ if (!$is_hub_view) {
                                                 $val = 'Rp ' . number_format((float)$val, 0, ',', '.');
                                             }
                                         ?>
-                                            <td style="font-weight: <?= $f === 'title' || $f === 'name' || $f === 'item_name' ? '700' : '500' ?>; color: #1e293b;">
+                                            <td style="font-weight: <?= $f === 'title' || $f === 'name' || $f === 'item_name' ? '600' : '400' ?>; color: #131416;">
                                                 <?= htmlspecialchars((string)$val) ?>
                                             </td>
                                         <?php endforeach; ?>
@@ -1408,7 +1383,7 @@ if (!$is_hub_view) {
                 <div id="dataModal" class="modal">
                     <div class="modal-content">
                         <div style="display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #f1f5f9; padding-bottom: 0.75rem; margin-bottom: 1.25rem;">
-                            <h3 id="modalTitle" style="color: #0f172a; font-size: 1.125rem; font-weight: 800; margin: 0;">Tambah Data</h3>
+                            <h3 id="modalTitle" style="color: #131416; font-size: 1.0625rem; font-weight: 600; margin: 0;">Tambah Data</h3>
                             <button type="button" onclick="closeModal()" style="background: none; border: none; font-size: 1.25rem; color: #94a3b8; cursor: pointer;">&times;</button>
                         </div>
 
@@ -1482,7 +1457,7 @@ if (!$is_hub_view) {
                         <div style="width: 3.5rem; height: 3.5rem; border-radius: var(--radius-lg); background-color: #fef2f2; color: #ef4444; border: 1px solid #fecaca; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin: 0 auto 1rem auto;">
                             <i class="fas fa-trash-can"></i>
                         </div>
-                        <h3 style="font-size: 1.125rem; font-weight: 800; color: #0f172a; margin-bottom: 0.35rem;">Hapus Data?</h3>
+                        <h3 style="font-size: 1.0625rem; font-weight: 600; color: #131416; margin-bottom: 0.35rem;">Hapus Data?</h3>
                         <p style="font-size: 0.813rem; color: #64748b; line-height: 1.5; margin: 0 0 1.25rem 0;">Data dan berkas fisik terkait akan dihapus secara permanen dari sistem.</p>
                         
                         <div style="display: flex; gap: 0.75rem; justify-content: center;">
@@ -1490,7 +1465,7 @@ if (!$is_hub_view) {
                             <form method="POST" style="margin: 0;">
                                 <input type="hidden" name="action" value="delete">
                                 <input type="hidden" name="id" id="delete_id">
-                                <button type="submit" class="btn-action-primary" style="background: #dc2626; border-color: #dc2626; box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);">
+                                <button type="submit" class="btn-action-primary" style="background: #c4242a; border-color: #c4242a;">
                                     Ya, Hapus
                                 </button>
                             </form>

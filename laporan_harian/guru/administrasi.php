@@ -397,8 +397,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Administrasi Kelas</title>
     <link rel="stylesheet" href="../assets/style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    <link rel="stylesheet" href="../assets/admin_antislop.css">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
         rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <style>
         /* PDF Modal Styles */
@@ -415,21 +417,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             background-color: rgba(19, 20, 22, 0.75);
         }
 
-        /* Admin Grid & Cards */
+        /* Admin Grid & Cards — flat Eduvay Framed-Sheet */
         .admin-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-            gap: 1rem;
-            margin-top: 1rem;
+            grid-template-columns: repeat(auto-fill, minmax(248px, 1fr));
+            gap: 0.875rem;
+            margin-top: 0.875rem;
         }
 
         .admin-card {
-            background: white;
-            border-radius: 12px;
-            padding: 1.25rem;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-            border: 1px solid var(--border-color);
-            transition: transform 0.2s, box-shadow 0.2s;
+            background: #ffffff;
+            border-radius: 8px;
+            padding: 1rem 1.15rem;
+            box-shadow: none;
+            border: 1px solid #e4e7e9;
+            transition: border-color 0.15s ease, background-color 0.15s ease;
             cursor: pointer;
             display: flex;
             flex-direction: column;
@@ -438,41 +440,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         .admin-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            border-color: #cdced1;
+            background: #f9fbfb;
+            transform: none;
+            box-shadow: none;
         }
 
         .admin-card-icon {
-            font-size: 1.5rem;
-            margin-bottom: 0.5rem;
-            color: var(--primary-color);
-            width: 40px;
-            height: 40px;
-            background: #eef2ff;
-            border-radius: 8px;
+            font-size: 1rem;
+            margin-bottom: 0.625rem;
+            color: #595d60;
+            width: 20px;
+            height: 20px;
+            background: transparent;
+            border-radius: 0;
             display: flex;
             align-items: center;
-            justify-content: center;
+            justify-content: flex-start;
+        }
+
+        .admin-card:hover .admin-card-icon {
+            color: #1b6c80;
         }
 
         .admin-card h3 {
-            font-size: 1rem;
+            font-size: 0.9375rem;
             margin: 0 0 0.25rem 0;
-            color: var(--text-dark);
+            color: #131416;
             font-weight: 600;
+            line-height: 1.3;
         }
 
         .admin-card p {
-            font-size: 0.8rem;
-            color: var(--text-muted);
+            font-size: 0.8125rem;
+            color: #595d60;
             margin: 0;
-            line-height: 1.4;
+            line-height: 1.45;
         }
 
         .section-title {
-            margin-top: 2rem;
-            margin-bottom: 1rem;
-            border-bottom: 2px solid var(--border-color);
+            margin-top: 1.75rem;
+            margin-bottom: 0.75rem;
+            border-bottom: 1px solid #e4e7e9;
             padding-bottom: 0.5rem;
             display: flex;
             justify-content: space-between;
@@ -480,9 +489,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         .section-title h2 {
-            font-size: 1.25rem;
-            font-weight: 700;
-            color: var(--text-dark);
+            font-size: 1rem;
+            font-weight: 600;
+            color: #131416;
             margin: 0;
         }
 
@@ -497,24 +506,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         .data-table {
             width: 100%;
             border-collapse: collapse;
-            background: white;
+            background: #ffffff;
             border-radius: 8px;
             overflow: hidden;
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-            font-size: 0.9rem;
+            box-shadow: none;
+            border: 1px solid #e4e7e9;
+            font-size: 0.8125rem;
         }
 
         .data-table th,
         .data-table td {
-            padding: 0.75rem 1rem;
+            padding: 0.65rem 0.875rem;
             text-align: left;
-            border-bottom: 1px solid var(--border-color);
+            border-bottom: 1px solid #eff1f2;
         }
 
         .data-table th {
-            background-color: #f8fafc;
-            font-weight: 600;
-            color: var(--text-muted);
+            background-color: #ffffff;
+            font-weight: 500;
+            font-size: 0.75rem;
+            color: #595d60;
+            border-bottom: 1px solid #e4e7e9;
         }
 
         /* Form & Button Styles */
@@ -524,44 +536,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         .form-section {
-            background: #f9fafb;
-            padding: 0.5rem;
+            background: #f4f6f8;
+            padding: 0.75rem;
             border-radius: 8px;
             margin-bottom: 1rem;
-            border: 1px solid var(--border-color);
+            border: 1px solid #e4e7e9;
         }
 
         .action-buttons {
             display: flex;
-            gap: 0.5rem;
+            gap: 0.45rem;
             white-space: nowrap;
         }
 
         .action-buttons .btn {
             border-radius: 6px;
-            padding: 0.35rem 0.8rem;
-            font-weight: 600;
-            transition: all 0.2s ease;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+            padding: 0.3rem 0.65rem;
+            font-weight: 500;
+            transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+            box-shadow: none;
             display: inline-flex;
             align-items: center;
             gap: 4px;
-            text-transform: uppercase;
-            font-size: 0.7rem;
-            letter-spacing: 0.5px;
+            font-size: 0.75rem;
+            letter-spacing: 0;
         }
 
         .action-buttons .btn-primary {
-            background-color: #eff6ff;
-            color: #2563eb;
-            border: 1px solid #bfdbfe;
+            background-color: #e6f1f4;
+            color: #134e5c;
+            border: 1px solid #b8d8e0;
         }
 
         .action-buttons .btn-primary:hover {
-            background-color: #2563eb;
+            background-color: #1b6c80;
             color: white;
-            border-color: #2563eb;
-            transform: translateY(-1px);
+            border-color: #1b6c80;
+            transform: none;
         }
 
         .action-buttons .btn-danger {
@@ -655,27 +666,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="section-title">1. Data Pokok & Kehadiran</div>
                 <div class="admin-grid">
                     <a href="?view=data_siswa" class="admin-card">
-                        <div class="admin-card-icon">👨‍🎓</div>
+                        <div class="admin-card-icon"><i class="fas fa-user-graduate"></i></div>
                         <h3>Data Lengkap Siswa</h3>
                         <p>NIS, Alamat, Orang Tua, Kontak.</p>
                     </a>
                     <a href="?view=mutasi" class="admin-card">
-                        <div class="admin-card-icon">🔄</div>
+                        <div class="admin-card-icon"><i class="fas fa-arrow-right-arrow-left"></i></div>
                         <h3>Buku Mutasi</h3>
                         <p>Siswa Masuk, Keluar, Lulus.</p>
                     </a>
                     <a href="?view=catatan" class="admin-card">
-                        <div class="admin-card-icon">📝</div>
+                        <div class="admin-card-icon"><i class="fas fa-note-sticky"></i></div>
                         <h3>Prestasi & Pelanggaran</h3>
                         <p>Catatan perilaku akademik/non-akademik.</p>
                     </a>
                     <a href="?view=kesehatan" class="admin-card">
-                        <div class="admin-card-icon">🏥</div>
+                        <div class="admin-card-icon"><i class="fas fa-heart-pulse"></i></div>
                         <h3>Riwayat Kesehatan</h3>
                         <p>Rekam medis ringan siswa.</p>
                     </a>
                     <a href="?view=tamu" class="admin-card">
-                        <div class="admin-card-icon">📖</div>
+                        <div class="admin-card-icon"><i class="fas fa-book-open"></i></div>
                         <h3>Buku Tamu Kelas</h3>
                         <p>Daftar kunjungan ke kelas.</p>
                     </a>
@@ -685,12 +696,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="section-title">2. Akademik & Penilaian</div>
                 <div class="admin-grid">
                     <a href="?view=nilai" class="admin-card">
-                        <div class="admin-card-icon">💯</div>
+                        <div class="admin-card-icon"><i class="fas fa-list-check"></i></div>
                         <h3>Nilai Siswa</h3>
                         <p>Input nilai UTS, UAS, Rapor.</p>
                     </a>
                     <a href="?view=analisis" class="admin-card">
-                        <div class="admin-card-icon">📊</div>
+                        <div class="admin-card-icon"><i class="fas fa-chart-simple"></i></div>
                         <h3>Analisis & Nilai</h3>
                         <p>Analisis UTS dan Rekap Nilai.</p>
                     </a>
@@ -705,27 +716,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="section-title">3. Pengelolaan Kelas</div>
                 <div class="admin-grid">
                     <a href="?view=inventaris" class="admin-card">
-                        <div class="admin-card-icon">🪑</div>
+                        <div class="admin-card-icon"><i class="fas fa-chair"></i></div>
                         <h3>Inventaris Kelas</h3>
                         <p>Daftar aset dan kondisi barang.</p>
                     </a>
                     <a href="?view=denah" class="admin-card">
-                        <div class="admin-card-icon">💺</div>
+                        <div class="admin-card-icon"><i class="fas fa-table-cells"></i></div>
                         <h3>Denah Tempat Duduk</h3>
                         <p>Layout dan posisi siswa.</p>
                     </a>
                     <a href="?view=kelompok" class="admin-card">
-                        <div class="admin-card-icon">👥</div>
+                        <div class="admin-card-icon"><i class="fas fa-users"></i></div>
                         <h3>Kelompok Belajar</h3>
                         <p>Pembagian kelompok diskusi.</p>
                     </a>
                     <a href="?view=piket" class="admin-card">
-                        <div class="admin-card-icon">🧹</div>
+                        <div class="admin-card-icon"><i class="fas fa-calendar-check"></i></div>
                         <h3>Jadwal Piket</h3>
                         <p>Petugas kebersihan harian.</p>
                     </a>
                     <a href="?view=rules" class="admin-card">
-                        <div class="admin-card-icon">📄</div>
+                        <div class="admin-card-icon"><i class="fas fa-file-lines"></i></div>
                         <h3>Tata Tertib</h3>
                         <p>Aturan dan kesepakatan kelas.</p>
                     </a>
@@ -735,12 +746,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="section-title">4. Bahan Ajar & Bimbingan</div>
                 <div class="admin-grid">
                     <a href="?view=buku" class="admin-card">
-                        <div class="admin-card-icon">📚</div>
+                        <div class="admin-card-icon"><i class="fas fa-book"></i></div>
                         <h3>Buku Pegangan</h3>
                         <p>Buku Guru dan Siswa.</p>
                     </a>
                     <a href="?view=bimbingan" class="admin-card">
-                        <div class="admin-card-icon">🤝</div>
+                        <div class="admin-card-icon"><i class="fas fa-handshake"></i></div>
                         <h3>Bimbingan Konseling</h3>
                         <p>Catatan konsultasi siswa/ortu.</p>
                     </a>
@@ -750,7 +761,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="section-title">5. Administrasi Guru</div>
                 <div class="admin-grid">
                     <a href="?view=administrasi_kumer" class="admin-card">
-                        <div class="admin-card-icon">📂</div>
+                        <div class="admin-card-icon"><i class="fas fa-folder-open"></i></div>
                         <h3>Administrasi Kurikulum Merdeka</h3>
                         <p>CP, TP, ATP, Modul Ajar, dll.</p>
                     </a>
@@ -1225,7 +1236,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 foreach ($books->fetchAll() as $b): ?>
                                     <tr>
                                         <td><span class="badge"
-                                                style="background:<?= $b['type'] == 'Guru' ? '#e0e7ff' : '#d1fae5' ?>; color:<?= $b['type'] == 'Guru' ? '#4338ca' : '#065f46' ?>"><?= $b['type'] ?></span>
+                                                style="background:<?= $b['type'] == 'Guru' ? '#e6f1f4' : '#dcfae5' ?>; color:<?= $b['type'] == 'Guru' ? '#134e5c' : '#04250e' ?>"><?= $b['type'] ?></span>
                                         </td>
                                         <td><?= htmlspecialchars($b['title']) ?></td>
                                         <td><?= htmlspecialchars($b['subject']) ?></td>
@@ -2453,7 +2464,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     style="background:white; padding:2rem; border-radius:16px; max-width:400px; width:90%; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.1); animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);">
                     <div
                         style="font-size:3rem; margin-bottom:1rem; background:#fee2e2; width:80px; height:80px; line-height:80px; border-radius:50%; margin-left:auto; margin-right:auto; color:#dc2626;">
-                        ⚠️</div>
+                        <i class="fas fa-triangle-exclamation"></i></div>
                     <h3 style="margin-bottom:0.5rem; color:#1e293b; font-size:1.5rem; font-weight:700;">Konfirmasi Hapus
                     </h3>
                     <p id="deleteModalMessage"

@@ -84,12 +84,20 @@ try {
 }
 
 // Persiapkan data per kelas untuk stacked bar chart
+$classTotalsMap = [];
+foreach ($dataPerKelas as $row) {
+    $classTotalsMap[$row['class_name']] = (int)$row['jumlah_siswa'];
+}
 $classLabels = !empty($dataPerKelas) ? array_column($dataPerKelas, 'class_name') : array_keys($dataPerKelasGender);
+$perKelasTotals = [];
 $lakiLakiData = [];
 $perempuanData = [];
 foreach ($classLabels as $className) {
-    $lakiLakiData[] = (int)($dataPerKelasGender[$className]['Laki-laki'] ?? 0);
-    $perempuanData[] = (int)($dataPerKelasGender[$className]['Perempuan'] ?? 0);
+    $l = (int)($dataPerKelasGender[$className]['Laki-laki'] ?? 0);
+    $p = (int)($dataPerKelasGender[$className]['Perempuan'] ?? 0);
+    $lakiLakiData[] = $l;
+    $perempuanData[] = $p;
+    $perKelasTotals[] = $classTotalsMap[$className] ?? ($l + $p);
 }
 
 // Data akademik
@@ -224,118 +232,184 @@ try {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Statistik & Grafik Siswa - Data Komprehensif</title>
+    <title>Rekap &amp; Analitik Siswa — Eduvay</title>
     <link rel="stylesheet" href="../assets/style.css">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    <link rel="stylesheet" href="../assets/admin_antislop.css">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <style>
-        .stats-grid {
+        .dashboard-layout {
+            overflow-x: hidden;
+            max-width: 100vw;
+        }
+
+        .main-content {
+            flex: 1 1 0%;
+            min-width: 0 !important;
+            max-width: 100% !important;
+            overflow-x: hidden !important;
+            box-sizing: border-box !important;
+        }
+
+        .stats-strip {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 1.5rem;
-            margin-bottom: 2rem;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            background: #ffffff;
+            border: 1px solid #e4e7e9;
+            border-radius: 10px;
+            margin-bottom: 1.5rem;
+            overflow: hidden;
+            max-width: 100%;
         }
 
-        .stat-card {
-            background: #ffffff; color: #131416; border: 1px solid #e4e7e9; box-shadow: none;
+        .stats-strip-cell {
+            padding: 1rem 1.25rem;
+            border-right: 1px solid #e4e7e9;
+            min-width: 0;
+        }
+
+        .stats-strip-cell:last-child {
+            border-right: none;
+        }
+
+        .stats-strip-label {
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: #595d60;
+            margin-bottom: 0.35rem;
+        }
+
+        .stats-strip-value {
+            font-size: 1.75rem;
+            font-weight: 500;
             color: #131416;
-            padding: 1.5rem;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-            transition: transform 0.3s ease;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+            font-variant-numeric: tabular-nums;
         }
 
-        .stat-card:hover {
-            transform: translateY(-5px);
-        }
-
-        .stat-card.green {
-            background: #ffffff;
-        }
-
-        .stat-card.orange {
-            background: #ffffff;
-        }
-
-        .stat-card.blue {
-            background: #ffffff;
-        }
-
-        .stat-card h3 {
-            font-size: 0.875rem;
-            font-weight: 600;
-            margin-bottom: 0.5rem;
-            opacity: 0.9;
-        }
-
-        .stat-card .value {
-            font-size: 2.5rem;
-            font-weight: 800;
-            margin-bottom: 0.25rem;
-        }
-
-        .stat-card .label {
+        .stats-strip-sub {
             font-size: 0.75rem;
-            opacity: 0.8;
+            color: #595d60;
+            margin-top: 0.25rem;
         }
 
         .chart-section {
-            background: white;
-            padding: 2rem;
-            border-radius: 12px;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-            margin-bottom: 2rem;
+            background: #ffffff;
+            padding: 1.25rem 1.5rem 1.5rem;
+            border: 1px solid #e4e7e9;
+            border-radius: 10px;
+            margin-bottom: 1.25rem;
+            min-width: 0;
+            max-width: 100%;
+            overflow: hidden;
+            box-sizing: border-box;
+        }
+
+        .chart-section-head {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 1rem;
+            padding-bottom: 0.875rem;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid #eff1f2;
+            flex-wrap: wrap;
         }
 
         .chart-section h2 {
-            font-size: 1.25rem;
-            font-weight: 700;
-            margin-bottom: 1.5rem;
-            color: var(--text-primary);
-            border-left: 4px solid var(--primary);
-            padding-left: 1rem;
+            font-size: 1rem;
+            font-weight: 600;
+            margin: 0;
+            color: #131416;
+        }
+
+        .chart-section-meta {
+            font-size: 0.75rem;
+            color: #595d60;
+        }
+
+        .chart-subhead {
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: #595d60;
+            margin: 0 0 0.75rem 0;
         }
 
         .chart-container {
             position: relative;
-            height: 400px;
-            margin-top: 1rem;
+            width: 100%;
+            max-width: 100%;
+            min-width: 0;
+            height: 290px;
+            overflow: hidden;
+        }
+
+        .chart-container canvas {
+            max-width: 100% !important;
         }
 
         .chart-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-            gap: 2rem;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 1.5rem;
+            min-width: 0;
+        }
+
+        .chart-grid > div {
+            min-width: 0;
+        }
+
+        .tab-content {
+            display: none;
+            min-width: 0;
+            max-width: 100%;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        @media (max-width: 1024px) {
+            .chart-grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
         }
 
         .tabs {
             display: flex;
-            gap: 1rem;
-            margin-bottom: 2rem;
-            border-bottom: 2px solid #e5e7eb;
+            gap: 0.25rem;
+            margin-bottom: 1.25rem;
+            border-bottom: 1px solid #e4e7e9;
             flex-wrap: wrap;
         }
 
         .tab {
-            padding: 0.75rem 1.5rem;
+            padding: 0.625rem 0.95rem;
             background: transparent;
             border: none;
-            color: var(--text-muted);
-            font-weight: 600;
+            color: #595d60;
+            font-size: 0.875rem;
+            font-weight: 500;
             cursor: pointer;
-            border-bottom: 3px solid transparent;
-            transition: all 0.3s;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -1px;
+            transition: color 0.15s ease, border-color 0.15s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
         }
 
         .tab.active {
-            color: var(--primary);
-            border-bottom-color: var(--primary);
+            color: #131416;
+            font-weight: 600;
+            border-bottom-color: #1b6c80;
         }
 
         .tab:hover {
-            color: var(--primary);
+            color: #131416;
         }
 
         .tab-content {
@@ -346,24 +420,53 @@ try {
             display: block;
         }
 
-        .info-box {
-            background: #f0f9ff;
-            border-left: 4px solid #0ea5e9;
-            padding: 1rem 1.5rem;
+        .empty-state-box {
+            border: 1px dashed #cdced1;
             border-radius: 8px;
-            margin-bottom: 2rem;
+            padding: 1.5rem;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-wrap: wrap;
         }
 
-        .info-box h4 {
-            color: #0369a1;
-            font-weight: 700;
-            margin-bottom: 0.5rem;
-        }
-
-        .info-box p {
-            color: #075985;
+        .empty-state-box h4 {
+            color: #131416;
             font-size: 0.875rem;
-            line-height: 1.6;
+            font-weight: 600;
+            margin: 0 0 0.25rem 0;
+        }
+
+        .empty-state-box p {
+            color: #595d60;
+            font-size: 0.8125rem;
+            margin: 0;
+        }
+
+        .stats-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1.25rem;
+            font-size: 0.8125rem;
+        }
+
+        .stats-table th,
+        .stats-table td {
+            padding: 0.6rem 0.75rem;
+            border-bottom: 1px solid #eff1f2;
+            text-align: left;
+        }
+
+        .stats-table th.num,
+        .stats-table td.num {
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .stats-table tbody tr:last-child td {
+            border-bottom: none;
         }
 
         /* Desktop: Proper button sizing */
@@ -513,47 +616,34 @@ try {
                 display: none !important;
             }
 
-            /* Force 2 Columns for Statistics Cards on Mobile */
-            body .stats-grid {
-                display: grid !important;
-                grid-template-columns: repeat(2, 1fr) !important;
-                grid-auto-rows: auto !important;
-                gap: 0.75rem !important;
-                margin-bottom: 1.5rem !important;
+            /* Force 2 Columns for Statistics Strip on Mobile */
+            .stats-strip {
+                grid-template-columns: repeat(2, 1fr);
             }
 
-            .stat-card {
-                padding: 1rem 0.75rem !important;
-                border-radius: 0.75rem !important;
-                text-align: center !important;
+            .stats-strip-cell {
+                border-bottom: 1px solid #e4e7e9;
             }
 
-            .stat-card h3 {
-                font-size: 0.7rem !important;
-                margin-bottom: 0.4rem !important;
+            .stats-strip-cell:nth-child(2n) {
+                border-right: none;
             }
 
-            .stat-card .value {
-                font-size: 1.75rem !important;
-                margin-bottom: 0.25rem !important;
+            .stats-strip-cell:nth-last-child(-n+2) {
+                border-bottom: none;
             }
 
-            .stat-card .label {
-                font-size: 0.65rem !important;
+            .stats-strip-value {
+                font-size: 1.5rem;
             }
 
             /* Chart adjustments */
             .chart-container {
-                height: 250px !important;
+                height: 240px !important;
             }
 
             .chart-section {
                 padding: 1rem !important;
-            }
-
-            .chart-section h2 {
-                font-size: 1rem !important;
-                margin-bottom: 1rem !important;
             }
 
             .chart-grid {
@@ -561,21 +651,15 @@ try {
             }
 
             .tabs {
-                gap: 0.5rem !important;
+                gap: 0.25rem !important;
+                overflow-x: auto;
+                flex-wrap: nowrap;
             }
 
             .tab {
                 padding: 0.5rem 0.75rem !important;
-                font-size: 0.75rem !important;
-            }
-
-            .info-box {
-                padding: 0.75rem 1rem !important;
-                font-size: 0.8rem !important;
-            }
-
-            .info-box h4 {
-                font-size: 0.85rem !important;
+                font-size: 0.8125rem !important;
+                white-space: nowrap;
             }
         }
     </style>
@@ -594,8 +678,8 @@ try {
                         <span></span>
                     </button>
                     <div class="header-title">
-                        <h1>Statistik & Grafik Siswa</h1>
-                        <p>Data Komprehensif Siswa</p>
+                        <h1 style="font-size: 1.375rem; font-weight: 600; letter-spacing: -0.02em;">Rekap &amp; Analitik Siswa</h1>
+                        <p style="font-size: 0.8125rem; color: #595d60;">Demografi, capaian akademik, kehadiran, bimbingan, dan mutasi siswa.</p>
                     </div>
                 </div>
                 <div class="header-actions">
@@ -605,108 +689,157 @@ try {
                 </div>
             </header>
 
-            <div class="info-box">
-                <h4><i class="bi bi-info-circle"></i> Tentang Halaman Statistik</h4>
-                <p>Halaman ini menampilkan data komprehensif siswa yang mencakup <strong>Data Demografi</strong>,
-                    <strong>Data Akademik</strong>, <strong>Data Non-Akademik</strong>, <strong>Data Perkembangan &
-                        Bimbingan</strong>, dan <strong>Data Alumni/Kelulusan</strong>. Data divisualisasikan dalam
-                    bentuk grafik untuk memudahkan analisis dan pengambilan keputusan.
-                </p>
-            </div>
-
-            <!-- Summary Cards -->
-            <div class="stats-grid">
-                <div class="stat-card">
-                    <h3>Total Siswa</h3>
-                    <div class="value"><?= $totalSiswa ?></div>
-                    <div class="label">Siswa Aktif</div>
+            <!-- Summary Strip (Single divided container, zero icon boxes) -->
+            <div class="stats-strip" role="region" aria-label="Ringkasan data siswa">
+                <div class="stats-strip-cell">
+                    <div class="stats-strip-label">Total siswa aktif</div>
+                    <div class="stats-strip-value"><?= number_format((int)$totalSiswa, 0, ',', '.') ?></div>
+                    <div class="stats-strip-sub">Akun siswa terdaftar</div>
                 </div>
-                <div class="stat-card green">
-                    <h3>Total Kelas</h3>
-                    <div class="value"><?= count($dataPerKelas) ?></div>
-                    <div class="label">Rombongan Belajar</div>
+                <div class="stats-strip-cell">
+                    <div class="stats-strip-label">Rombongan belajar</div>
+                    <div class="stats-strip-value"><?= number_format(count($dataPerKelas), 0, ',', '.') ?></div>
+                    <div class="stats-strip-sub">Kelas dengan siswa</div>
                 </div>
-                <div class="stat-card orange">
-                    <h3>Prestasi</h3>
-                    <div class="value"><?= array_sum(array_column($dataPrestasi, 'jumlah')) ?></div>
-                    <div class="label">Total Prestasi</div>
+                <div class="stats-strip-cell">
+                    <div class="stats-strip-label">Total prestasi</div>
+                    <div class="stats-strip-value"><?= number_format((int)array_sum(array_column($dataPrestasi, 'jumlah')), 0, ',', '.') ?></div>
+                    <div class="stats-strip-sub">Catatan prestasi</div>
                 </div>
-                <div class="stat-card blue">
-                    <h3>Ekstrakurikuler</h3>
-                    <div class="value"><?= count($dataEkstra) ?></div>
-                    <div class="label">Program Aktif</div>
+                <div class="stats-strip-cell">
+                    <div class="stats-strip-label">Ekstrakurikuler</div>
+                    <div class="stats-strip-value"><?= number_format(count($dataEkstra), 0, ',', '.') ?></div>
+                    <div class="stats-strip-sub">Program aktif</div>
                 </div>
             </div>
 
             <!-- Tabs -->
-            <div class="tabs">
-                <button class="tab active" onclick="switchTab('demografi')">
-                    <i class="bi bi-people"></i> Demografi
-                </button>
-                <button class="tab" onclick="switchTab('akademik')">
-                    <i class="bi bi-book"></i> Akademik
-                </button>
-                <button class="tab" onclick="switchTab('nonakademik')">
-                    <i class="bi bi-trophy"></i> Non-Akademik
-                </button>
-                <button class="tab" onclick="switchTab('bimbingan')">
-                    <i class="bi bi-person-badge"></i> Bimbingan
-                </button>
-                <button class="tab" onclick="switchTab('alumni')">
-                    <i class="bi bi-mortarboard"></i> Alumni
-                </button>
+            <div class="tabs" role="tablist">
+                <button type="button" class="tab active" role="tab" onclick="switchTab('demografi', this)">Demografi</button>
+                <button type="button" class="tab" role="tab" onclick="switchTab('akademik', this)">Akademik</button>
+                <button type="button" class="tab" role="tab" onclick="switchTab('nonakademik', this)">Non-Akademik</button>
+                <button type="button" class="tab" role="tab" onclick="switchTab('bimbingan', this)">Bimbingan</button>
+                <button type="button" class="tab" role="tab" onclick="switchTab('alumni', this)">Mutasi &amp; Alumni</button>
             </div>
 
             <!-- Tab Content: Demografi -->
             <div id="tab-demografi" class="tab-content active">
                 <div class="chart-section">
-                    <h2><i class="bi bi-pie-chart"></i> Data Demografi Siswa</h2>
-                    <div class="chart-grid">
-                        <div>
-                            <h3 style="text-align: center; margin-bottom: 1rem;">Jumlah Siswa Per Kelas</h3>
-                            <div class="chart-container">
-                                <canvas id="chartPerKelas"></canvas>
-                            </div>
-                        </div>
-                        <div>
-                            <h3 style="text-align: center; margin-bottom: 1rem;">Distribusi Jenis Kelamin</h3>
-                            <div class="chart-container">
-                                <canvas id="chartGender"></canvas>
-                            </div>
-                        </div>
+                    <div class="chart-section-head">
+                        <h2>Demografi siswa</h2>
+                        <span class="chart-section-meta"><?= count($classLabels) ?> kelas · <?= number_format((int)$totalSiswa, 0, ',', '.') ?> siswa</span>
                     </div>
+                    <?php if (count($classLabels) > 0): ?>
+                        <div class="chart-grid">
+                            <div>
+                                <h3 class="chart-subhead">Jumlah siswa per kelas</h3>
+                                <div class="chart-container">
+                                    <canvas id="chartPerKelas"></canvas>
+                                </div>
+                            </div>
+                            <div>
+                                <h3 class="chart-subhead">Distribusi jenis kelamin</h3>
+                                <?php if (array_sum($dataGender) > 0): ?>
+                                    <div class="chart-container">
+                                        <canvas id="chartGender"></canvas>
+                                    </div>
+                                <?php else: ?>
+                                    <div class="empty-state-box">
+                                        <div>
+                                            <h4>Data jenis kelamin belum lengkap</h4>
+                                            <p>Lengkapi profil jenis kelamin siswa agar distribusi tampil akurat.</p>
+                                        </div>
+                                        <a href="users.php" class="btn btn-secondary btn-sm">Kelola Siswa</a>
+                                    </div>
+                                <?php endif; ?>
+                            </div>
+                        </div>
+                        <table class="stats-table">
+                            <thead>
+                                <tr>
+                                    <th>Kelas</th>
+                                    <th class="num">Laki-laki</th>
+                                    <th class="num">Perempuan</th>
+                                    <th class="num">Total siswa</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($classLabels as $idx => $clsName): ?>
+                                    <tr>
+                                        <td><?= htmlspecialchars($clsName) ?></td>
+                                        <td class="num"><?= $lakiLakiData[$idx] > 0 || $perempuanData[$idx] > 0 ? $lakiLakiData[$idx] : '-' ?></td>
+                                        <td class="num"><?= $lakiLakiData[$idx] > 0 || $perempuanData[$idx] > 0 ? $perempuanData[$idx] : '-' ?></td>
+                                        <td class="num" style="font-weight: 600; color: #131416;"><?= $perKelasTotals[$idx] ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    <?php else: ?>
+                        <div class="empty-state-box">
+                            <div>
+                                <h4>Belum ada data rombongan belajar</h4>
+                                <p>Tambahkan kelas dan akun siswa untuk melihat grafik demografi sekolah.</p>
+                            </div>
+                            <a href="users.php" class="btn btn-primary btn-sm">Tambah Siswa</a>
+                        </div>
+                    <?php endif; ?>
                 </div>
             </div>
 
             <!-- Tab Content: Akademik -->
             <div id="tab-akademik" class="tab-content">
                 <div class="chart-section">
-                    <h2><i class="bi bi-graph-up-arrow"></i> Data Akademik</h2>
+                    <div class="chart-section-head">
+                        <h2>Rata-rata nilai per mata pelajaran</h2>
+                        <span class="chart-section-meta">Skala 0–100</span>
+                    </div>
                     <?php if (count($dataNilaiRata) > 0): ?>
-                        <div>
-                            <h3 style="text-align: center; margin-bottom: 1rem;">Nilai Rata-rata Per Mata Pelajaran</h3>
-                            <div class="chart-container">
-                                <canvas id="chartNilaiRata"></canvas>
-                            </div>
+                        <div class="chart-container">
+                            <canvas id="chartNilaiRata"></canvas>
                         </div>
+                        <table class="stats-table">
+                            <thead>
+                                <tr>
+                                    <th>Mata pelajaran</th>
+                                    <th class="num">Rata-rata nilai</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($dataNilaiRata as $nr): ?>
+                                    <tr>
+                                        <td><?= htmlspecialchars($nr['subject']) ?></td>
+                                        <td class="num" style="font-weight: 500;"><?= number_format((float)$nr['rata_rata'], 1, ',', '.') ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
                     <?php else: ?>
-                        <div class="info-box">
-                            <h4>Data Belum Tersedia</h4>
-                            <p>Data nilai akademik belum tersedia. Silakan tambahkan data nilai siswa terlebih dahulu.</p>
+                        <div class="empty-state-box">
+                            <div>
+                                <h4>Data nilai akademik belum tersedia</h4>
+                                <p>Input nilai siswa per kelas terlebih dahulu untuk menampilkan rata-rata mapel.</p>
+                            </div>
+                            <a href="admin_nilai_perkelas.php" class="btn btn-secondary btn-sm">Buka Nilai Per Kelas</a>
                         </div>
                     <?php endif; ?>
                 </div>
 
                 <div class="chart-section">
-                    <h2><i class="bi bi-award"></i> Prestasi Akademik</h2>
+                    <div class="chart-section-head">
+                        <h2>Prestasi siswa</h2>
+                        <span class="chart-section-meta"><?= (int)array_sum(array_column($dataPrestasi, 'jumlah')) ?> catatan</span>
+                    </div>
                     <?php if (count($dataPrestasi) > 0): ?>
                         <div class="chart-container">
                             <canvas id="chartPrestasi"></canvas>
                         </div>
                     <?php else: ?>
-                        <div class="info-box">
-                            <h4>Data Belum Tersedia</h4>
-                            <p>Data prestasi akademik belum tersedia.</p>
+                        <div class="empty-state-box">
+                            <div>
+                                <h4>Belum ada catatan prestasi</h4>
+                                <p>Data prestasi akademik maupun non-akademik akan tampil setelah diinput.</p>
+                            </div>
+                            <a href="admin_administrasi_managedata.php?type=prestasi_siswa" class="btn btn-secondary btn-sm">Kelola Prestasi</a>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -715,36 +848,77 @@ try {
             <!-- Tab Content: Non-Akademik -->
             <div id="tab-nonakademik" class="tab-content">
                 <div class="chart-section">
-                    <h2><i class="bi bi-calendar-check"></i> Data Kehadiran</h2>
-                    <div class="chart-container">
-                        <canvas id="chartKehadiran"></canvas>
+                    <div class="chart-section-head">
+                        <h2>Rekap kehadiran siswa</h2>
+                        <?php $totalKehadiran = (int)array_sum(array_column($dataKehadiran, 'jumlah')); ?>
+                        <span class="chart-section-meta"><?= number_format($totalKehadiran, 0, ',', '.') ?> entri presensi</span>
                     </div>
-                </div>
-
-                <div class="chart-section">
-                    <h2><i class="bi bi-star"></i> Ekstrakurikuler</h2>
-                    <?php if (count($dataEkstra) > 0): ?>
+                    <?php if ($totalKehadiran > 0): ?>
                         <div class="chart-container">
-                            <canvas id="chartEkstra"></canvas>
+                            <canvas id="chartKehadiran"></canvas>
                         </div>
+                        <table class="stats-table">
+                            <thead>
+                                <tr>
+                                    <th>Status</th>
+                                    <th class="num">Jumlah</th>
+                                    <th class="num">Persentase</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($dataKehadiran as $kh): ?>
+                                    <tr>
+                                        <td><?= htmlspecialchars($kh['status']) ?></td>
+                                        <td class="num"><?= number_format((int)$kh['jumlah'], 0, ',', '.') ?></td>
+                                        <td class="num"><?= $totalKehadiran > 0 ? number_format(((int)$kh['jumlah'] / $totalKehadiran) * 100, 1, ',', '.') . '%' : '-' ?></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
                     <?php else: ?>
-                        <div class="info-box">
-                            <h4>Data Belum Tersedia</h4>
-                            <p>Data ekstrakurikuler belum tersedia.</p>
+                        <div class="empty-state-box">
+                            <div>
+                                <h4>Belum ada data kehadiran siswa</h4>
+                                <p>Presensi yang diisi wali kelas akan dirangkum otomatis di sini.</p>
+                            </div>
                         </div>
                     <?php endif; ?>
                 </div>
 
                 <div class="chart-section">
-                    <h2><i class="bi bi-exclamation-triangle"></i> Pelanggaran Siswa</h2>
+                    <div class="chart-section-head">
+                        <h2>Ekstrakurikuler</h2>
+                        <span class="chart-section-meta"><?= count($dataEkstra) ?> program</span>
+                    </div>
+                    <?php if (count($dataEkstra) > 0): ?>
+                        <div class="chart-container">
+                            <canvas id="chartEkstra"></canvas>
+                        </div>
+                    <?php else: ?>
+                        <div class="empty-state-box">
+                            <div>
+                                <h4>Data ekstrakurikuler belum tersedia</h4>
+                                <p>Catat keikutsertaan ekstrakurikuler siswa melalui menu Administrasi Kelas.</p>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <div class="chart-section">
+                    <div class="chart-section-head">
+                        <h2>Pelanggaran siswa</h2>
+                        <span class="chart-section-meta"><?= (int)array_sum(array_column($dataPelanggaran, 'jumlah')) ?> catatan</span>
+                    </div>
                     <?php if (count($dataPelanggaran) > 0): ?>
                         <div class="chart-container">
                             <canvas id="chartPelanggaran"></canvas>
                         </div>
                     <?php else: ?>
-                        <div class="info-box">
-                            <h4>Data Belum Tersedia</h4>
-                            <p>Data pelanggaran belum tersedia.</p>
+                        <div class="empty-state-box">
+                            <div>
+                                <h4>Belum ada catatan pelanggaran</h4>
+                                <p>Catatan kedisiplinan siswa akan ditampilkan berdasarkan kategori di sini.</p>
+                            </div>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -753,28 +927,31 @@ try {
             <!-- Tab Content: Bimbingan -->
             <div id="tab-bimbingan" class="tab-content">
                 <div class="chart-section">
-                    <h2><i class="bi bi-clipboard-heart"></i> Data Perkembangan & Bimbingan</h2>
+                    <div class="chart-section-head">
+                        <h2>Perkembangan &amp; bimbingan konseling</h2>
+                    </div>
 
                     <?php if (count($dataBkType) > 0 || count($dataBkTrend) > 0): ?>
                         <div class="chart-grid">
                             <div>
-                                <h3 style="text-align: center; margin-bottom: 1rem;">Jenis Masalah Konsultasi</h3>
+                                <h3 class="chart-subhead">Jenis masalah konsultasi</h3>
                                 <div class="chart-container">
                                     <canvas id="chartBkType"></canvas>
                                 </div>
                             </div>
                             <div>
-                                <h3 style="text-align: center; margin-bottom: 1rem;">Tren Konsultasi Bulanan</h3>
+                                <h3 class="chart-subhead">Tren konsultasi bulanan</h3>
                                 <div class="chart-container">
                                     <canvas id="chartBkTrend"></canvas>
                                 </div>
                             </div>
                         </div>
                     <?php else: ?>
-                        <div class="info-box">
-                            <h4>Data Belum Tersedia</h4>
-                            <p>Data bimbingan konseling belum tersedia. Silakan input data melalui menu Administrasi Kelas.
-                            </p>
+                        <div class="empty-state-box">
+                            <div>
+                                <h4>Data bimbingan konseling belum tersedia</h4>
+                                <p>Input catatan konseling siswa melalui menu Administrasi Kelas.</p>
+                            </div>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -783,15 +960,21 @@ try {
             <!-- Tab Content: Alumni -->
             <div id="tab-alumni" class="tab-content">
                 <div class="chart-section">
-                    <h2><i class="bi bi-mortarboard-fill"></i> Data Alumni & Kelulusan</h2>
+                    <div class="chart-section-head">
+                        <h2>Mutasi &amp; kelulusan siswa</h2>
+                        <span class="chart-section-meta"><?= (int)array_sum(array_column($dataMutasi, 'jumlah')) ?> catatan</span>
+                    </div>
                     <?php if (count($dataMutasi) > 0): ?>
                         <div class="chart-container">
                             <canvas id="chartMutasi"></canvas>
                         </div>
                     <?php else: ?>
-                        <div class="info-box">
-                            <h4>Data Belum Tersedia</h4>
-                            <p>Data kelulusan dan mutasi siswa belum tersedia.</p>
+                        <div class="empty-state-box">
+                            <div>
+                                <h4>Data mutasi dan kelulusan belum tersedia</h4>
+                                <p>Tambahkan catatan perpindahan masuk/keluar melalui Buku Mutasi Siswa.</p>
+                            </div>
+                            <a href="admin_administrasi_managedata.php?type=mutasi" class="btn btn-secondary btn-sm">Buka Buku Mutasi</a>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -801,36 +984,38 @@ try {
     </div>
 
     <script>
-        // Tab Switching
-        function switchTab(tabName) {
-            // Hide all tab content
+        function switchTab(tabName, clickedBtn) {
             document.querySelectorAll('.tab-content').forEach(content => {
                 content.classList.remove('active');
             });
-            // Remove active from all tabs
             document.querySelectorAll('.tab').forEach(tab => {
                 tab.classList.remove('active');
+                tab.setAttribute('aria-selected', 'false');
             });
-            // Show selected tab content
             const targetContent = document.getElementById('tab-' + tabName);
             if (targetContent) {
                 targetContent.classList.add('active');
             }
-            // Activate selected tab button
-            if (window.event && window.event.target) {
-                const btn = window.event.target.closest('.tab');
-                if (btn) btn.classList.add('active');
+            if (clickedBtn) {
+                clickedBtn.classList.add('active');
+                clickedBtn.setAttribute('aria-selected', 'true');
             } else {
                 document.querySelectorAll('.tab').forEach(tab => {
                     const onclickAttr = tab.getAttribute('onclick') || '';
                     if (onclickAttr.includes("'" + tabName + "'")) {
                         tab.classList.add('active');
+                        tab.setAttribute('aria-selected', 'true');
                     }
                 });
+            }
+            // Render or resize Chart.js instances inside the now-visible tab
+            if (typeof window.renderAdminStatistikTab === 'function') {
+                requestAnimationFrame(() => window.renderAdminStatistikTab(tabName));
             }
         }
         window.adminStatistikData = {
             perKelasLabels: <?= json_encode($classLabels) ?>,
+            perKelasTotals: <?= json_encode($perKelasTotals) ?>,
             lakiLakiData: <?= json_encode($lakiLakiData) ?>,
             perempuanData: <?= json_encode($perempuanData) ?>,
             genderLabels: <?= json_encode(array_keys($dataGender)) ?>,
@@ -854,7 +1039,7 @@ try {
         };
     </script>
     <script src="js/admin_sidebar.js"></script>
-    <script src="js/admin_statistik.js"></script>
+    <script src="js/admin_statistik.js?v=<?= @filemtime(__DIR__ . '/js/admin_statistik.js') ?: '2' ?>"></script>
 </body>
 
 </html>

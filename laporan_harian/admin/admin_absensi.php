@@ -324,7 +324,7 @@ $belum_absen = max(0, $total_guru - ($hadir_today + $terlambat_today + $izin_tod
     <!-- Reset Database Confirmation Modal Dialog -->
     <div id="confirmDialog"
         class="hidden fixed inset-0 bg-[#131416]/45 flex items-center justify-center p-4 z-50">
-        <div class="bg-white p-6 rounded-lg shadow-lg max-w-md w-full border border-[#e4e7e9] transform transition-all duration-200 scale-95 opacity-0" id="confirmDialogContainer">
+        <div class="bg-white p-6 rounded-lg shadow-lg max-w-md w-full border border-[#e4e7e9] transform transition-colors duration-200 scale-95 opacity-0" id="confirmDialogContainer">
             <h3 class="text-[17px] font-semibold text-[#131416] mb-2">Reset seluruh data absensi</h3>
             <p class="text-[#595d60] text-[13.5px] leading-relaxed mb-5">
                 Tindakan ini akan menghapus <strong>semua</strong> catatan kehadiran, pengajuan izin, serta seluruh foto bukti absen guru. Akun guru dan laporan harian tidak akan dihapus. Tindakan ini tidak dapat dibatalkan.
@@ -345,7 +345,7 @@ $belum_absen = max(0, $total_guru - ($hadir_today + $terlambat_today + $izin_tod
     <!-- Clear Uploads Confirmation Modal Dialog -->
     <div id="uploadsConfirmDialog"
         class="hidden fixed inset-0 bg-[#131416]/45 flex items-center justify-center p-4 z-50">
-        <div class="bg-white p-6 rounded-lg shadow-lg max-w-md w-full border border-[#e4e7e9] transform transition-all duration-200 scale-95 opacity-0" id="uploadsConfirmDialogContainer">
+        <div class="bg-white p-6 rounded-lg shadow-lg max-w-md w-full border border-[#e4e7e9] transform transition-colors duration-200 scale-95 opacity-0" id="uploadsConfirmDialogContainer">
             <h3 class="text-[17px] font-semibold text-[#131416] mb-2">Kosongkan berkas uploads</h3>
             <p class="text-[#595d60] text-[13.5px] leading-relaxed mb-5">
                 Apakah Anda yakin ingin menghapus seluruh berkas foto bukti absensi dan lampiran di folder uploads? Tindakan ini bersifat permanen.

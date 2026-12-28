@@ -6,7 +6,7 @@
  *        zero violet/indigo, sentence-case headers, tabular numerals.
  */
 
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap');
 
 :root {
     --primary: #1b6c80 !important;
@@ -29,10 +29,41 @@
     --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.12) !important;
 }
 
+/* Browser surfaces (craft-floor: selection, caret, focus, scrollbar) */
+::selection {
+    background: #e6f1f4;
+    color: #131416;
+}
+
+:focus-visible {
+    outline: 2px solid #1b6c80;
+    outline-offset: 2px;
+}
+
 body {
-    font-family: 'IBM Plex Sans', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+    font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif !important;
     background-color: #f5f7f6 !important;
     color: #131416 !important;
+    caret-color: #1b6c80;
+}
+
+/* Subtle custom scrollbars */
+::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #cdced1;
+    border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: #9aa0a6;
 }
 
 /* Framed-sheet main workspace */
@@ -47,6 +78,10 @@ body {
     margin: 8px 8px 8px 0;
     padding: 24px 28px 32px !important;
     min-height: calc(100vh - 16px);
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: hidden;
+    box-sizing: border-box;
 }
 
 @media (max-width: 768px) {
@@ -247,19 +282,33 @@ body {
     margin: 10px 6px;
 }
 
-/* Flat cards, KPIs, tables, and buttons across all admin pages */
+/* Flat cards, KPIs, tables, and buttons across all admin & guru pages */
 .card,
 .stat-card,
+.kpi-card,
+.chart-section,
+.table-card,
+.monitoring-table-card,
+.master-card,
 .dashboard-aside {
     background: #ffffff !important;
     border: 1px solid #e4e7e9 !important;
     box-shadow: none !important;
 }
 
+.info-box {
+    background: #f4f6f8 !important;
+    border: 1px solid #e4e7e9 !important;
+    border-left: 1px solid #e4e7e9 !important;
+    box-shadow: none !important;
+    color: #131416 !important;
+}
+
 /* Remove AI-slop tinted icon boxes on KPI cards */
 .stat-card .stat-icon,
 .stat-card .stat-icon-box,
-.kpi-card .kpi-icon {
+.kpi-card .kpi-icon,
+.kpi-card .kpi-icon-wrapper {
     display: none !important;
 }
 
@@ -271,10 +320,32 @@ button,
 }
 
 .badge-approved,
-.status-approved {
+.status-approved,
+.chip-status-approved {
     background: #dcfae5 !important;
     color: #04250e !important;
-    border-color: #bbf7d0 !important;
+    border-color: #a7f3d0 !important;
+}
+
+.badge-pending,
+.chip-status-pending {
+    background: #fffbeb !important;
+    color: #92400e !important;
+    border-color: #fde68a !important;
+}
+
+.badge-rejected,
+.chip-status-rejected {
+    background: #ffedea !important;
+    color: #831c1e !important;
+    border-color: #fecaca !important;
+}
+
+.badge-revision,
+.chip-status-revision {
+    background: #e6f1f4 !important;
+    color: #134e5c !important;
+    border-color: #b8d8e0 !important;
 }
 
 .btn-delete,
@@ -286,21 +357,31 @@ button,
 }
 
 .stat-value,
+.kpi-number,
 .eco-num,
 td.num,
 th.num {
     font-variant-numeric: tabular-nums;
 }
 
+/* Data-grid-craft: sentence-case sticky table headers */
 .table-container table th,
+.table-responsive table th,
 table thead th {
     text-transform: none !important;
     letter-spacing: 0 !important;
     font-size: 12px !important;
     font-weight: 500 !important;
     color: #595d60 !important;
-    background: transparent !important;
+    background: #ffffff !important;
     border-bottom: 1px solid #e4e7e9 !important;
+}
+
+.table-responsive table thead th,
+.table-container table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
 }
 
 table tbody td {
@@ -311,21 +392,30 @@ table tbody tr:hover td {
     background: #f4f6f8 !important;
 }
 
-/* Unify primary & chip buttons (no purple/indigo/rainbow fills) */
+/* Consistent overlays/modals keep subtle elevation */
+.modal-content,
+.modal-box {
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14) !important;
+}
+
+/* Unify primary & chip buttons (Eduvay Teal — no harsh black or rainbow fills) */
 .btn-primary,
+.btn-action-primary,
 .chip-btn-blue,
 .chip-btn-primary {
-    background: #131416 !important;
-    border-color: #131416 !important;
+    background: #1b6c80 !important;
+    border-color: #1b6c80 !important;
     color: #ffffff !important;
     box-shadow: none !important;
+    white-space: nowrap;
 }
 
 .btn-primary:hover,
+.btn-action-primary:hover,
 .chip-btn-blue:hover,
 .chip-btn-primary:hover {
-    background: #292c30 !important;
-    border-color: #292c30 !important;
+    background: #145363 !important;
+    border-color: #145363 !important;
     transform: none !important;
 }
 
@@ -359,4 +449,29 @@ table tbody tr:hover td {
 .sidebar-collapsed .sidebar-profile,
 .sidebar-collapsed .nav-link {
     justify-content: center;
+}
+
+/* Global print reset — prevent #f5f7f6 workspace background & mobile backdrop from bleeding onto paper */
+@media print {
+    html,
+    body,
+    .dashboard-layout,
+    .main-content {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        box-shadow: none !important;
+        min-height: 0 !important;
+    }
+
+    .dashboard-layout::before,
+    .dashboard-layout::after {
+        display: none !important;
+        content: none !important;
+        opacity: 0 !important;
+        background: transparent !important;
+    }
 }

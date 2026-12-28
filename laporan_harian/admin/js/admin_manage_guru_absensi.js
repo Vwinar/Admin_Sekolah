@@ -19,7 +19,7 @@ function showCustomConfirm(title, message, iconClass, iconBgClass, yesBtnBgClass
     if (msgEl) msgEl.textContent = message;
     if (iconEl) iconEl.className = iconClass;
     if (iconBgEl) iconBgEl.className = `w-12 h-12 rounded-full flex items-center justify-center ` + iconBgClass;
-    if (yesBtn) yesBtn.className = `flex-1 text-white font-semibold py-2 rounded-xl text-xs transition-all shadow-sm ` + yesBtnBgClass;
+    if (yesBtn) yesBtn.className = `flex-1 text-white font-semibold py-2 rounded-xl text-xs transition-colors  ` + yesBtnBgClass;
 
     confirmCallback = callback;
 

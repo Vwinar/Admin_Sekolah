@@ -318,7 +318,7 @@ if (isset($_GET['edit'])) {
     </script>
     <div class="min-h-screen flex flex-col md:flex-row" id="app-layout">
         <!-- Sidebar Navigation (Framed Sheet) -->
-        <div id="sidebar-container" class="bg-[#f5f7f6] text-[#131416] w-full md:w-[232px] p-4 md:min-h-screen z-20 flex flex-col justify-between flex-shrink-0 transition-all duration-200">
+        <div id="sidebar-container" class="bg-[#f5f7f6] text-[#131416] w-full md:w-[232px] p-4 md:min-h-screen z-20 flex flex-col justify-between flex-shrink-0 transition-colors duration-200">
             <div>
                 <!-- Brand Title -->
                 <div class="flex items-center justify-between md:justify-start md:space-x-2.5 mb-4 pb-3.5 border-b border-[#e4e7e9]">
@@ -409,14 +409,14 @@ if (isset($_GET['edit'])) {
 
             <!-- Notifications Toast -->
             <?php if ($error): ?>
-                <div class="toast mb-6 p-3.5 bg-rose-50 border-l-4 border-rose-500 text-rose-700 rounded-xl flex items-center gap-3 text-xs font-semibold shadow-sm transition-opacity duration-300">
+                <div class="toast mb-6 p-3.5 bg-rose-50 border border-rose-200 text-rose-700 rounded-xl flex items-center gap-3 text-xs font-semibold  transition-opacity duration-300">
                     <i class="fas fa-exclamation-circle text-rose-500 text-sm"></i>
                     <p><?= htmlspecialchars($error) ?></p>
                 </div>
             <?php endif; ?>
 
             <?php if ($success): ?>
-                <div class="toast mb-6 p-3.5 bg-emerald-50 border-l-4 border-emerald-500 text-emerald-800 rounded-xl flex items-center gap-3 text-xs font-semibold shadow-sm transition-opacity duration-300">
+                <div class="toast mb-6 p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl flex items-center gap-3 text-xs font-semibold  transition-opacity duration-300">
                     <i class="fas fa-check-circle text-emerald-500 text-sm"></i>
                     <p><?= htmlspecialchars($success) ?></p>
                 </div>
@@ -435,7 +435,7 @@ if (isset($_GET['edit'])) {
                         <?php foreach ($pending_faces as $pending): ?>
                             <div class="bg-white rounded-xl p-4 border border-slate-200/60 flex flex-col items-center justify-between gap-4 group">
                                 <div class="flex items-center gap-3.5 w-full">
-                                    <div class="w-14 h-14 rounded-full overflow-hidden bg-slate-100 border border-slate-200/50 flex-shrink-0 flex items-center justify-center relative shadow-sm">
+                                    <div class="w-14 h-14 rounded-full overflow-hidden bg-slate-100 border border-slate-200/50 flex-shrink-0 flex items-center justify-center relative ">
                                         <?php
                                         $pPhoto = $pending['pending_face_photo'] ?? '';
                                         $pExists = !empty($pPhoto) && file_exists(__DIR__ . '/../uploads/face_references/' . $pPhoto);
@@ -470,12 +470,12 @@ if (isset($_GET['edit'])) {
                                 </div>
                                 <div class="flex items-center gap-2 w-full pt-1.5 border-t border-slate-100">
                                     <button type="button" 
-                                       class="flex-1 inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-1.5 px-3 rounded-lg shadow-sm transition-all text-[10px]"
+                                       class="flex-1 inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-1.5 px-3 rounded-lg  transition-colors text-[10px]"
                                        onclick="confirmApproveFace(<?= $pending['id'] ?>, '<?= htmlspecialchars(addslashes($pending['full_name'])) ?>')">
                                         <i class="fas fa-check mr-1.5"></i> Setujui
                                     </button>
                                     <button type="button" 
-                                       class="flex-1 inline-flex items-center justify-center bg-rose-600 hover:bg-rose-700 text-white font-semibold py-1.5 px-3 rounded-lg shadow-sm transition-all text-[10px]"
+                                       class="flex-1 inline-flex items-center justify-center bg-rose-600 hover:bg-rose-700 text-white font-semibold py-1.5 px-3 rounded-lg  transition-colors text-[10px]"
                                        onclick="confirmRejectFace(<?= $pending['id'] ?>, '<?= htmlspecialchars(addslashes($pending['full_name'])) ?>')">
                                         <i class="fas fa-times mr-1.5"></i> Tolak
                                     </button>
@@ -498,46 +498,46 @@ if (isset($_GET['edit'])) {
                     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
                         <!-- Full Name -->
                         <div>
-                            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="full_name">Nama Lengkap</label>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5 " for="full_name">Nama Lengkap</label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                     <i class="fas fa-user text-xs"></i>
                                 </span>
                                 <input type="text" id="full_name" name="full_name"
                                     value="<?= htmlspecialchars($edit_user['full_name'] ?? '') ?>" placeholder="Nama lengkap & gelar"
-                                    class="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all bg-white/70" required />
+                                    class="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors bg-white/70" required />
                             </div>
                         </div>
 
                         <!-- Username -->
                         <div>
-                            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="username">Username</label>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5 " for="username">Username</label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                     <i class="fas fa-at text-xs"></i>
                                 </span>
                                 <input type="text" id="username" name="username"
                                     value="<?= htmlspecialchars($edit_user['username'] ?? '') ?>" placeholder="Username login"
-                                    class="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all bg-white/70" required />
+                                    class="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors bg-white/70" required />
                             </div>
                         </div>
 
                         <!-- NIP -->
                         <div>
-                            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="nip">NIP</label>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5 " for="nip">NIP</label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                     <i class="fas fa-id-card text-xs"></i>
                                 </span>
                                 <input type="text" id="nip" name="nip"
                                     value="<?= htmlspecialchars($edit_user['nip'] ?? '') ?>" placeholder="Nomor Induk Pegawai"
-                                    class="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all bg-white/70" required />
+                                    class="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors bg-white/70" required />
                             </div>
                         </div>
 
                         <!-- Role select -->
                         <div>
-                            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="role">Hak Akses (Role)</label>
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5 " for="role">Hak Akses (Role)</label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                     <i class="fas fa-user-tag text-xs"></i>
@@ -556,7 +556,7 @@ if (isset($_GET['edit'])) {
 
                         <!-- Password -->
                         <div>
-                            <label class="block text-xs font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="password">
+                            <label class="block text-xs font-bold text-slate-500 mb-1.5 " for="password">
                                 Kata Sandi (Password)
                                 <?php if ($edit_user): ?>
                                     <span class="text-slate-400 font-normal lowercase">(kosongkan jika tetap)</span>
@@ -567,13 +567,13 @@ if (isset($_GET['edit'])) {
                                     <i class="fas fa-lock text-xs"></i>
                                 </span>
                                 <input type="password" id="password" name="password" placeholder="Password akun"
-                                    class="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all bg-white/70" <?= $edit_user ? '' : 'required' ?> />
+                                    class="w-full pl-9 pr-3.5 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-colors bg-white/70" <?= $edit_user ? '' : 'required' ?> />
                             </div>
                         </div>
                     </div>
 
                     <div class="flex items-center gap-3 pt-3 border-t border-slate-100/50 mt-4">
-                        <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white py-2 px-5 rounded-xl font-semibold text-xs shadow-sm transition-all">
+                        <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white py-2 px-5 rounded-xl font-semibold text-xs  transition-colors">
                             <i class="fas fa-save mr-1.5"></i> <?= $edit_user ? 'Simpan Perubahan' : 'Daftarkan User' ?>
                         </button>
                         <?php if ($edit_user): ?>
@@ -598,7 +598,7 @@ if (isset($_GET['edit'])) {
                             <input type="text" id="teacher-search" placeholder="Cari Nama atau NIP..."
                                 class="w-full sm:w-56 pl-8 pr-3.5 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 bg-white/70">
                         </div>
-                        <div class="text-[10px] text-slate-400 font-bold whitespace-nowrap bg-slate-100 py-1.5 px-3 rounded-xl border border-slate-200/30">
+                        <div class="text-xs text-slate-500 font-medium whitespace-nowrap bg-slate-100 py-1.5 px-3 rounded-xl border border-slate-200/30">
                             Total: <span id="active-count" class="text-slate-700"><?= count($users) ?></span> / <?= count($users) ?> Guru
                         </div>
                     </div>
@@ -608,7 +608,7 @@ if (isset($_GET['edit'])) {
                     <div class="overflow-x-auto rounded-xl border border-slate-200/50">
                         <table class="w-full border-collapse text-left" id="teacher-table">
                             <thead>
-                                <tr class="bg-slate-50 text-[10px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-200/60">
+                                <tr class="bg-slate-50 text-[10px] font-bold text-slate-400  border-b border-slate-200/60">
                                     <th class="p-3 text-center">No</th>
                                     <th class="p-3">Nama Lengkap</th>
                                     <th class="p-3">Username</th>
@@ -626,7 +626,7 @@ if (isset($_GET['edit'])) {
                                         <td class="p-3 text-slate-500 font-mono"><?= htmlspecialchars($user['username']) ?></td>
                                         <td class="p-3 text-slate-500 font-medium search-nip"><?= htmlspecialchars($user['nip'] ?? '-') ?></td>
                                         <td class="p-3">
-                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold <?= $user['role'] === 'admin' ? 'bg-purple-50 text-purple-700 border border-purple-100' : 'bg-blue-50 text-blue-700 border border-blue-100' ?>">
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[9px] font-bold <?= $user['role'] === 'admin' ? 'bg-[#e6f1f4] text-[#134e5c] border border-[#b8d8e0]' : 'bg-blue-50 text-blue-700 border border-blue-100' ?>">
                                                 <?= htmlspecialchars(strtoupper($user['role'])) ?>
                                             </span>
                                         </td>
@@ -656,7 +656,7 @@ if (isset($_GET['edit'])) {
                                                     ?>
                                                     <?php if ($isRegistered): ?>
                                                         <?php if ($uPhotoExists): ?>
-                                                            <div class="w-7 h-7 rounded-full overflow-hidden border border-emerald-300 shadow-sm flex-shrink-0">
+                                                            <div class="w-7 h-7 rounded-full overflow-hidden border border-emerald-300  flex-shrink-0">
                                                                 <img src="../uploads/face_references/<?= htmlspecialchars($uPhoto) ?>" class="w-full h-full object-cover">
                                                             </div>
                                                         <?php else: ?>
@@ -686,11 +686,11 @@ if (isset($_GET['edit'])) {
                                                 <?php if (!empty($user['face_descriptor']) || !empty($user['pending_face_descriptor'])): ?>
                                                     <button type="button"
                                                         onclick="confirmResetFace(<?= $user['id'] ?>, '<?= htmlspecialchars(addslashes($user['full_name'])) ?>')"
-                                                        class="inline-flex items-center bg-amber-50 hover:bg-amber-100 text-amber-700 py-1 px-2.5 rounded-lg border border-amber-200 text-[10px] font-semibold transition-all shadow-sm">
+                                                        class="inline-flex items-center bg-amber-50 hover:bg-amber-100 text-amber-700 py-1 px-2.5 rounded-lg border border-amber-200 text-[10px] font-semibold transition-colors ">
                                                         <i class="fas fa-undo mr-1"></i> Reset Wajah
                                                     </button>
                                                 <?php endif; ?>
-                                                <button type="button" class="inline-flex items-center bg-rose-50 hover:bg-rose-100 text-rose-600 py-1 px-2.5 rounded-lg border border-rose-100 text-[10px] font-semibold transition-all shadow-sm"
+                                                <button type="button" class="inline-flex items-center bg-rose-50 hover:bg-rose-100 text-rose-600 py-1 px-2.5 rounded-lg border border-rose-100 text-[10px] font-semibold transition-colors "
                                                     onclick="showDeleteConfirmation(<?= $user['id'] ?>, '<?= htmlspecialchars(addslashes($user['full_name'])) ?>')">
                                                     <i class="fas fa-trash-alt mr-1"></i> Hapus
                                                 </button>
@@ -713,19 +713,19 @@ if (isset($_GET['edit'])) {
 
     <!-- Reusable Custom Confirmation Modal -->
     <div id="customConfirmModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 hidden p-4">
-        <div class="bg-white rounded-2xl p-6 max-w-sm w-full border border-slate-200 transform scale-95 transition-all duration-200" id="confirmModalContent">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full border border-slate-200 transform scale-95 transition-colors duration-200" id="confirmModalContent">
             <div class="mb-4 flex justify-center">
-                <div id="confirmIconBg" class="w-12 h-12 rounded-full flex items-center justify-center bg-indigo-50 text-indigo-600 border">
+                <div id="confirmIconBg" class="w-12 h-12 rounded-full flex items-center justify-center bg-[#e6f1f4] text-[#1b6c80] border">
                     <i id="confirmIcon" class="fas fa-question-circle text-xl"></i>
                 </div>
             </div>
             <h3 id="confirmTitle" class="text-lg font-bold font-display text-slate-800 text-center mb-1.5">Konfirmasi</h3>
             <p id="confirmMessage" class="text-xs text-slate-500 text-center leading-relaxed mb-6">Apakah Anda yakin ingin melakukan tindakan ini?</p>
             <div class="flex items-center gap-2.5">
-                <button id="confirmCancelBtn" class="flex-1 border border-slate-200 hover:bg-slate-50 text-slate-600 font-semibold py-2 rounded-xl text-xs transition-all">
+                <button id="confirmCancelBtn" class="flex-1 border border-slate-200 hover:bg-slate-50 text-slate-600 font-semibold py-2 rounded-xl text-xs transition-colors">
                     Batal
                 </button>
-                <button id="confirmYesBtn" class="flex-1 text-white font-semibold py-2 rounded-xl text-xs transition-all shadow-sm">
+                <button id="confirmYesBtn" class="flex-1 text-white font-semibold py-2 rounded-xl text-xs transition-colors ">
                     Ya, Lanjutkan
                 </button>
             </div>

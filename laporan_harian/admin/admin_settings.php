@@ -416,7 +416,7 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
                     <h3>Mata Pelajaran</h3>
                     <form method="POST" style="display: flex; gap: 0.5rem; margin: 1rem 0;">
                         <input type="text" name="subject_name" class="form-control" placeholder="Nama Mapel" required>
-                        <button type="submit" name="add_subject" class="btn btn-primary" title="Tambah Mata Pelajaran">➕
+                        <button type="submit" name="add_subject" class="btn btn-primary" title="Tambah Mata Pelajaran"><i class="fas fa-plus" aria-hidden="true"></i>
                             <span class="btn-text">Tambah</span></button>
                     </form>
                     <ul style="list-style: none;">
@@ -428,7 +428,7 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
                                     <input type="hidden" name="subject_id" value="<?= $s['id'] ?>">
                                     <button type="submit" name="delete_subject"
                                         style="background: none; border: none; color: var(--danger); cursor: pointer;"
-                                        title="Hapus">🗑️ <span class="delete-text">Hapus</span></button>
+                                        title="Hapus"><i class="fas fa-trash" aria-hidden="true"></i> <span class="delete-text">Hapus</span></button>
                                 </form>
                             </li>
                         <?php endforeach; ?>
@@ -440,7 +440,7 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
                     <h3>Kelas</h3>
                     <form method="POST" style="display: flex; gap: 0.5rem; margin: 1rem 0;">
                         <input type="text" name="class_name" class="form-control" placeholder="Nama Kelas" required>
-                        <button type="submit" name="add_class" class="btn btn-primary" title="Tambah Kelas">➕ <span
+                        <button type="submit" name="add_class" class="btn btn-primary" title="Tambah Kelas"><i class="fas fa-plus" aria-hidden="true"></i> <span
                                 class="btn-text">Tambah</span></button>
                     </form>
                     <ul style="list-style: none;">
@@ -452,7 +452,7 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
                                     <input type="hidden" name="class_id" value="<?= $c['id'] ?>">
                                     <button type="submit" name="delete_class"
                                         style="background: none; border: none; color: var(--danger); cursor: pointer;"
-                                        title="Hapus">🗑️ <span class="delete-text">Hapus</span></button>
+                                        title="Hapus"><i class="fas fa-trash" aria-hidden="true"></i> <span class="delete-text">Hapus</span></button>
                                 </form>
                             </li>
                         <?php endforeach; ?>

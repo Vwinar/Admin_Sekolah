@@ -59,9 +59,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $delete_summary_id = filter_var($_POST['summary_id'], FILTER_VALIDATE_INT);
         if ($delete_summary_id) {
             try {
-                $stmt = $pdo->prepare("DELETE FROM summaries WHERE id = ?");
-                $stmt->execute([$delete_summary_id]);
-                header("Location: view_student.php?id=" . $student_id . "&message=Summary+deleted+successfully");
+                $stmt = $pdo->prepare("DELETE FROM summaries WHERE id = ? AND user_id = ?");
+                $stmt->execute([$delete_summary_id, $student_id]);
+                header("Location: view_student.php?id=" . $student_id . "&message=" . urlencode("Rangkuman berhasil dihapus."));
                 exit();
             } catch (Exception $e) {
                 $error_message = "Gagal menghapus rangkuman.";
@@ -111,130 +111,171 @@ require_once 'include_header.php';
 
 <style>
     .card {
-        border: none;
-        border-radius: 12px;
-        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
-        transition: transform 0.3s ease, box-shadow 0.3s ease;
-        margin-bottom: 1.5rem;
-        background-color: white;
+        border: 1px solid #e4e7e9;
+        border-radius: 10px;
+        box-shadow: none;
+        transition: none;
+        margin-bottom: 1.25rem;
+        background-color: #ffffff;
     }
 
     .card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+        transform: none;
+        box-shadow: none;
     }
 
     .card-header {
-        background-color: white;
-        border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+        background-color: #ffffff;
+        border-bottom: 1px solid #eff1f2;
         font-weight: 600;
-        border-radius: 12px 12px 0 0 !important;
+        padding: 0.9rem 1.25rem;
+        border-radius: 10px 10px 0 0 !important;
     }
 
-
-    .stats-card {
-        text-align: center;
-        padding: 1.5rem;
-        border-radius: 12px;
-        position: relative;
+    .stats-strip {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        background: #ffffff;
+        border: 1px solid #e4e7e9;
+        border-radius: 10px;
+        margin-bottom: 1.25rem;
         overflow: hidden;
     }
 
-    .stats-card .icon {
-        font-size: 2rem;
-        margin-bottom: 1rem;
-        color: var(--primary-color);
+    .stats-strip-cell {
+        padding: 1rem 1.25rem;
+        border-right: 1px solid #e4e7e9;
+        text-align: left;
     }
 
-    .stats-card .count {
-        font-size: 2.5rem;
-        font-weight: 700;
-        margin-bottom: 0.5rem;
-        color: var(--primary-color);
+    .stats-strip-cell:last-child {
+        border-right: none;
     }
 
-    .stats-card .label {
-        font-size: 0.9rem;
-        color: #6c757d;
-        text-transform: uppercase;
-        letter-spacing: 1px;
+    .stats-strip-label {
+        font-size: 0.8125rem;
+        color: #595d60;
+        font-weight: 500;
+        margin-bottom: 0.25rem;
+    }
+
+    .stats-strip-value {
+        font-size: 1.75rem;
+        font-weight: 500;
+        color: #131416;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .profile-row {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        padding: 1.15rem 1.25rem;
+    }
+
+    .profile-image {
+        width: 56px;
+        height: 56px;
+        object-fit: cover;
+        border-radius: 50%;
+        border: 1px solid #e4e7e9;
+        flex-shrink: 0;
+    }
+
+    .profile-monogram {
+        width: 56px;
+        height: 56px;
+        border-radius: 50%;
+        background: #e6f1f4;
+        color: #134e5c;
+        border: 1px solid #b8d8e0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        font-size: 1.125rem;
+        flex-shrink: 0;
+    }
+
+    .profile-info h3 {
+        font-size: 1.125rem;
+        font-weight: 600;
+        color: #131416;
+        margin: 0 0 0.2rem 0;
+    }
+
+    .profile-meta {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-size: 0.8125rem;
+        color: #595d60;
+        flex-wrap: wrap;
+    }
+
+    .role-chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.15rem 0.55rem;
+        border-radius: 999px;
+        background: #e6f1f4;
+        color: #134e5c;
+        border: 1px solid #b8d8e0;
+        font-size: 0.75rem;
         font-weight: 500;
     }
 
-    /* Mobile specific adjustments */
-    @media (max-width: 768px) {
-        .stats-card {
-            padding: 0.5rem;
-            margin-bottom: 0;
-        }
-
-        .stats-card .icon {
-            font-size: 1.2rem;
-            margin-bottom: 0.25rem;
-        }
-
-        .stats-card .count {
-            font-size: 1.1rem !important;
-            margin-bottom: 0.1rem;
-        }
-
-        .stats-card .label {
-            font-size: 0.65rem;
-            letter-spacing: 0;
-            line-height: 1.1;
-        }
-
-        .profile-card-body {
-            display: flex !important;
-            flex-direction: row !important;
-            align-items: center !important;
-            text-align: left !important;
-            padding: 0.75rem !important;
-        }
-
-        .profile-image {
-            width: 60px !important;
-            height: 60px !important;
-            margin-bottom: 0 !important;
-            margin-right: 0.75rem !important;
-            border-width: 2px !important;
-        }
-
-        .profile-info {
-            flex: 1;
-            min-width: 0;
-            /* Ensures truncation works if needed */
-        }
-
-        .profile-info h3 {
-            font-size: 1rem;
-            /* Smaller name */
-            margin-bottom: 0.1rem;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .profile-badges {
-            justify-content: flex-start !important;
-            margin-bottom: 0.25rem !important;
-            transform: scale(0.9);
-            /* Slightly smaller badges */
-            transform-origin: left;
-        }
-
-        .profile-meta {
-            justify-content: flex-start !important;
-            font-size: 0.8rem;
-        }
+    .summary-preview {
+        cursor: pointer;
+        color: #131416;
+        font-size: 0.8125rem;
     }
 
-    /* Desktop defaults */
-    .profile-image {
-        width: 100px;
-        height: 100px;
-        object-fit: cover;
-        border-radius: 50%;
+    .summary-preview:hover {
+        color: #1b6c80;
+        text-decoration: underline;
+    }
+
+    .btn-delete-row {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        border-radius: 6px;
+        border: 1px solid #fecaca;
+        background: #ffedea;
+        color: #831c1e;
+        cursor: pointer;
+    }
+
+    .btn-delete-row:hover {
+        background: #fdd8d2;
+    }
+
+    @media (max-width: 576px) {
+        .stats-strip {
+            grid-template-columns: 1fr;
+        }
+        .stats-strip-cell {
+            border-right: none;
+            border-bottom: 1px solid #e4e7e9;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.75rem 1rem;
+        }
+        .stats-strip-cell:last-child {
+            border-bottom: none;
+        }
+        .stats-strip-label {
+            margin-bottom: 0;
+        }
+        .stats-strip-value {
+            font-size: 1.25rem;
+        }
     }
 </style>
 
@@ -245,7 +286,7 @@ require_once 'include_header.php';
     <?php if (isset($error_message)): ?>
         <div class="alert alert-danger alert-dismissible fade show" role="alert">
             <i class="fas fa-exclamation-circle me-2"></i>
-            <?php echo $error_message; ?>
+            <?php echo htmlspecialchars($error_message); ?>
             <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
         </div>
     <?php endif; ?>
@@ -260,135 +301,90 @@ require_once 'include_header.php';
     <?php endif; ?>
 
     <!-- Student Profile -->
-    <div class="card mb-4">
-        <div class="card-body text-center p-4 profile-card-body">
+    <div class="card">
+        <div class="profile-row">
             <?php
             $photoFilename = isset($student['photo']) ? trim($student['photo']) : '';
-            $photoPath = $photoFilename ? '../../laporan_harian/uploads/profile/' . $photoFilename : '';
-            $absolutePath = $photoFilename ? __DIR__ . '/../../laporan_harian/uploads/profile/' . $photoFilename : '';
-            if ($photoFilename && file_exists($absolutePath)) {
-                $imgSrc = $photoPath;
-            } else {
-                $imgSrc = 'https://ui-avatars.com/api/?name=' . urlencode($student['full_name']) . '&background=' . substr(md5($student['full_name']), 0, 6) . '&color=fff&size=256';
-            }
+            $photoPath = $photoFilename ? '../../laporan_harian/uploads/profile/' . basename($photoFilename) : '';
+            $absolutePath = $photoFilename ? __DIR__ . '/../../laporan_harian/uploads/profile/' . basename($photoFilename) : '';
+            $hasLocalPhoto = ($photoFilename && is_file($absolutePath));
+            $initials = strtoupper(substr(trim($student['full_name']), 0, 2));
             ?>
-            <img src="<?php echo $imgSrc; ?>" class="profile-image mb-3 border border-3 border-primary"
-                alt="<?php echo htmlspecialchars($student['full_name']); ?>">
+            <?php if ($hasLocalPhoto): ?>
+                <img src="<?php echo htmlspecialchars($photoPath); ?>" class="profile-image"
+                    alt="<?php echo htmlspecialchars($student['full_name']); ?>">
+            <?php else: ?>
+                <div class="profile-monogram" aria-hidden="true"><?php echo htmlspecialchars($initials); ?></div>
+            <?php endif; ?>
 
             <div class="profile-info">
-                <h3 class="mb-2 fw-bold"><?php echo htmlspecialchars($student['full_name']); ?></h3>
-                <div class="d-flex justify-content-center align-items-center mb-3 profile-badges">
-                    <span class="badge bg-primary rounded-pill">
-                        <i class="fas fa-user-graduate me-1"></i> Siswa
-                    </span>
-                </div>
-                <div class="d-flex justify-content-center gap-2 profile-meta">
-                    <span class="text-muted">
-                        <i class="fas fa-user-circle me-1"></i>
-                        <?php echo htmlspecialchars($student['username'] ?? ''); ?>
-                    </span>
+                <h3><?php echo htmlspecialchars($student['full_name']); ?></h3>
+                <div class="profile-meta">
+                    <span class="role-chip">Siswa</span>
+                    <?php if (!empty($student['class'])): ?>
+                        <span>· Kelas <?php echo htmlspecialchars($student['class']); ?></span>
+                    <?php endif; ?>
+                    <?php if (!empty($student['username'])): ?>
+                        <span>· @<?php echo htmlspecialchars($student['username']); ?></span>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Statistics -->
-    <div class="row mb-4 g-2">
-        <div class="col-4">
-            <div class="card stats-card h-100">
-                <div class="card-body p-0 p-md-3">
-                    <div class="icon">
-                        <i class="fas fa-book-open"></i>
-                    </div>
-                    <div class="count">
-                        <?php echo $stats['total_summaries']; ?>
-                    </div>
-                    <div class="label">
-                        Rangkuman
-                    </div>
-                </div>
-            </div>
+    <!-- Statistics Strip (Flat divided container, zero icon boxes & uppercase micro-labels) -->
+    <div class="stats-strip" role="region" aria-label="Statistik rangkuman siswa">
+        <div class="stats-strip-cell">
+            <div class="stats-strip-label">Total rangkuman</div>
+            <div class="stats-strip-value"><?php echo (int) $stats['total_summaries']; ?></div>
         </div>
-        <div class="col-4">
-            <div class="card stats-card h-100">
-                <div class="card-body p-0 p-md-3">
-                    <div class="icon">
-                        <i class="fas fa-book"></i>
-                    </div>
-                    <div class="count">
-                        <?php echo $stats['unique_subjects']; ?>
-                    </div>
-                    <div class="label">
-                        Mapel
-                    </div>
-                </div>
-            </div>
+        <div class="stats-strip-cell">
+            <div class="stats-strip-label">Mata pelajaran</div>
+            <div class="stats-strip-value"><?php echo (int) $stats['unique_subjects']; ?></div>
         </div>
-        <div class="col-4">
-            <div class="card stats-card h-100">
-                <div class="card-body p-0 p-md-3">
-                    <div class="icon">
-                        <i class="fas fa-clock"></i>
-                    </div>
-                    <div class="count">
-                        <?php
-                        // Only show date part on mobile to save space, maybe just day/month
-                        // Actually just using the smaller font size handled in CSS
-                        if ($stats['last_submission']) {
-                            // Logic to show simpler date on mobile could be nice but CSS font-size reduction is main key
-                            echo date('d/m', strtotime($stats['last_submission']));
-                        } else {
-                            echo '-';
-                        }
-                        ?>
-                    </div>
-                    <div class="label">
-                        Terakhir
-                    </div>
-                </div>
+        <div class="stats-strip-cell">
+            <div class="stats-strip-label">Terakhir mengirim</div>
+            <div class="stats-strip-value">
+                <?php echo $stats['last_submission'] ? date('d/m/Y', strtotime($stats['last_submission'])) : '-'; ?>
             </div>
         </div>
     </div>
 
     <!-- Summaries List -->
     <div class="card">
-        <div class="card-header bg-white d-flex justify-content-between align-items-center">
-            <h5 class="card-title mb-0 fw-bold">
-                <i class="fas fa-list-check me-2"></i> Daftar Rangkuman
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h5 class="card-title mb-0" style="font-size: 0.9375rem; font-weight: 600; color: #131416;">
+                Daftar rangkuman
             </h5>
-            <span class="badge bg-primary rounded-pill">
-                <?php echo count($summaries); ?> Entri
+            <span style="font-size: 0.8125rem; color: #595d60; font-variant-numeric: tabular-nums;">
+                <?php echo count($summaries); ?> entri
             </span>
         </div>
         <div class="card-body p-0">
             <?php if (empty($summaries)): ?>
                 <div class="text-center py-5">
-                    <i class="fas fa-book-open fa-3x text-muted mb-3"></i>
-                    <h5 class="text-muted">Belum ada rangkuman yang dibuat</h5>
-                    <p class="text-muted">Siswa ini belum membuat rangkuman apapun.</p>
+                    <h6 style="color: #131416; font-weight: 600;">Belum ada rangkuman</h6>
+                    <p style="color: #595d60; font-size: 0.8125rem; margin-bottom: 0;">Siswa ini belum membuat rangkuman literasi atau numerasi.</p>
                 </div>
             <?php else: ?>
                 <div class="table-responsive">
-                    <table class="table table-hover mb-0">
-                        <thead class="table-light">
+                    <table class="table table-hover mb-0" style="font-size: 0.8125rem;">
+                        <thead>
                             <tr>
                                 <th width="50">No</th>
-                                <th>Mata Pelajaran</th>
+                                <th>Mata pelajaran</th>
                                 <th>Materi</th>
-                                <th>Isi Rangkuman</th>
-                                <th>Tanggal Dibuat</th>
-                                <th width="120">Aksi</th>
+                                <th>Isi rangkuman</th>
+                                <th>Tanggal dibuat</th>
+                                <th width="72" class="text-center">Aksi</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($summaries as $index => $summary): ?>
                                 <tr>
-                                    <td class="fw-bold"><?php echo $index + 1; ?></td>
-                                    <td>
-                                        <span class="badge bg-light text-dark">
-                                            <i class="fas fa-book me-1"></i>
-                                            <?php echo htmlspecialchars($summary['subject_name']); ?>
-                                        </span>
+                                    <td style="font-variant-numeric: tabular-nums; color: #595d60;"><?php echo $index + 1; ?></td>
+                                    <td style="font-weight: 500; color: #131416; white-space: nowrap;">
+                                        <?php echo htmlspecialchars($summary['subject_name']); ?>
                                     </td>
                                     <td><?php echo htmlspecialchars($summary['materi'] ?? '-'); ?></td>
                                     <td>
@@ -398,59 +394,20 @@ require_once 'include_header.php';
                                             data-created-at="<?php echo date('d/m/Y H:i', strtotime($summary['created_at'])); ?>"
                                             data-updated-at="<?php echo date('d/m/Y H:i', strtotime($summary['updated_at'])); ?>"
                                             data-content="<?php echo htmlspecialchars($summary['content']); ?>">
-                                            <?php echo substr(strip_tags($summary['content']), 0, 100) . '...'; ?>
+                                            <?php echo htmlspecialchars(mb_strimwidth(strip_tags($summary['content']), 0, 100, '…', 'UTF-8')); ?>
                                         </div>
                                     </td>
-                                    <td>
-                                        <small class="text-muted" data-bs-toggle="tooltip" data-bs-placement="top"
-                                            title="<?php echo date('d M Y H:i', strtotime($summary['created_at'])); ?>">
-                                            <?php echo date('d/m/Y', strtotime($summary['created_at'])); ?>
-                                        </small>
+                                    <td style="font-variant-numeric: tabular-nums; color: #595d60; white-space: nowrap;">
+                                        <?php echo date('d/m/Y', strtotime($summary['created_at'])); ?>
                                     </td>
                                     <td class="text-center">
-                                        <button type="button" class="btn btn-sm btn-outline-danger action-btn"
-                                            data-bs-toggle="modal"
-                                            data-bs-target="#deleteSummaryModal<?php echo $summary['id']; ?>" title="Hapus">
-                                            <i class="fas fa-trash-alt"></i>
+                                        <button type="button" class="btn-delete-row js-delete-summary"
+                                            title="Hapus rangkuman"
+                                            aria-label="Hapus rangkuman"
+                                            data-summary-id="<?php echo (int) $summary['id']; ?>"
+                                            data-summary-label="<?php echo htmlspecialchars($summary['subject_name'] . ' — ' . ($summary['materi'] ?? '-')); ?>">
+                                            <i class="fas fa-trash-alt" aria-hidden="true"></i>
                                         </button>
-
-                                        <!-- Delete Confirmation Modal -->
-                                        <div class="modal fade" id="deleteSummaryModal<?php echo $summary['id']; ?>"
-                                            tabindex="-1">
-                                            <div class="modal-dialog">
-                                                <div class="modal-content">
-                                                    <div class="modal-header bg-danger text-white">
-                                                        <h5 class="modal-title">
-                                                            <i class="fas fa-exclamation-triangle me-2"></i> Konfirmasi Hapus
-                                                        </h5>
-                                                        <button type="button" class="btn-close btn-close-white"
-                                                            data-bs-dismiss="modal"></button>
-                                                    </div>
-                                                    <div class="modal-body">
-                                                        <p>Apakah Anda yakin ingin menghapus rangkuman ini?</p>
-                                                        <p class="fw-bold">
-                                                            <?php echo htmlspecialchars($summary['subject_name']); ?> -
-                                                            <?php echo htmlspecialchars($summary['materi'] ?? ''); ?>
-                                                        </p>
-                                                    </div>
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                                                            <i class="fas fa-times me-1"></i> Batal
-                                                        </button>
-                                                        <form method="POST" class="d-inline">
-                                                            <input type="hidden" name="action" value="delete_summary">
-                                                            <input type="hidden" name="summary_id"
-                                                                value="<?php echo $summary['id']; ?>">
-                                                            <input type="hidden" name="csrf_token"
-                                                                value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
-                                                            <button type="submit" class="btn btn-danger">
-                                                                <i class="fas fa-trash-alt me-1"></i> Hapus
-                                                            </button>
-                                                        </form>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -462,52 +419,78 @@ require_once 'include_header.php';
     </div>
 </div>
 
+<!-- Single reusable modal for delete confirmation (outside .card so no stacking-context flicker) -->
+<div class="modal fade" id="deleteSummaryModal" tabindex="-1" aria-labelledby="deleteSummaryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content" style="border: 1px solid #e4e7e9; border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,0.16);">
+            <div class="modal-header" style="border-bottom: 1px solid #eff1f2; padding: 1rem 1.25rem;">
+                <h5 class="modal-title" id="deleteSummaryModalLabel" style="font-size: 1rem; font-weight: 600; color: #131416;">
+                    Hapus rangkuman?
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body" style="padding: 1.15rem 1.25rem;">
+                <p style="font-size: 0.875rem; color: #595d60; margin-bottom: 0.5rem;">
+                    Rangkuman berikut akan dihapus permanen dan tidak dapat dikembalikan:
+                </p>
+                <p id="deleteSummaryLabel" style="font-size: 0.875rem; font-weight: 600; color: #131416; margin-bottom: 0;"></p>
+            </div>
+            <div class="modal-footer" style="border-top: 1px solid #eff1f2; padding: 0.75rem 1.25rem;">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Batal</button>
+                <form method="POST" class="d-inline">
+                    <input type="hidden" name="action" value="delete_summary">
+                    <input type="hidden" name="summary_id" id="deleteSummaryId" value="">
+                    <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars($_SESSION['csrf_token']); ?>">
+                    <button type="submit" class="btn btn-sm" style="background: #c4242a; color: #ffffff; border: 1px solid #c4242a;">
+                        Ya, Hapus
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Single reusable modal for viewing summary details -->
 <div class="modal fade" id="summaryModal" tabindex="-1" aria-labelledby="summaryModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="summaryModalLabel">
-                    <i class="fas fa-book-open me-2"></i>
-                    <span id="modalSubjectName"></span> - <span id="modalMateri"></span>
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content" style="border: 1px solid #e4e7e9; border-radius: 10px; box-shadow: 0 16px 40px rgba(0,0,0,0.16);">
+            <div class="modal-header" style="border-bottom: 1px solid #eff1f2; padding: 1rem 1.25rem;">
+                <h5 class="modal-title" id="summaryModalLabel" style="font-size: 1rem; font-weight: 600; color: #131416;">
+                    <span id="modalSubjectName"></span> — <span id="modalMateri"></span>
                 </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
-            <div class="modal-body">
-                <div class="d-flex justify-content-between mb-3">
-                    <span class="badge bg-light text-dark">
-                        <i class="fas fa-calendar-plus me-1"></i>
-                        Dibuat: <span id="modalCreatedAt"></span>
-                    </span>
-                    <span class="badge bg-light text-dark">
-                        <i class="fas fa-calendar-check me-1"></i>
-                        Diubah: <span id="modalUpdatedAt"></span>
-                    </span>
+            <div class="modal-body" style="padding: 1.15rem 1.25rem;">
+                <div class="d-flex justify-content-between mb-3" style="font-size: 0.75rem; color: #595d60; font-variant-numeric: tabular-nums;">
+                    <span>Dibuat: <strong id="modalCreatedAt" style="color: #131416;"></strong></span>
+                    <span>Diubah: <strong id="modalUpdatedAt" style="color: #131416;"></strong></span>
                 </div>
-                <div class="summary-content p-3 bg-light rounded" id="modalContent">
+                <div class="p-3 rounded" id="modalContent" style="background: #f4f6f8; border: 1px solid #e4e7e9; font-size: 0.875rem; color: #131416;">
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                    <i class="fas fa-times me-1"></i> Tutup
-                </button>
+            <div class="modal-footer" style="border-top: 1px solid #eff1f2; padding: 0.75rem 1.25rem;">
+                <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Tutup</button>
             </div>
         </div>
     </div>
 </div>
 
 <script>
-    // Initialize tooltips
     document.addEventListener('DOMContentLoaded', function () {
-        var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
-        var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
-            return new bootstrap.Tooltip(tooltipTriggerEl);
+        var summaryModalEl = document.getElementById('summaryModal');
+        var deleteModalEl = document.getElementById('deleteSummaryModal');
+        var summaryModal = new bootstrap.Modal(summaryModalEl);
+        var deleteModal = new bootstrap.Modal(deleteModalEl);
+
+        document.querySelectorAll('.js-delete-summary').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                document.getElementById('deleteSummaryId').value = this.getAttribute('data-summary-id');
+                document.getElementById('deleteSummaryLabel').textContent = this.getAttribute('data-summary-label');
+                deleteModal.show();
+            });
         });
 
-        // Add click event listener to summary-preview elements
-        var summaryPreviews = document.querySelectorAll('.summary-preview');
-        var summaryModal = new bootstrap.Modal(document.getElementById('summaryModal'));
-        summaryPreviews.forEach(function (preview) {
+        document.querySelectorAll('.summary-preview').forEach(function (preview) {
             preview.addEventListener('click', function () {
                 document.getElementById('modalSubjectName').textContent = this.getAttribute('data-subject-name');
                 document.getElementById('modalMateri').textContent = this.getAttribute('data-materi');
@@ -527,7 +510,6 @@ require_once 'include_header.php';
                 document.getElementById('modalContent').innerHTML = tmpDiv.innerHTML;
                 summaryModal.show();
             });
-            // Also allow keyboard accessibility
             preview.addEventListener('keydown', function (e) {
                 if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();

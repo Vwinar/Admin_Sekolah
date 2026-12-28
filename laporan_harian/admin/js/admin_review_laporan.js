@@ -9,7 +9,7 @@ function openTab(evt, tabName) {
     });
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.className = "tab-btn px-4 py-2.5 text-xs font-bold rounded-xl transition-all duration-200 text-slate-500 hover:bg-slate-100 hover:text-slate-700 flex items-center";
+        btn.className = "tab-btn px-4 py-2.5 text-xs font-bold rounded-xl transition-colors duration-200 text-slate-500 hover:bg-slate-100 hover:text-slate-700 flex items-center";
     });
 
     const activeTab = document.getElementById(tabName);
@@ -19,7 +19,7 @@ function openTab(evt, tabName) {
     }
 
     if (evt && evt.currentTarget) {
-        evt.currentTarget.className = "tab-btn px-4 py-2.5 text-xs font-bold rounded-xl transition-all duration-200 bg-brand-600 text-white shadow-sm flex items-center";
+        evt.currentTarget.className = "tab-btn px-4 py-2.5 text-xs font-bold rounded-xl transition-colors duration-200 bg-brand-600 text-white  flex items-center";
     }
 
     document.querySelectorAll('.approval-form-container').forEach(el => {

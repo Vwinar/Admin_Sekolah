@@ -500,7 +500,7 @@ require_once 'include_header.php';
                         </p>
                         <div class="alert alert-warning mt-3">
                             <i class="bi bi-exclamation-triangle-fill me-2"></i>
-                            <strong>⚠️ Peringatan: Semua data terkait akan dihapus!</strong>
+                            <strong>Peringatan: Semua data terkait akan dihapus.</strong>
                             <ul class="mt-2 mb-0" style="font-size: 0.875rem;">
                                 <li>Semua laporan harian</li>
                                 <li>Semua data absensi</li>

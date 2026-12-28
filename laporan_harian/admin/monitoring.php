@@ -66,107 +66,75 @@ if ($alert_status === 'success') {
 $sql = "SELECT r.*, COALESCE(u.full_name, 'Guru Terhapus (ID #' || r.user_id || ')') as teacher_name 
         FROM reports r 
         LEFT JOIN users u ON r.user_id = u.id 
-        ORDER BY r.report_date DESC, r.id DESC";
+        ORDER BY COALESCE(NULLIF(r.plan_date, ''), r.report_date) DESC,
+                 CAST(REPLACE(COALESCE(NULLIF(r.plan_time, ''), 'Jam ke-99'), 'Jam ke-', '') AS INTEGER) ASC,
+                 r.id DESC";
 $list = $db->query($sql)->fetchAll();
 
-// Group reports by teacher (user_id) and date (report_date)
+// Map each report session independently so multiple subjects by the same teacher on the same day never overwrite each other
 $grouped_reports = [];
-$has_label = function($items, $label) {
-    foreach ($items as $item) {
-        if ($item['label'] === $label) return true;
-    }
-    return false;
-};
-
 foreach ($list as $row) {
-    $key = $row['user_id'] . '_' . $row['report_date'];
-    if (!isset($grouped_reports[$key])) {
-        $grouped_reports[$key] = [
-            'teacher_name' => $row['teacher_name'],
-            'user_id' => $row['user_id'],
-            'report_date' => $row['report_date'],
-            'items' => [],
-            'primary_id' => $row['id']
+    $key = 'r_' . $row['id'];
+    $subj = ($row['plan_subject'] ?? '') ?: (($row['subject'] ?? '') ?: (($row['next_plan_subject'] ?? '') ? 'Besok: ' . $row['next_plan_subject'] : '-'));
+    $cls = ($row['plan_class'] ?? '') ?: (($row['class_name'] ?? '') ?: ($row['next_plan_class'] ?? ''));
+    $displayDate = ($row['plan_date'] ?? '') ?: $row['report_date'];
+    $grouped_reports[$key] = [
+        'teacher_name' => $row['teacher_name'],
+        'user_id' => $row['user_id'],
+        'report_date' => $displayDate,
+        'plan_time' => $row['plan_time'] ?? '',
+        'subject' => $subj,
+        'class_name' => $cls,
+        'items' => [],
+        'primary_id' => $row['id'],
+        'row_status' => strtolower($row['status'] ?? 'pending'),
+    ];
+
+    if (!empty($row['plan_topic']) || !empty($row['plan_learning_objective']) || !empty($row['plan_method_type']) || !empty($row['module_file'])) {
+        $grouped_reports[$key]['items'][] = [
+            'id' => $row['id'],
+            'label' => 'Rencana Hari Ini',
+            'badge_class' => 'chip-rencana-hari-ini',
+            'status' => $row['status']
         ];
     }
-    
-    // Add sub-report items with duplicate prevention
-    if (!empty($row['plan_topic']) || !empty($row['plan_subject']) || !empty($row['module_file'])) {
-        if (!$has_label($grouped_reports[$key]['items'], 'Rencana Hari Ini')) {
-            $grouped_reports[$key]['items'][] = [
-                'id' => $row['id'],
-                'label' => 'Rencana Hari Ini',
-                'badge_class' => 'chip-rencana-hari-ini',
-                'status' => $row['status']
-            ];
-        }
+    if (!empty($row['material_taught']) || !empty($row['attendance']) || !empty($row['achievement'])) {
+        $grouped_reports[$key]['items'][] = [
+            'id' => $row['id'],
+            'label' => 'KBM Hari Ini',
+            'badge_class' => 'chip-hari-ini',
+            'status' => $row['status']
+        ];
     }
-    if (!empty($row['material_taught']) || !empty($row['attendance'])) {
-        if (!$has_label($grouped_reports[$key]['items'], 'KBM Hari Ini')) {
-            $grouped_reports[$key]['items'][] = [
-                'id' => $row['id'],
-                'label' => 'KBM Hari Ini',
-                'badge_class' => 'chip-hari-ini',
-                'status' => $row['status']
-            ];
-        }
+    if (!empty($row['reflection']) || !empty($row['improvement_notes']) || !empty($row['evaluation_file'])) {
+        $grouped_reports[$key]['items'][] = [
+            'id' => $row['id'],
+            'label' => 'Evaluasi',
+            'badge_class' => 'chip-evaluasi',
+            'status' => $row['status']
+        ];
     }
-    if (!empty($row['reflection']) || !empty($row['evaluation_file'])) {
-        if (!$has_label($grouped_reports[$key]['items'], 'Evaluasi')) {
-            $grouped_reports[$key]['items'][] = [
-                'id' => $row['id'],
-                'label' => 'Evaluasi',
-                'badge_class' => 'chip-evaluasi',
-                'status' => $row['status']
-            ];
-        }
-    }
-    if (!empty($row['plan_material'])) {
-        if (!$has_label($grouped_reports[$key]['items'], 'Rencana Besok')) {
-            $grouped_reports[$key]['items'][] = [
-                'id' => $row['id'],
-                'label' => 'Rencana Besok',
-                'badge_class' => 'chip-rencana-besok',
-                'status' => $row['status']
-            ];
-        }
+    if (!empty($row['plan_material']) || !empty($row['plan_media']) || !empty($row['plan_goal'])) {
+        $grouped_reports[$key]['items'][] = [
+            'id' => $row['id'],
+            'label' => 'Rencana Besok',
+            'badge_class' => 'chip-rencana-besok',
+            'status' => $row['status']
+        ];
     }
 }
 
-// Defensive fallback: If none of the 4 columns were set, still show report entry
+// Defensive fallback & overall status
 foreach ($grouped_reports as $key => &$group) {
     if (empty($group['items'])) {
         $group['items'][] = [
             'id' => $group['primary_id'],
             'label' => 'Laporan KBM',
             'badge_class' => 'chip-hari-ini',
-            'status' => 'pending'
+            'status' => $group['row_status']
         ];
     }
-    
-    // Determine overall status for row classification & filtering
-    $has_pending = false;
-    $has_revision = false;
-    $has_rejected = false;
-    $all_approved = true;
-    foreach ($group['items'] as $item) {
-        $st = strtolower($item['status'] ?? 'pending');
-        if ($st === 'pending') $has_pending = true;
-        if ($st === 'revision') $has_revision = true;
-        if ($st === 'rejected') $has_rejected = true;
-        if ($st !== 'approved') $all_approved = false;
-    }
-    if ($has_pending) {
-        $group['overall_status'] = 'pending';
-    } elseif ($has_revision) {
-        $group['overall_status'] = 'revision';
-    } elseif ($has_rejected) {
-        $group['overall_status'] = 'rejected';
-    } elseif ($all_approved && !empty($group['items'])) {
-        $group['overall_status'] = 'approved';
-    } else {
-        $group['overall_status'] = 'pending';
-    }
+    $group['overall_status'] = $group['row_status'];
 }
 unset($group);
 
@@ -565,10 +533,10 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'] ?? 'Kepala Sekolah';
             border: 1px solid transparent;
         }
 
-        .chip-rencana-hari-ini { background-color: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
-        .chip-hari-ini { background-color: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
-        .chip-evaluasi { background-color: #fffbeb; border-color: #fde68a; color: #b45309; }
-        .chip-rencana-besok { background-color: #faf5ff; border-color: #e9d5ff; color: #7e22ce; }
+        .chip-rencana-hari-ini { background-color: #f4f6f8; border-color: #e4e7e9; color: #131416; }
+        .chip-hari-ini { background-color: #dcfae5; border-color: #bbf7d0; color: #04250e; }
+        .chip-evaluasi { background-color: #fffbeb; border-color: #fde68a; color: #92400e; }
+        .chip-rencana-besok { background-color: #e6f1f4; border-color: #b8d8e0; color: #134e5c; }
 
         .chip-status {
             display: inline-flex;
@@ -581,10 +549,10 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'] ?? 'Kepala Sekolah';
             white-space: nowrap;
         }
 
-        .chip-status-approved { background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #059669; }
-        .chip-status-pending { background-color: #fffbeb; border: 1px solid #fde68a; color: #b45309; }
-        .chip-status-revision { background-color: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; }
-        .chip-status-rejected { background-color: #fef2f2; border: 1px solid #fecaca; color: #dc2626; }
+        .chip-status-approved { background-color: #dcfae5; border: 1px solid #a7f3d0; color: #04250e; }
+        .chip-status-pending { background-color: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
+        .chip-status-revision { background-color: #e6f1f4; border: 1px solid #b8d8e0; color: #134e5c; }
+        .chip-status-rejected { background-color: #ffedea; border: 1px solid #fecaca; color: #831c1e; }
 
         /* ── Action Buttons ── */
         .action-cell {
@@ -788,7 +756,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'] ?? 'Kepala Sekolah';
                 </div>
                 <div class="search-box-wrapper">
                     <i class="fas fa-search"></i>
-                    <input type="text" id="monitoringSearch" placeholder="Cari nama guru atau tanggal..." class="search-input" />
+                    <input type="text" id="monitoringSearch" placeholder="Cari nama guru, mapel, atau tanggal..." class="search-input" />
                 </div>
             </div>
 
@@ -823,11 +791,12 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'] ?? 'Kepala Sekolah';
                                 $no = 1;
                                 foreach ($grouped_reports as $group): 
                                     $data_status = $group['overall_status'];
-                                    $all_ids = implode(',', array_column($group['items'], 'id'));
+                                    $all_ids = (string) $group['primary_id'];
+                                    $searchMeta = strtolower($group['subject'] . ' ' . $group['class_name'] . ' ' . $group['plan_time']);
                                 ?>
                                     <tr class="report-row" 
                                         data-status="<?= $data_status ?>" 
-                                        data-teacher="<?= htmlspecialchars(strtolower($group['teacher_name'])) ?>"
+                                        data-teacher="<?= htmlspecialchars(strtolower($group['teacher_name']) . ' ' . $searchMeta) ?>"
                                         data-date="<?= htmlspecialchars(strtolower(tgl_indo($group['report_date']) . ' ' . $group['report_date'])) ?>">
                                         <td style="text-align: center; color: #94a3b8; font-weight: 600;"><?= $no++ ?></td>
                                         <td>
@@ -837,7 +806,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'] ?? 'Kepala Sekolah';
                                                 </div>
                                                 <div class="teacher-name-box">
                                                     <span class="teacher-name"><?= htmlspecialchars($group['teacher_name']) ?></span>
-                                                    <span class="teacher-role-tag">Guru Pengajar</span>
+                                                    <span class="teacher-role-tag"><?= htmlspecialchars($group['subject']) ?><?= $group['class_name'] !== '' ? ' · ' . htmlspecialchars($group['class_name']) : '' ?><?= $group['plan_time'] !== '' ? ' · ' . htmlspecialchars($group['plan_time']) : '' ?></span>
                                                 </div>
                                             </div>
                                         </td>

@@ -122,7 +122,7 @@ require_once 'include_header.php';
 
     .student-card {
         cursor: pointer;
-        border-left: 4px solid var(--primary-color);
+        border: 1px solid #e4e7e9;
     }
 
     .student-image {

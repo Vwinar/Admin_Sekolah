@@ -231,7 +231,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
     </script>
     <div class="min-h-screen flex flex-col md:flex-row" id="app-layout">
         <!-- Sidebar Navigation (Framed Sheet) -->
-        <div id="sidebar-container" class="bg-[#f5f7f6] text-[#131416] w-full md:w-[232px] p-4 md:min-h-screen z-20 flex flex-col justify-between flex-shrink-0 transition-all duration-200">
+        <div id="sidebar-container" class="bg-[#f5f7f6] text-[#131416] w-full md:w-[232px] p-4 md:min-h-screen z-20 flex flex-col justify-between flex-shrink-0 transition-colors duration-200">
             <div>
                 <!-- Brand Title -->
                 <div class="flex items-center justify-between md:justify-start md:space-x-2.5 mb-4 pb-3.5 border-b border-[#e4e7e9]">
@@ -337,7 +337,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                             <i class="fas fa-map-marked-alt text-brand-600"></i> Peta Lokasi Sekolah
                         </h2>
                         <p class="text-[10px] text-slate-400 mb-3">Tarik pin marker atau klik pada peta untuk menentukan titik koordinat utama GPS sekolah.</p>
-                        <div id="map" class="border border-slate-200/60 shadow-sm z-10"></div>
+                        <div id="map" class="border border-slate-200/60  z-10"></div>
                     </div>
 
                     <!-- Right: Setting Form Fields -->
@@ -350,7 +350,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <!-- Latitude -->
                                 <div>
-                                    <label class="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="latitude">Latitude</label>
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-1.5 " for="latitude">Latitude</label>
                                     <div class="flex gap-2">
                                         <div class="relative flex-1">
                                             <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -360,7 +360,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                                                 class="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 bg-white/70 font-semibold" required />
                                         </div>
                                         <button type="button" id="btn-get-location"
-                                            class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 whitespace-nowrap">
+                                            class="bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-semibold  transition-colors flex items-center gap-1.5 whitespace-nowrap">
                                             <i class="fas fa-gps-location"></i> Tangkap GPS
                                         </button>
                                     </div>
@@ -369,7 +369,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
 
                                 <!-- Longitude -->
                                 <div>
-                                    <label class="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="longitude">Longitude</label>
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-1.5 " for="longitude">Longitude</label>
                                     <div class="relative">
                                         <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                             <i class="fas fa-map-pin text-xs"></i>
@@ -381,7 +381,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
 
                                 <!-- Radius -->
                                 <div class="sm:col-span-2">
-                                    <label class="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="radius">Radius Toleransi Kehadiran (meter)</label>
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-1.5 " for="radius">Radius Toleransi Kehadiran (meter)</label>
                                     <div class="relative">
                                         <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                             <i class="fas fa-circle-dot text-xs"></i>
@@ -401,7 +401,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                 <!-- Jam Masuk -->
                                 <div>
-                                    <label class="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="waktu_masuk">Batas Masuk (Time In)</label>
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-1.5 " for="waktu_masuk">Batas Masuk (Time In)</label>
                                     <div class="relative">
                                         <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                             <i class="far fa-clock text-xs"></i>
@@ -413,7 +413,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
 
                                 <!-- Jam Pulang -->
                                 <div>
-                                    <label class="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="waktu_pulang">Batas Pulang (Time Out)</label>
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-1.5 " for="waktu_pulang">Batas Pulang (Time Out)</label>
                                     <div class="relative">
                                         <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                             <i class="far fa-clock text-xs"></i>
@@ -425,7 +425,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
 
                                 <!-- Jam Pulang Otomatis -->
                                 <div>
-                                    <label class="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="waktu_pulang_otomatis">Batas Pulang Auto</label>
+                                    <label class="block text-[10px] font-bold text-slate-500 mb-1.5 " for="waktu_pulang_otomatis">Batas Pulang Auto</label>
                                     <div class="relative">
                                         <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                             <i class="far fa-clock text-xs"></i>
@@ -444,7 +444,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                                 <i class="fas fa-school text-brand-600"></i> Identitas & Atribut
                             </h3>
                             <div>
-                                <label class="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide" for="school_name">Nama Sekolah / Instansi</label>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-1.5 " for="school_name">Nama Sekolah / Instansi</label>
                                 <div class="relative">
                                     <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                         <i class="fas fa-university text-xs"></i>
@@ -455,17 +455,17 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                             </div>
 
                             <div>
-                                <label class="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">Logo Instansi</label>
+                                <label class="block text-[10px] font-bold text-slate-500 mb-1.5 ">Logo Instansi</label>
                                 <div class="flex items-center gap-4">
-                                    <div class="relative w-20 h-20 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden flex-shrink-0 group shadow-sm">
+                                    <div class="relative w-20 h-20 rounded-2xl border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden flex-shrink-0 group ">
                                         <?php if ($school_logo): ?>
                                             <img src="<?= htmlspecialchars($school_logo) ?>" alt="School Logo" class="w-full h-full object-contain" id="logo-preview" />
                                             <div class="absolute inset-0 bg-slate-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-1.5">
                                                 <button type="button" id="btn-remove-logo"
-                                                    class="bg-rose-500 text-white rounded-lg p-1.5 hover:bg-rose-600 transition text-[9px] shadow-sm"
+                                                    class="bg-rose-500 text-white rounded-lg p-1.5 hover:bg-rose-600 transition text-[9px] "
                                                     title="Hapus Logo"><i class="fas fa-trash-alt"></i></button>
                                                 <label for="school_logo"
-                                                    class="bg-blue-500 text-white rounded-lg p-1.5 hover:bg-blue-600 transition text-[9px] cursor-pointer shadow-sm"
+                                                    class="bg-blue-500 text-white rounded-lg p-1.5 hover:bg-blue-600 transition text-[9px] cursor-pointer "
                                                     title="Ganti Logo">
                                                     <i class="fas fa-pen"></i>
                                                 </label>
@@ -507,11 +507,11 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                 <!-- Submit actions row -->
                 <div class="flex items-center gap-3 pt-3 border-t border-slate-200/50">
                     <button type="submit"
-                        class="bg-brand-600 hover:bg-brand-700 text-white py-2.5 px-6 rounded-xl font-bold text-xs shadow-sm transition-all flex items-center gap-1.5">
+                        class="bg-brand-600 hover:bg-brand-700 text-white py-2.5 px-6 rounded-xl font-bold text-xs  transition-colors flex items-center gap-1.5">
                         <i class="fas fa-check"></i> Simpan Pengaturan
                     </button>
                     <button type="button" id="btn-batal"
-                        class="border border-slate-200 hover:bg-slate-50 text-slate-500 py-2.5 px-6 rounded-xl text-xs font-semibold transition-all">
+                        class="border border-slate-200 hover:bg-slate-50 text-slate-500 py-2.5 px-6 rounded-xl text-xs font-semibold transition-colors">
                         Reset Formulir
                     </button>
                 </div>

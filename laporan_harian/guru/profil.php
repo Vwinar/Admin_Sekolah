@@ -155,7 +155,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profil Saya</title>
     <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap"
         rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.12/dist/face-api.js"></script>
 </head>
@@ -271,9 +271,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <?php if (!empty($user['pending_face_descriptor'])): ?>
                                 <span style="color: #d97706; background: #fef3c7; border: 1px solid #fde68a; display: inline-flex; align-items: center; justify-content: center; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">⌛ Pendaftaran Wajah Menunggu Persetujuan</span>
                             <?php elseif (!empty($user['face_descriptor'])): ?>
-                                <span style="color: #15803d; background: #dcfce7; border: 1px solid #bbf7d0; display: inline-flex; align-items: center; justify-content: center; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">✓ Wajah Referensi Terdaftar</span>
+                                <span style="color: #15803d; background: #dcfce7; border: 1px solid #bbf7d0; display: inline-flex; align-items: center; justify-content: center; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">Wajah Referensi Terdaftar</span>
                             <?php else: ?>
-                                <span style="color: #b91c1c; background: #fee2e2; border: 1px solid #fecaca; display: inline-flex; align-items: center; justify-content: center; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">⚠ Wajah Referensi Belum Terdaftar</span>
+                                <span style="color: #b91c1c; background: #fee2e2; border: 1px solid #fecaca; display: inline-flex; align-items: center; justify-content: center; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">Wajah Referensi Belum Terdaftar</span>
                             <?php endif; ?>
                         </div>
                         
@@ -301,12 +301,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 </div>
                             </div>
                             
-                            <div id="faceLoadingSpinner" style="display: none; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: #4f46e5; font-weight: 600;">
+                            <div id="faceLoadingSpinner" style="display: none; align-items: center; gap: 0.5rem; font-size: 0.75rem; color: #1b6c80; font-weight: 600;">
                                 <div style="width: 1rem; height: 1rem; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.75s linear infinite;"></div>
                                 <span>Memproses Wajah...</span>
                             </div>
                             
-                            <button type="button" id="takeFacePhotoBtn" class="chip-btn chip-btn-blue" style="background: #4f46e5; border-color: #4f46e5; color: #ffffff;" onclick="triggerFaceInput()">
+                            <button type="button" id="takeFacePhotoBtn" class="chip-btn chip-btn-blue" style="background: #1b6c80; border-color: #1b6c80; color: #ffffff;" onclick="triggerFaceInput()">
                                 Ambil Foto Wajah
                             </button>
                             <input type="file" id="faceInput" accept="image/*" capture="user" style="display: none;" onchange="processFaceReference(event)">
@@ -350,7 +350,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             gap: 12px;
             animation: slideDownFade 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards, slideUpFade 0.4s cubic-bezier(0.16, 1, 0.3, 1) 3.5s forwards;
             font-weight: 600;
-            border-left: 4px solid #3b82f6;
+            border: 1px solid #e4e7e9;
         }
         .custom-toast.toast-success {
             background: #ecfdf5;
@@ -383,7 +383,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             const toast = document.createElement('div');
             toast.className = `custom-toast toast-${type}`;
             
-            const icon = type === 'success' ? '✓' : '⚠';
+            const icon = type === 'success' ? 'OK' : '!';
             toast.innerHTML = `<span style="font-size: 16px; margin-right: 4px;">${icon}</span> <span>${message}</span>`;
             container.appendChild(toast);
             setTimeout(() => {
@@ -404,11 +404,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (type === 'error') {
                 iconContainer.style.background = '#fef2f2';
                 iconContainer.style.color = '#ef4444';
-                iconContainer.innerHTML = '⚠';
+                iconContainer.innerHTML = '!';
             } else if (type === 'success') {
                 iconContainer.style.background = '#ecfdf5';
                 iconContainer.style.color = '#10b981';
-                iconContainer.innerHTML = '✓';
+                iconContainer.innerHTML = 'OK';
             } else {
                 iconContainer.style.background = '#eff6ff';
                 iconContainer.style.color = '#3b82f6';
@@ -663,9 +663,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (hasPending) {
                 faceStatusBadge.innerHTML = '<span style="color: #d97706; background: #fef3c7; border: 1px solid #fde68a; display: inline-flex; align-items: center; justify-content: center; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">⌛ Pendaftaran Wajah Menunggu Persetujuan</span>';
             } else if (hasDescriptor) {
-                faceStatusBadge.innerHTML = '<span style="color: #15803d; background: #dcfce7; border: 1px solid #bbf7d0; display: inline-flex; align-items: center; justify-content: center; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">✓ Wajah Referensi Terdaftar</span>';
+                faceStatusBadge.innerHTML = '<span style="color: #15803d; background: #dcfce7; border: 1px solid #bbf7d0; display: inline-flex; align-items: center; justify-content: center; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">Wajah Referensi Terdaftar</span>';
             } else {
-                faceStatusBadge.innerHTML = '<span style="color: #b91c1c; background: #fee2e2; border: 1px solid #fecaca; display: inline-flex; align-items: center; justify-content: center; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">⚠ Wajah Referensi Belum Terdaftar</span>';
+                faceStatusBadge.innerHTML = '<span style="color: #b91c1c; background: #fee2e2; border: 1px solid #fecaca; display: inline-flex; align-items: center; justify-content: center; padding: 0.25rem 0.75rem; border-radius: 9999px; font-size: 0.75rem; font-weight: 600;">Wajah Referensi Belum Terdaftar</span>';
             }
         }
 
@@ -729,12 +729,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </script>
 
     <!-- Custom Confirmation / Alert Modal -->
-    <div id="customAlertModal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6); backdrop-filter: blur(4px); z-index: 110000; align-items: center; justify-content: center; padding: 1rem;">
+    <div id="customAlertModal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6);  z-index: 110000; align-items: center; justify-content: center; padding: 1rem;">
         <div style="background: white; border-radius: 12px; padding: 24px; max-width: 360px; width: 100%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04); font-family: 'Plus Jakarta Sans', sans-serif;">
             <div id="modalIconContainer" style="width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 24px;"></div>
             <h3 id="modalTitle" style="margin-bottom: 8px; font-size: 16px; font-weight: 700; color: #1e293b;">Pemberitahuan</h3>
             <p id="modalMessage" style="font-size: 13px; color: #64748b; margin-bottom: 20px; line-height: 1.5;"></p>
-            <button onclick="closeCustomModal()" style="width: 100%; background: #4f46e5; color: white; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; transition: background 0.2s;">Tutup</button>
+            <button onclick="closeCustomModal()" style="width: 100%; background: #1b6c80; color: white; border: none; padding: 10px 16px; border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 13px; transition: background 0.2s;">Tutup</button>
         </div>
     </div>
 </body>

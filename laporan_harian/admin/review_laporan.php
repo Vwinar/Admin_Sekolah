@@ -18,69 +18,19 @@ if (!$primary_report) {
     die("Laporan tidak ditemukan.");
 }
 
-// Fetch all rows for this teacher on this specific report_date to consolidate tabs
-$stmt_all = $db->prepare("SELECT * FROM reports WHERE user_id = ? AND report_date = ?");
-$stmt_all->execute([$primary_report['user_id'], $primary_report['report_date']]);
-$all_rows = $stmt_all->fetchAll();
-
-// Map rows to their respective tab views
+// Keep report strictly scoped to the selected session ID so multiple subjects on the same day never merge/overwrite each other
+$report = $primary_report;
 $tab_rows = [
-    'view1' => null, // Rencana Hari Ini
-    'view2' => null, // KBM Hari Ini
-    'view3' => null, // Evaluasi Diri
-    'view4' => null, // Rencana Besok
+    'view1' => (!empty($report['plan_topic']) || !empty($report['plan_learning_objective']) || !empty($report['plan_method_type']) || !empty($report['module_file'])) ? $report : null,
+    'view2' => (!empty($report['material_taught']) || !empty($report['attendance']) || !empty($report['achievement'])) ? $report : null,
+    'view3' => (!empty($report['reflection']) || !empty($report['improvement_notes']) || !empty($report['evaluation_file'])) ? $report : null,
+    'view4' => (!empty($report['plan_material']) || !empty($report['plan_media']) || !empty($report['plan_goal'])) ? $report : null,
 ];
 
-foreach ($all_rows as $row) {
-    if (!empty($row['plan_topic']) || !empty($row['plan_subject']) || !empty($row['module_file'])) {
-        $tab_rows['view1'] = $row;
-    }
-    if (!empty($row['material_taught']) || !empty($row['attendance'])) {
-        $tab_rows['view2'] = $row;
-    }
-    if (!empty($row['reflection']) || !empty($row['evaluation_file'])) {
-        $tab_rows['view3'] = $row;
-    }
-    if (!empty($row['plan_material'])) {
-        $tab_rows['view4'] = $row;
-    }
-}
-
-// Construct a consolidated report object for reading fields on the frontend
-$report = $primary_report;
-foreach ($all_rows as $row) {
-    // Merge plan today (Tab 1)
-    if (!empty($row['plan_topic'])) $report['plan_topic'] = $row['plan_topic'];
-    if (!empty($row['plan_subject'])) $report['plan_subject'] = $row['plan_subject'];
-    if (!empty($row['plan_class'])) $report['plan_class'] = $row['plan_class'];
-    if (!empty($row['plan_time'])) $report['plan_time'] = $row['plan_time'];
-    if (!empty($row['plan_learning_objective'])) $report['plan_learning_objective'] = $row['plan_learning_objective'];
-    if (!empty($row['plan_method_type'])) $report['plan_method_type'] = $row['plan_method_type'];
-    if (!empty($row['plan_media_used'])) $report['plan_media_used'] = $row['plan_media_used'];
-    if (!empty($row['plan_assessment_used'])) $report['plan_assessment_used'] = $row['plan_assessment_used'];
-    if (!empty($row['plan_notes'])) $report['plan_notes'] = $row['plan_notes'];
-    if (!empty($row['module_file'])) $report['module_file'] = $row['module_file'];
-
-    // Merge KBM (Tab 2)
-    if (!empty($row['subject'])) $report['subject'] = $row['subject'];
-    if (!empty($row['class_name'])) $report['class_name'] = $row['class_name'];
-    if (!empty($row['material_taught'])) $report['material_taught'] = $row['material_taught'];
-    if (!empty($row['attendance'])) $report['attendance'] = $row['attendance'];
-    if (!empty($row['achievement'])) $report['achievement'] = $row['achievement'];
-    if (!empty($row['obstacles'])) $report['obstacles'] = $row['obstacles'];
-    if (!empty($row['solution'])) $report['solution'] = $row['solution'];
-
-    // Merge Evaluasi (Tab 3)
-    if (!empty($row['reflection'])) $report['reflection'] = $row['reflection'];
-    if (!empty($row['improvement_notes'])) $report['improvement_notes'] = $row['improvement_notes'];
-    if (!empty($row['evaluation_file'])) $report['evaluation_file'] = $row['evaluation_file'];
-
-    // Merge plan tomorrow (Tab 4)
-    if (!empty($row['plan_material'])) $report['plan_material'] = $row['plan_material'];
-    if (!empty($row['plan_media'])) $report['plan_media'] = $row['plan_media'];
-    if (!empty($row['plan_method'])) $report['plan_method'] = $row['plan_method'];
-    if (!empty($row['plan_goal'])) $report['plan_goal'] = $row['plan_goal'];
-}
+// Fetch sibling sessions by the same teacher on the same date strictly for navigation switcher
+$stmt_all = $db->prepare("SELECT id, report_date, plan_date, plan_time, plan_subject, subject, plan_class, class_name, next_plan_subject, status FROM reports WHERE user_id = ? AND COALESCE(NULLIF(plan_date, ''), report_date) = ? ORDER BY CAST(REPLACE(COALESCE(NULLIF(plan_time, ''), 'Jam ke-99'), 'Jam ke-', '') AS INTEGER) ASC, id ASC");
+$stmt_all->execute([$primary_report['user_id'], ($primary_report['plan_date'] ?? '') ?: $primary_report['report_date']]);
+$sibling_reports = $stmt_all->fetchAll();
 
 // Handle decision form submissions per tab
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -273,7 +223,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                 $toastIcon = $isSuccess ? 'fa-circle-check' : ($isWarning ? 'fa-triangle-exclamation' : 'fa-circle-xmark');
             ?>
                 <!-- Toast Notification Banner -->
-                <div id="toastReview" class="toast-notification fixed top-6 right-6 z-50 flex items-center gap-3 px-4 py-3 text-white shadow-xl shadow-slate-900/15 transition-all duration-300 transform translate-y-0 opacity-100 <?= $toastBg ?>" style="border-radius: var(--radius-lg, 0.75rem); max-width: 440px;">
+                <div id="toastReview" class="toast-notification fixed top-6 right-6 z-50 flex items-center gap-3 px-4 py-3 text-white shadow-xl shadow-slate-900/15 transition-colors duration-300 transform translate-y-0 opacity-100 <?= $toastBg ?>" style="border-radius: var(--radius-lg, 0.75rem); max-width: 440px;">
                     <i class="fas <?= $toastIcon ?> text-lg"></i>
                     <div class="text-xs font-semibold leading-relaxed flex-1">
                         <?= htmlspecialchars($toast['message']) ?>
@@ -321,7 +271,13 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                             <div>
                                 <div class="text-xs font-medium text-[#595d60]">Profil guru pelapor</div>
                                 <h2 class="text-xl font-semibold text-[#131416] mt-1"><?= htmlspecialchars($report['teacher_name']) ?></h2>
-                                <p class="text-xs text-[#595d60] mt-1"><i class="far fa-calendar-alt mr-1"></i> Tanggal KBM: <?= date('d M Y', strtotime($report['report_date'])) ?></p>
+                                <p class="text-xs text-[#595d60] mt-1">
+                                    <i class="far fa-calendar-alt mr-1"></i> <?= date('d M Y', strtotime(($report['plan_date'] ?? '') ?: $report['report_date'])) ?>
+                                    · <?= htmlspecialchars(($report['plan_subject'] ?? '') ?: (($report['subject'] ?? '') ?: '-')) ?>
+                                    <?php $hdrCls = ($report['plan_class'] ?? '') ?: ($report['class_name'] ?? ''); ?>
+                                    <?= $hdrCls !== '' ? ' · Kelas ' . htmlspecialchars($hdrCls) : '' ?>
+                                    <?= !empty($report['plan_time']) ? ' · ' . htmlspecialchars($report['plan_time']) : '' ?>
+                                </p>
                             </div>
                             
                             <!-- Badges of approval status -->
@@ -345,6 +301,24 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                                 </div>
                             </div>
                         </div>
+                        <?php if (count($sibling_reports) > 1): ?>
+                            <div class="mt-4 pt-3.5 border-t border-[#e4e7e9]">
+                                <div class="text-xs font-medium text-[#595d60] mb-2">Sesi lain guru ini pada tanggal yang sama (<?= count($sibling_reports) ?> laporan):</div>
+                                <div class="flex flex-wrap gap-1.5">
+                                    <?php foreach ($sibling_reports as $sib):
+                                        $sibActive = ((int) $sib['id'] === (int) $report['id']);
+                                        $sibSubj = ($sib['plan_subject'] ?? '') ?: (($sib['subject'] ?? '') ?: (($sib['next_plan_subject'] ?? '') ? 'Besok: ' . $sib['next_plan_subject'] : 'Tanpa Mapel'));
+                                        $sibTime = ($sib['plan_time'] ?? '') ?: 'Sesi';
+                                        $sibCls = ($sib['plan_class'] ?? '') ?: ($sib['class_name'] ?? '');
+                                    ?>
+                                        <a href="review_laporan.php?id=<?= (int) $sib['id'] ?>"
+                                           class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border <?= $sibActive ? 'bg-[#e6f1f4] text-[#134e5c] border-[#9dcad6]' : 'bg-white text-[#595d60] border-[#e4e7e9] hover:border-[#1b6c80]' ?>">
+                                            <span><?= htmlspecialchars($sibTime) ?> · <?= htmlspecialchars($sibSubj) ?><?= $sibCls !== '' ? ' (' . htmlspecialchars($sibCls) . ')' : '' ?></span>
+                                        </a>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        <?php endif; ?>
                     </div>
 
                     <!-- Tabs switcher container -->
@@ -377,7 +351,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                                     $status_badge = '<span class="ml-2 w-2.5 h-2.5 rounded-full bg-slate-200" title="Kosong"></span>';
                                 }
                                 ?>
-                                <button type="button" class="tab-btn px-4 py-2.5 text-xs font-bold rounded-xl transition-all duration-200 flex items-center <?= $active_tab == $tab_id ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700' ?>" onclick="openTab(event, '<?= $tab_id ?>')">
+                                <button type="button" class="tab-btn px-4 py-2.5 text-xs font-bold rounded-xl transition-colors duration-200 flex items-center <?= $active_tab == $tab_id ? 'bg-brand-600 text-white ' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700' ?>" onclick="openTab(event, '<?= $tab_id ?>')">
                                     <i class="fas <?= $tab_icon ?> mr-1.5"></i> <span><?= $tab_names[$tab_id] ?></span> <?= $status_badge ?>
                                 </button>
                             <?php endforeach; ?>
@@ -389,62 +363,62 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                             <?php if ($tab_rows['view1']): ?>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Mata Pelajaran & Kelas</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Mata Pelajaran & Kelas</span>
                                         <p class="font-bold text-slate-700 mt-1"><?= htmlspecialchars($report['plan_subject'] ?? $report['subject']) ?> (<?= htmlspecialchars($report['class_name']) ?>)</p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Jam KBM</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Jam KBM</span>
                                         <p class="font-bold text-slate-700 mt-1"><?= htmlspecialchars($report['plan_time'] ?: '-') ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Topik Bahasan KBM</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Topik Bahasan KBM</span>
                                         <p class="font-bold text-slate-700 mt-1"><?= htmlspecialchars($report['plan_topic'] ?: '-') ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Tujuan Pembelajaran</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Tujuan Pembelajaran</span>
                                         <p class="text-xs text-slate-600 leading-relaxed mt-1.5"><?= nl2br(htmlspecialchars($report['plan_learning_objective'] ?: '-')) ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Metode Pembelajaran</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Metode Pembelajaran</span>
                                         <p class="font-semibold text-slate-700 mt-1"><?= htmlspecialchars($report['plan_method_type'] ?: '-') ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Media Belajar</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Media Belajar</span>
                                         <p class="font-semibold text-slate-700 mt-1"><?= htmlspecialchars($report['plan_media_used'] ?: '-') ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Asesmen KBM</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Asesmen KBM</span>
                                         <p class="font-semibold text-slate-700 mt-1"><?= htmlspecialchars($report['plan_assessment_used'] ?: '-') ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Catatan Tambahan Rencana</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Catatan Tambahan Rencana</span>
                                         <p class="text-xs text-slate-600 leading-relaxed mt-1.5"><?= nl2br(htmlspecialchars($report['plan_notes'] ?: '-')) ?></p>
                                     </div>
                                 </div>
 
                                 <!-- PDF File attachments preview widget -->
                                 <div class="mt-6 pt-4 border-t border-slate-100">
-                                    <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2.5">Berkas Modul Ajar (RPP)</h4>
+                                    <h4 class="text-xs font-bold text-slate-800  mb-2.5">Berkas Modul Ajar (RPP)</h4>
                                     <?php if ($report['module_file']): 
                                         $curFile = __DIR__ . '/../uploads/' . $report['module_file'];
                                         if (file_exists($curFile)): ?>
-                                            <div class="flex items-center justify-between p-4 bg-slate-50/70 border border-slate-200/60 rounded-2xl shadow-sm">
+                                            <div class="flex items-center justify-between p-4 bg-slate-50/70 border border-slate-200/60 rounded-2xl ">
                                                 <div class="flex items-center gap-3">
                                                     <div class="p-3 bg-red-100 text-red-600 rounded-xl flex items-center justify-center">
                                                         <i class="far fa-file-pdf text-xl"></i>
                                                     </div>
                                                     <div class="min-w-0">
                                                         <p class="text-xs font-bold text-slate-700 truncate max-w-[280px] sm:max-w-[400px]"><?= htmlspecialchars($report['module_file']) ?></p>
-                                                        <span class="text-[10px] text-slate-400 font-semibold uppercase tracking-wider">PDF Document</span>
+                                                        <span class="text-[10px] text-slate-400 font-semibold ">PDF Document</span>
                                                     </div>
                                                 </div>
                                                 <div class="flex items-center gap-2">
                                                     <button type="button" onclick="previewPDF('<?= htmlspecialchars($report['module_file']) ?>')"
-                                                        class="bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs py-2 px-4 rounded-xl shadow-sm transition-all">
+                                                        class="bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs py-2 px-4 rounded-xl  transition-colors">
                                                         Pratinjau
                                                     </button>
                                                     <a href="../utils/get_pdf_content.php?file=<?= urlencode($report['module_file']) ?>&download=1"
-                                                        class="border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold text-xs py-2 px-4 rounded-xl transition-all">
+                                                        class="border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors">
                                                         Unduh
                                                     </a>
                                                 </div>
@@ -473,27 +447,27 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                             <?php if ($tab_rows['view2']): ?>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Mata Pelajaran & Kelas</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Mata Pelajaran & Kelas</span>
                                         <p class="font-bold text-slate-700 mt-1"><?= htmlspecialchars($report['subject']) ?> (<?= htmlspecialchars($report['class_name']) ?>)</p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Absensi Siswa (Keterangan Hadir)</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Absensi Siswa (Keterangan Hadir)</span>
                                         <p class="font-semibold text-slate-700 mt-1"><?= htmlspecialchars($report['attendance']) ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Materi yang Diajarkan</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Materi yang Diajarkan</span>
                                         <p class="text-xs text-slate-600 leading-relaxed mt-1.5"><?= nl2br(htmlspecialchars($report['material_taught'])) ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Target Pencapaian Kurikulum</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Target Pencapaian Kurikulum</span>
                                         <p class="text-xs text-slate-600 leading-relaxed mt-1.5"><?= nl2br(htmlspecialchars($report['achievement'] ?: '-')) ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Kendala KBM</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Kendala KBM</span>
                                         <p class="text-xs text-slate-600 leading-relaxed mt-1.5"><?= nl2br(htmlspecialchars($report['obstacles'] ?: '-')) ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Solusi Kendala KBM</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Solusi Kendala KBM</span>
                                         <p class="text-xs text-slate-600 leading-relaxed mt-1.5"><?= nl2br(htmlspecialchars($report['solution'] ?: '-')) ?></p>
                                     </div>
                                 </div>
@@ -510,20 +484,20 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                             <?php if ($tab_rows['view3']): ?>
                                 <div class="grid grid-cols-1 gap-4">
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Refleksi Guru Terhadap KBM</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Refleksi Guru Terhadap KBM</span>
                                         <p class="text-xs text-slate-600 leading-relaxed mt-1.5"><?= nl2br(htmlspecialchars($report['reflection'] ?: '-')) ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Catatan Perbaikan Selanjutnya</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Catatan Perbaikan Selanjutnya</span>
                                         <p class="text-xs text-slate-600 leading-relaxed mt-1.5"><?= nl2br(htmlspecialchars($report['improvement_notes'] ?: '-')) ?></p>
                                     </div>
                                 </div>
 
                                 <!-- Photo / image attachment widget -->
                                 <div class="mt-6 pt-4 border-t border-slate-100">
-                                    <h4 class="text-xs font-bold text-slate-800 uppercase tracking-wider mb-2.5">Foto Bukti Evaluasi Pembelajaran</h4>
+                                    <h4 class="text-xs font-bold text-slate-800  mb-2.5">Foto Bukti Evaluasi Pembelajaran</h4>
                                     <?php if ($report['evaluation_file']): ?>
-                                        <div class="max-w-md overflow-hidden rounded-2xl border border-slate-200/60 bg-slate-50 flex items-center justify-center p-1.5 shadow-sm group">
+                                        <div class="max-w-md overflow-hidden rounded-2xl border border-slate-200/60 bg-slate-50 flex items-center justify-center p-1.5  group">
                                             <img src="../uploads/<?= htmlspecialchars($report['evaluation_file']) ?>" alt="Evaluasi"
                                                 class="w-full h-auto object-cover rounded-xl hover:scale-[1.01] transition-transform duration-200" />
                                         </div>
@@ -545,20 +519,28 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                         <div id="view4" class="tab-content space-y-4 <?= $active_tab == 'view4' ? 'block' : 'hidden' ?>">
                             <?php if ($tab_rows['view4']): ?>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Materi Yang Akan Datang</span>
-                                        <p class="text-xs text-slate-600 leading-relaxed mt-1.5"><?= nl2br(htmlspecialchars($report['plan_material'])) ?></p>
+                                    <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                                        <span class="block text-xs text-slate-500 font-medium ">Target Tanggal Besok</span>
+                                        <p class="font-bold text-slate-700 mt-1"><?= date('d M Y', strtotime(($report['next_plan_date'] ?? '') ?: $report['report_date'])) ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Media Pembelajaran Rencana</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Mata Pelajaran &amp; Kelas Besok</span>
+                                        <p class="font-bold text-slate-700 mt-1"><?= htmlspecialchars(($report['next_plan_subject'] ?? '') ?: (($report['subject'] ?? '') ?: '-')) ?><?= (($report['next_plan_class'] ?? '') ?: ($report['class_name'] ?? '')) !== '' ? ' (' . htmlspecialchars(($report['next_plan_class'] ?? '') ?: ($report['class_name'] ?? '')) . ')' : '' ?></p>
+                                    </div>
+                                    <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2">
+                                        <span class="block text-xs text-slate-500 font-medium ">Materi Yang Akan Datang</span>
+                                        <p class="text-xs text-slate-600 leading-relaxed mt-1.5"><?= nl2br(htmlspecialchars(($report['plan_material'] ?? '') ?: '-')) ?></p>
+                                    </div>
+                                    <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
+                                        <span class="block text-xs text-slate-500 font-medium ">Media Pembelajaran Rencana</span>
                                         <p class="font-semibold text-slate-700 mt-1"><?= htmlspecialchars($report['plan_media'] ?: '-') ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Metode Rencana KBM</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Metode Rencana KBM</span>
                                         <p class="font-semibold text-slate-700 mt-1"><?= htmlspecialchars($report['plan_method'] ?: '-') ?></p>
                                     </div>
                                     <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-100 sm:col-span-2">
-                                        <span class="block text-[10px] text-slate-400 font-bold uppercase tracking-wider">Target & Tujuan Capaian</span>
+                                        <span class="block text-xs text-slate-500 font-medium ">Target & Tujuan Capaian</span>
                                         <p class="text-xs text-slate-600 leading-relaxed mt-1.5"><?= nl2br(htmlspecialchars($report['plan_goal'] ?: '-')) ?></p>
                                     </div>
                                 </div>
@@ -600,7 +582,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                                         
                                         <!-- Select approval status -->
                                         <div>
-                                            <label class="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">Status Keputusan</label>
+                                            <label class="block text-[10px] font-bold text-slate-500 mb-1.5 ">Status Keputusan</label>
                                             <div class="relative">
                                                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                                                     <i class="fas fa-check-double text-xs"></i>
@@ -616,12 +598,12 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
 
                                         <!-- Comment textareas -->
                                         <div>
-                                            <label class="block text-[10px] font-bold text-slate-500 mb-1.5 uppercase tracking-wide">Komentar / Feedback</label>
-                                            <textarea name="admin_comment" class="w-full p-3 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 bg-white font-semibold" rows="4" placeholder="Tulis masukan pembinaan bagi guru pelapor..."><?= htmlspecialchars($tab_row['admin_comment']) ?></textarea>
+                                            <label class="block text-[10px] font-bold text-slate-500 mb-1.5 ">Komentar / Feedback</label>
+                                            <textarea name="admin_comment" class="w-full p-3 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 bg-white font-semibold" rows="4" placeholder="Tulis masukan pembinaan bagi guru pelapor..."><?= htmlspecialchars($tab_row['admin_comment'] ?? '') ?></textarea>
                                         </div>
 
                                         <!-- Submit action buttons -->
-                                        <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs py-2.5 px-4 rounded-xl transition-all shadow-sm flex items-center justify-center gap-1.5">
+                                        <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs py-2.5 px-4 rounded-xl transition-colors  flex items-center justify-center gap-1.5">
                                             <i class="fas fa-save"></i> Simpan Bagian Ini
                                         </button>
                                     </form>
@@ -645,8 +627,8 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
             <!-- Header of modal -->
             <div class="flex items-center justify-between p-4 bg-slate-900 border-b border-slate-800 text-white">
                 <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold uppercase tracking-wider"><i class="far fa-file-pdf mr-1 text-red-500"></i> Preview Modul Ajar</span>
-                    <span id="page_info" class="text-[10px] text-slate-400 font-bold bg-slate-800 px-2 py-0.5 rounded-md"></span>
+                    <span class="text-xs font-bold "><i class="far fa-file-pdf mr-1 text-red-500"></i> Preview Modul Ajar</span>
+                    <span id="page_info" class="text-xs text-slate-500 font-medium bg-slate-800 px-2 py-0.5 rounded-md"></span>
                 </div>
                 <button type="button" class="text-slate-400 hover:text-white transition text-lg font-bold" onclick="closePdfModal()">&times;</button>
             </div>

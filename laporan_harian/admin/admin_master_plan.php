@@ -558,7 +558,7 @@ if (isset($_GET['room_id'])) {
                                     <?php else: ?>
                                         <?php foreach ($room_maintenance as $log): ?>
                                             <div
-                                                style="border-left: 3px solid var(--primary); padding-left: 1rem; margin-bottom: 1rem;">
+                                                style="border-bottom: 1px solid #eff1f2; padding-bottom: 0.75rem; margin-bottom: 0.75rem;">
                                                 <small class="text-muted"><?= htmlspecialchars($log['date']) ?></small>
                                                 <div style="font-weight:600;"><?= htmlspecialchars($log['subject']) ?></div>
                                                 <p style="font-size:0.9rem; margin:0;"><?= htmlspecialchars($log['details']) ?></p>

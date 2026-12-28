@@ -38,7 +38,12 @@ if (!file_exists($uploadDir)) {
     mkdir($uploadDir, 0777, true);
 }
 
-// Fetch attendance and izin status for today
+// Fetch attendance, izin status, and photo-exemption privilege for today
+$stmtUserPriv = $db->prepare("SELECT exempt_foto, exempt_foto_until FROM users WHERE id = ?");
+$stmtUserPriv->execute([$user_id]);
+$user_priv_row = $stmtUserPriv->fetch(PDO::FETCH_ASSOC) ?: [];
+$user_exempt_foto = function_exists('is_user_exempt_foto') ? is_user_exempt_foto($user_priv_row, $date) : false;
+
 $stmt = $db->prepare("SELECT * FROM attendance WHERE user_id = ? AND date = ?");
 $stmt->execute([$user_id, $date]);
 $attendance_row = $stmt->fetch(PDO::FETCH_ASSOC);
@@ -211,12 +216,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                 }
 
-                $wajib_foto = $settings['wajib_foto'] ?? 0;
-                if ($wajib_foto == 1 && empty($foto_path)) {
+                $wajib_foto = (($settings['wajib_foto'] ?? 0) == 1) && !$user_exempt_foto;
+                if ($wajib_foto && empty($foto_path)) {
                     $error = 'Foto masuk wajib dilampirkan.';
                 } else {
                     $status = $late ? 'Terlambat' : 'Tepat Waktu';
-                    $keterangan = $status;
+                    $keterangan = ($user_exempt_foto && empty($foto_path) && ($settings['wajib_foto'] ?? 0) == 1)
+                        ? ($status . ' (Tanpa Wajah)')
+                        : $status;
 
                     try {
                         $stmt = $db->prepare("INSERT INTO attendance (user_id, date, jam_masuk, status, keterangan, lokasi_lat, lokasi_lng, jarak, foto_masuk) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
@@ -391,8 +398,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
 
-            $wajib_foto = $settings['wajib_foto'] ?? 0;
-            if ($wajib_foto == 1 && empty($foto_path)) {
+            $wajib_foto = (($settings['wajib_foto'] ?? 0) == 1) && !$user_exempt_foto;
+            if ($wajib_foto && empty($foto_path)) {
                 $error = 'Foto bukti ' . $label_izin . ' wajib dilampirkan.';
             } else {
                 $stmt = $db->prepare("INSERT INTO izin (user_id, date, jenis_izin, keterangan, foto, status, lokasi_lat, lokasi_lng, jarak) VALUES (?, ?, ?, ?, ?, 'approved', ?, ?, ?)");

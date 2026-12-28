@@ -172,7 +172,7 @@ require_once 'include_header.php';
     }
 
     .kpi-card {
-        border-left: 4px solid #4361ee;
+        border: 1px solid #e4e7e9;
         border-radius: var(--radius-lg, 0.75rem);
         transition: transform 0.2s ease, box-shadow 0.2s ease;
     }

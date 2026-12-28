@@ -214,11 +214,11 @@ function formatIndonesianDate($date)
 
             /* Ensure colors print for headers if background graphics enabled */
             .entry-header {
-                background-color: #4f46e5 !important;
+                background-color: #131416 !important;
                 color: white !important;
                 -webkit-print-color-adjust: exact;
                 print-color-adjust: exact;
-                border: 1px solid #4f46e5 !important;
+                border: 1px solid #131416 !important;
             }
         }
 

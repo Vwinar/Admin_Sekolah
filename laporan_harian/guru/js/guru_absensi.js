@@ -54,8 +54,8 @@ function updateIzinFormLabels() {
     const alasanInput = document.getElementById('alasanIzinInput');
     const submitLabel = document.getElementById('izinSubmitLabel');
 
-    if (lblTanggal) lblTanggal.textContent = meta.isDL ? 'TANGGAL DINAS LUAR' : 'TANGGAL IZIN';
-    if (lblAlasan) lblAlasan.textContent = meta.isDL ? 'KETERANGAN / TUGAS DINAS LUAR' : 'ALASAN / KETERANGAN IZIN';
+    if (lblTanggal) lblTanggal.textContent = meta.isDL ? 'Tanggal dinas luar' : 'Tanggal izin';
+    if (lblAlasan) lblAlasan.textContent = meta.isDL ? 'Keterangan / tugas dinas luar' : 'Alasan / keterangan izin';
     if (alasanInput) alasanInput.placeholder = meta.isDL ? 'Tuliskan detail tugas atau kegiatan dinas luar...' : 'Tuliskan detail alasan izin Anda...';
     if (submitLabel) submitLabel.textContent = meta.isDL ? 'Ajukan Dinas Luar (DL)' : 'Ajukan Izin Sekarang';
 }
@@ -74,22 +74,22 @@ function showConfirmModal(section) {
     if (!modal || !content || !titleEl || !msgEl || !iconContainer || !icon || !submitBtn) return;
 
     // Reset classes
-    iconContainer.className = "w-16 h-16 rounded-full flex items-center justify-center shadow-inner ";
+    iconContainer.className = "w-16 h-16 rounded-full flex items-center justify-center  ";
     icon.className = "";
-    submitBtn.className = "flex-1 text-white font-bold text-xs py-3 rounded-lg transition duration-200 shadow-lg ";
+    submitBtn.className = "flex-1 font-semibold text-xs py-3 rounded-md transition duration-200 border";
 
     if (section === 'Masuk') {
         titleEl.textContent = 'Konfirmasi Absen Masuk';
         msgEl.innerHTML = 'Apakah Anda yakin ingin mengirim <strong>Absen Masuk</strong> hari ini?';
-        iconContainer.classList.add('bg-indigo-50', 'text-indigo-600', 'border', 'border-indigo-100');
+        iconContainer.classList.add('bg-[#e6f1f4]', 'text-[#1b6c80]', 'border', 'border-[#b8d8e0]');
         icon.className = 'fas fa-fingerprint';
-        submitBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700', 'shadow-indigo-600/10');
+        submitBtn.classList.add('bg-[#e6f1f4]', 'hover:bg-[#d7eaef]', 'text-[#134e5c]', 'border-[#1b6c80]');
     } else if (section === 'Pulang') {
         titleEl.textContent = 'Konfirmasi Absen Pulang';
         msgEl.innerHTML = 'Apakah Anda yakin ingin mengirim <strong>Absen Pulang</strong> sekarang?';
         iconContainer.classList.add('bg-amber-50', 'text-amber-500', 'border', 'border-amber-100');
         icon.className = 'fas fa-sign-out-alt';
-        submitBtn.classList.add('bg-amber-500', 'hover:bg-amber-600', 'shadow-amber-500/10');
+        submitBtn.classList.add('bg-amber-50', 'hover:bg-amber-100', 'text-amber-800', 'border-amber-500');
     } else if (section === 'Izin') {
         const meta = getSelectedIzinMeta();
         titleEl.textContent = meta.confirmTitle;
@@ -151,7 +151,7 @@ function showNotification(message, type = 'info', title = 'Pemberitahuan') {
     titleEl.textContent = title;
     msgEl.textContent = message;
 
-    iconContainer.className = "w-16 h-16 rounded-lg flex items-center justify-center ";
+    iconContainer.className = "w-16 h-16 rounded-md flex items-center justify-center ";
     icon.className = "";
 
     if (type === 'success') {
@@ -210,8 +210,8 @@ function showToast(message, type = 'error') {
     const headerText = isSuccess ? 'Berhasil' : 'Gagal';
 
     toastContainer.innerHTML = `
-        <div class="border rounded-lg shadow-xl p-4 flex items-center gap-3 ${bgClass}">
-            <div class="w-10 h-10 rounded-lg flex items-center justify-center flex-shrink-0 ${iconBgClass}">
+        <div class="border rounded-md shadow-lg p-4 flex items-center gap-3 ${bgClass}">
+            <div class="w-10 h-10 rounded-md flex items-center justify-center flex-shrink-0 ${iconBgClass}">
                 <i class="${iconClass} text-lg"></i>
             </div>
             <div class="flex-1">
@@ -283,12 +283,20 @@ function setLocation(section, retryAttempt = 0) {
             const retryBtn = document.getElementById(`retryGps${section}`);
             if (retryBtn) retryBtn.classList.add('hidden');
 
-            if (statusEl) statusEl.textContent = "✓ Aktif";
             if (statusEl) {
-                statusEl.className = "text-[10px] font-bold text-emerald-500 bg-emerald-50 px-2 py-0.5 rounded-lg";
+                if (section === 'Izin') {
+                    statusEl.textContent = "GPS siap";
+                    statusEl.className = "text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#f4f6f8] text-[#595d60] border border-[#e4e7e9]";
+                } else if (distance > RADIUS_METERS) {
+                    statusEl.textContent = "Di luar radius";
+                    statusEl.className = "text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#ffedea] text-[#831c1e] border border-[#fecaca]";
+                } else {
+                    statusEl.textContent = "Dalam radius";
+                    statusEl.className = "text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#dcfae5] text-[#04250e] border border-[#a7f3d0]";
+                }
             }
             if (infoEl) {
-                infoEl.textContent = `Akurasi GPS: ${Math.round(acc)}m (Jarak: ${Math.round(distance)}m)`;
+                infoEl.textContent = `Akurasi ±${Math.round(acc)} m`;
             }
 
             const latInput = document.getElementById(`lokasiLat${section}`);
@@ -339,8 +347,8 @@ function setLocation(section, retryAttempt = 0) {
                     L.marker([SCHOOL_LAT, SCHOOL_LNG], { icon: SCHOOL_MARKER_ICON }).addTo(map).bindPopup('Sekolah');
 
                     // Draw path and radius circle
-                    L.polyline([[lat, lng], [SCHOOL_LAT, SCHOOL_LNG]], { color: '#6366f1', weight: 2, dashArray: '4,4' }).addTo(map);
-                    L.circle([SCHOOL_LAT, SCHOOL_LNG], { color: '#10b981', fillColor: '#10b981', fillOpacity: 0.08, radius: RADIUS_METERS, weight: 1.5 }).addTo(map);
+                    L.polyline([[lat, lng], [SCHOOL_LAT, SCHOOL_LNG]], { color: '#1b6c80', weight: 2, dashArray: '4,4' }).addTo(map);
+                    L.circle([SCHOOL_LAT, SCHOOL_LNG], { color: '#1e7b4f', fillColor: '#1e7b4f', fillOpacity: 0.08, radius: RADIUS_METERS, weight: 1.5 }).addTo(map);
 
                     // Auto adjust viewport
                     const bounds = L.latLngBounds([[lat, lng], [SCHOOL_LAT, SCHOOL_LNG]]);
@@ -362,20 +370,11 @@ function setLocation(section, retryAttempt = 0) {
                 if (submitBtn && section !== 'Izin') {
                     if (distance > RADIUS_METERS) {
                         submitBtn.disabled = true;
-                        submitBtn.classList.add('opacity-50', 'cursor-not-allowed');
-                        submitBtn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
-                        submitBtn.classList.add('bg-slate-400');
                         showRadiusWarning(distance);
+                    } else if (!registeredDescriptorStr && WAJIB_FOTO) {
+                        submitBtn.disabled = true;
                     } else {
-                        if (!registeredDescriptorStr && WAJIB_FOTO) {
-                            submitBtn.disabled = true;
-                            submitBtn.classList.add('opacity-50', 'cursor-not-allowed', 'bg-slate-400');
-                            submitBtn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
-                        } else {
-                            submitBtn.disabled = false;
-                            submitBtn.classList.remove('opacity-50', 'cursor-not-allowed', 'bg-slate-400');
-                            submitBtn.classList.add('bg-indigo-600');
-                        }
+                        submitBtn.disabled = false;
                     }
                 }
             }
@@ -385,8 +384,8 @@ function setLocation(section, retryAttempt = 0) {
             console.error('GPS error:', error);
 
             if (statusEl) {
-                statusEl.textContent = "⚠ Error GPS";
-                statusEl.className = "text-[10px] font-bold text-rose-500 bg-rose-50 px-2 py-0.5 rounded-lg";
+                statusEl.textContent = "Error GPS";
+                statusEl.className = "text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#ffedea] text-[#831c1e] border border-[#fecaca]";
             }
 
             if (retryAttempt < maxRetries) {
@@ -734,7 +733,7 @@ async function previewFoto(event, imgId, hiddenInputId) {
                         if (detection) {
                             const box = detection.box || (detection.detection && detection.detection.box);
                             if (box) {
-                                ctx.strokeStyle = '#10b981';
+                                ctx.strokeStyle = '#1e7b4f';
                                 ctx.lineWidth = 4;
                                 ctx.strokeRect(box.x, box.y, box.width, box.height);
                             }
@@ -804,12 +803,12 @@ function showTab(tabName) {
     if (content) content.classList.remove('hidden');
 
     document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.remove('active', 'bg-white', 'text-indigo-600', 'shadow-sm');
+        btn.classList.remove('active', 'bg-white', 'text-[#1b6c80]');
         btn.classList.add('text-slate-400');
     });
     const activeBtn = document.getElementById(`tab_${tabName}`);
     if (activeBtn) {
-        activeBtn.classList.add('active', 'bg-white', 'text-indigo-600', 'shadow-sm');
+        activeBtn.classList.add('active', 'bg-white', 'text-[#1b6c80]');
         activeBtn.classList.remove('text-slate-400');
     }
 
@@ -867,25 +866,25 @@ function updateFaceDetectionStatus() {
     badges.forEach(badge => {
         if (badge) {
             if (!registeredDescriptorStr && !WAJIB_FOTO) {
-                badge.className = "text-[9px] font-bold px-2 py-0.5 rounded-lg bg-slate-100 text-slate-600 border border-slate-200";
-                badge.innerHTML = '<i class="fas fa-camera mr-1"></i> Foto: Opsional';
+                badge.className = "text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#f4f6f8] text-[#595d60] border border-[#e4e7e9]";
+                badge.textContent = 'Opsional';
                 return;
             }
 
             if (isLoaded) {
                 if (useFaceMatching) {
-                    badge.className = "text-[9px] font-bold px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-100";
-                    badge.innerHTML = '<i class="fas fa-shield-alt mr-1"></i> Face Matching: Ready (Aktif)';
+                    badge.className = "text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#f4f6f8] text-[#595d60] border border-[#e4e7e9]";
+                    badge.textContent = 'Wajah siap';
                 } else if (useFaceDetection) {
-                    badge.className = "text-[9px] font-bold px-2 py-0.5 rounded-lg bg-teal-50 text-teal-600 border border-teal-100";
-                    badge.innerHTML = '<i class="fas fa-user-check mr-1"></i> Deteksi Wajah: Ready (Fallback Selfie)';
+                    badge.className = "text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#f4f6f8] text-[#595d60] border border-[#e4e7e9]";
+                    badge.textContent = 'Deteksi wajah';
                 } else {
-                    badge.className = "text-[9px] font-bold px-2 py-0.5 rounded-lg bg-amber-50 text-amber-600 border border-amber-100";
-                    badge.innerHTML = '<i class="fas fa-camera mr-1"></i> Mode Selfie: Ready (Fallback Perangkat)';
+                    badge.className = "text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#fffbeb] text-[#92400e] border border-[#fde68a]";
+                    badge.textContent = 'Mode selfie';
                 }
             } else {
-                badge.className = "text-[9px] font-bold px-2 py-0.5 rounded-lg bg-rose-50 text-rose-600 border border-rose-100 animate-pulse";
-                badge.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Menyiapkan Face API...';
+                badge.className = "text-[11px] font-medium px-2 py-0.5 rounded-full bg-[#f4f6f8] text-[#595d60] border border-[#e4e7e9]";
+                badge.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i> Menyiapkan...';
             }
         }
     });
@@ -893,14 +892,14 @@ function updateFaceDetectionStatus() {
     const labelMasuk = document.getElementById('cameraTriggerTextMasuk');
     const labelPulang = document.getElementById('cameraTriggerTextPulang');
     if (!registeredDescriptorStr && !WAJIB_FOTO) {
-        if (labelMasuk) labelMasuk.textContent = "Ambil Selfie (Opsional)";
-        if (labelPulang) labelPulang.textContent = "Ambil Selfie (Opsional)";
+        if (labelMasuk) labelMasuk.textContent = "Ambil selfie";
+        if (labelPulang) labelPulang.textContent = "Ambil selfie";
     } else if (isLoaded) {
-        if (labelMasuk) labelMasuk.textContent = "Ambil Selfie (Aktif)";
-        if (labelPulang) labelPulang.textContent = "Ambil Selfie (Aktif)";
+        if (labelMasuk) labelMasuk.textContent = "Ambil selfie";
+        if (labelPulang) labelPulang.textContent = "Ambil selfie";
     } else {
-        if (labelMasuk) labelMasuk.textContent = "Menyiapkan Face API...";
-        if (labelPulang) labelPulang.textContent = "Menyiapkan Face API...";
+        if (labelMasuk) labelMasuk.textContent = "Menyiapkan kamera...";
+        if (labelPulang) labelPulang.textContent = "Menyiapkan kamera...";
     }
 }
 

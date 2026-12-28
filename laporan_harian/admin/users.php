@@ -204,6 +204,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
     $gender = $_POST['gender'] ?? '';
     $ekstrakurikuler = $_POST['ekstrakurikuler'] ?? [];
     $auto_absen = ($role === 'guru' && !empty($_POST['auto_absen'])) ? 1 : 0;
+    $exempt_foto = ($role === 'guru' && !empty($_POST['exempt_foto'])) ? 1 : 0;
+    $exempt_foto_until_raw = trim((string) ($_POST['exempt_foto_until'] ?? ''));
+    $exempt_foto_until = ($exempt_foto && preg_match('/^\d{4}-\d{2}-\d{2}$/', $exempt_foto_until_raw)) ? $exempt_foto_until_raw : null;
 
     if ($user_id_to_edit) {
         $current_school = $_SESSION['school_id'] ?? null;
@@ -221,11 +224,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
 
                 if ($new_password !== '') {
                     $hashed = password_hash($new_password, PASSWORD_DEFAULT);
-                    $stmt = $db->prepare("UPDATE users SET username = ?, password = ?, role = ?, full_name = ?, subject = ?, assigned_class = ?, nip = ?, auto_absen = ? WHERE id = ?");
-                    $stmt->execute([$username, $hashed, $role, $full_name, $subject, $assigned_class, $nip, $auto_absen, $user_id_to_edit]);
+                    $stmt = $db->prepare("UPDATE users SET username = ?, password = ?, role = ?, full_name = ?, subject = ?, assigned_class = ?, nip = ?, auto_absen = ?, exempt_foto = ?, exempt_foto_until = ? WHERE id = ?");
+                    $stmt->execute([$username, $hashed, $role, $full_name, $subject, $assigned_class, $nip, $auto_absen, $exempt_foto, $exempt_foto_until, $user_id_to_edit]);
                 } else {
-                    $stmt = $db->prepare("UPDATE users SET username = ?, role = ?, full_name = ?, subject = ?, assigned_class = ?, nip = ?, auto_absen = ? WHERE id = ?");
-                    $stmt->execute([$username, $role, $full_name, $subject, $assigned_class, $nip, $auto_absen, $user_id_to_edit]);
+                    $stmt = $db->prepare("UPDATE users SET username = ?, role = ?, full_name = ?, subject = ?, assigned_class = ?, nip = ?, auto_absen = ?, exempt_foto = ?, exempt_foto_until = ? WHERE id = ?");
+                    $stmt->execute([$username, $role, $full_name, $subject, $assigned_class, $nip, $auto_absen, $exempt_foto, $exempt_foto_until, $user_id_to_edit]);
                 }
 
                 // Jika role siswa, update student_details dan activities
@@ -289,6 +292,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
     $gender = $_POST['gender'] ?? '';
     $ekstrakurikuler = $_POST['ekstrakurikuler'] ?? [];
     $auto_absen = ($role === 'guru' && !empty($_POST['auto_absen'])) ? 1 : 0;
+    $exempt_foto = ($role === 'guru' && !empty($_POST['exempt_foto'])) ? 1 : 0;
+    $exempt_foto_until_raw = trim((string) ($_POST['exempt_foto_until'] ?? ''));
+    $exempt_foto_until = ($exempt_foto && preg_match('/^\d{4}-\d{2}-\d{2}$/', $exempt_foto_until_raw)) ? $exempt_foto_until_raw : null;
 
     $current_school = $_SESSION['school_id'] ?? null;
     $reservation = reserve_global_username($username, $current_school);
@@ -299,8 +305,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
             $db->beginTransaction();
 
             $hashed = password_hash($password, PASSWORD_DEFAULT);
-            $stmt = $db->prepare("INSERT INTO users (username, password, role, full_name, subject, assigned_class, nip, auto_absen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-            $stmt->execute([$username, $hashed, $role, $full_name, $subject, $assigned_class, $nip, $auto_absen]);
+            $stmt = $db->prepare("INSERT INTO users (username, password, role, full_name, subject, assigned_class, nip, auto_absen, exempt_foto, exempt_foto_until) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $stmt->execute([$username, $hashed, $role, $full_name, $subject, $assigned_class, $nip, $auto_absen, $exempt_foto, $exempt_foto_until]);
             $userId = (int)$db->lastInsertId();
 
             if ($role === 'siswa') {
@@ -528,7 +534,7 @@ if (!function_exists('tgl_indo')) {
         .icon-total { background: #f1f5f9; color: #475569; }
         .icon-guru { background: #ecfdf5; color: #059669; }
         .icon-siswa { background: #eff6ff; color: #2563eb; }
-        .icon-admin { background: #faf5ff; color: #7e22ce; }
+        .icon-admin { background: #e6f1f4; color: #134e5c; }
 
         .kpi-content {
             display: flex;
@@ -706,7 +712,7 @@ if (!function_exists('tgl_indo')) {
 
         .avatar-guru { background: #ecfdf5; border: 1px solid #a7f3d0; color: #047857; }
         .avatar-siswa { background: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; }
-        .avatar-admin { background: #faf5ff; border: 1px solid #e9d5ff; color: #7e22ce; }
+        .avatar-admin { background: #e6f1f4; border: 1px solid #b8d8e0; color: #134e5c; }
 
         .user-name-box {
             display: flex;
@@ -739,7 +745,7 @@ if (!function_exists('tgl_indo')) {
 
         .role-badge-guru { background-color: #ecfdf5; border: 1px solid #a7f3d0; color: #059669; }
         .role-badge-siswa { background-color: #eff6ff; border: 1px solid #bfdbfe; color: #1d4ed8; }
-        .role-badge-admin { background-color: #faf5ff; border: 1px solid #e9d5ff; color: #7e22ce; }
+        .role-badge-admin { background-color: #e6f1f4; border: 1px solid #b8d8e0; color: #134e5c; }
 
         .gender-badge {
             display: inline-flex;
@@ -1053,7 +1059,7 @@ if (!function_exists('tgl_indo')) {
                     </div>
                     <div class="kpi-content">
                         <span class="kpi-label">Guru Pengajar</span>
-                        <span class="kpi-number" style="color: #059669;"><?= $kpi_guru ?></span>
+                        <span class="kpi-number" style="color: #131416;"><?= $kpi_guru ?></span>
                     </div>
                 </div>
                 <div class="kpi-card">
@@ -1062,7 +1068,7 @@ if (!function_exists('tgl_indo')) {
                     </div>
                     <div class="kpi-content">
                         <span class="kpi-label">Siswa Terdaftar</span>
-                        <span class="kpi-number" style="color: #2563eb;"><?= $kpi_siswa ?></span>
+                        <span class="kpi-number" style="color: #131416;"><?= $kpi_siswa ?></span>
                     </div>
                 </div>
                 <div class="kpi-card">
@@ -1071,7 +1077,7 @@ if (!function_exists('tgl_indo')) {
                     </div>
                     <div class="kpi-content">
                         <span class="kpi-label">Administrator</span>
-                        <span class="kpi-number" style="color: #7e22ce;"><?= $kpi_admin ?></span>
+                        <span class="kpi-number" style="color: #131416;"><?= $kpi_admin ?></span>
                     </div>
                 </div>
             </div>
@@ -1165,6 +1171,13 @@ if (!function_exists('tgl_indo')) {
                                                             <i class="fas fa-clock"></i> Auto
                                                         </span>
                                                     <?php endif; ?>
+                                                    <?php if ($role_clean === 'guru' && function_exists('is_user_exempt_foto') && is_user_exempt_foto($u)):
+                                                        $untilTxt = !empty($u['exempt_foto_until']) ? 's/d ' . date('d/m/Y', strtotime($u['exempt_foto_until'])) : 'tanpa batas';
+                                                    ?>
+                                                        <span style="display:inline-flex;align-items:center;gap:3px;margin-left:4px;padding:2px 6px;border-radius:999px;font-size:0.65rem;font-weight:700;background:#e6f1f4;color:#134e5c;border:1px solid #b8d8e0;" title="Bebas wajib wajah (<?= htmlspecialchars($untilTxt) ?>)">
+                                                            <i class="fas fa-camera-slash"></i> Bebas Wajah
+                                                        </span>
+                                                    <?php endif; ?>
                                                 </td>
                                                 <td style="font-size: 0.78rem;"><?= htmlspecialchars($u['subject'] ?: '-') ?></td>
                                                 <td style="font-weight: 600; font-size: 0.78rem;"><?= htmlspecialchars($u['assigned_class'] ?: '-') ?></td>
@@ -1194,7 +1207,7 @@ if (!function_exists('tgl_indo')) {
                                                 <td>
                                                     <div class="action-cell">
                                                         <button type="button" class="btn-action btn-edit-action"
-                                                            onclick="openEditModal(<?= $u['id'] ?>, '<?= addslashes($u['username']) ?>', '<?= addslashes($u['full_name']) ?>', '<?= addslashes($u['role']) ?>', '<?= addslashes($u['subject'] ?? '') ?>', '<?= addslashes($u['assigned_class'] ?? '') ?>', '<?= addslashes($u['nip'] ?? '') ?>', <?= !empty($u['auto_absen']) ? 1 : 0 ?>)">
+                                                            onclick="openEditModal(<?= $u['id'] ?>, '<?= addslashes($u['username']) ?>', '<?= addslashes($u['full_name']) ?>', '<?= addslashes($u['role']) ?>', '<?= addslashes($u['subject'] ?? '') ?>', '<?= addslashes($u['assigned_class'] ?? '') ?>', '<?= addslashes($u['nip'] ?? '') ?>', <?= !empty($u['auto_absen']) ? 1 : 0 ?>, <?= !empty($u['exempt_foto']) ? 1 : 0 ?>, '<?= addslashes($u['exempt_foto_until'] ?? '') ?>')">
                                                             <i class="fas fa-pen-to-square"></i> Edit
                                                         </button>
                                                         <button type="button" class="btn-action btn-delete-action"
@@ -1316,6 +1329,20 @@ if (!function_exists('tgl_indo')) {
                                     <small style="display: block; font-weight: 400; color: #b45309; margin-top: 2px;">Jam datang &amp; pulang diisi otomatis setiap hari efektif sesuai jadwal sekolah.</small>
                                 </span>
                             </label>
+                        </div>
+
+                        <div id="addExemptFotoGroup" class="form-group" style="background: #e6f1f4; border: 1px solid #b8d8e0; border-radius: var(--radius-lg); padding: 0.75rem;">
+                            <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; font-size: 0.8rem; color: #134e5c; font-weight: 600; margin: 0;">
+                                <input type="checkbox" name="exempt_foto" id="addExemptFoto" value="1" style="margin-top: 2px;" onchange="toggleExemptFotoDate('add')">
+                                <span>
+                                    Privilege Bebas Wajib Wajah / Foto (HP Rusak / Error)
+                                    <small style="display: block; font-weight: 400; color: #1b6c80; margin-top: 2px;">Guru tetap wajib berada di dalam radius GPS sekolah, tetapi boleh absen tanpa foto wajah.</small>
+                                </span>
+                            </label>
+                            <div id="addExemptFotoDateWrap" style="display: none; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid #b8d8e0;">
+                                <label class="form-label" for="addExemptFotoUntil" style="font-size: 0.75rem; color: #134e5c; margin-bottom: 0.25rem;">Berlaku sampai tanggal (kosongkan = tanpa batas waktu)</label>
+                                <input type="date" name="exempt_foto_until" id="addExemptFotoUntil" class="form-control" style="height: 34px; font-size: 0.8rem; background: #ffffff;">
+                            </div>
                         </div>
 
                         <button type="submit" id="addSubmitBtn" class="btn-submit-brand">
@@ -1460,6 +1487,20 @@ if (!function_exists('tgl_indo')) {
                     </label>
                 </div>
 
+                <div id="editExemptFotoGroup" class="form-group" style="background: #e6f1f4; border: 1px solid #b8d8e0; border-radius: var(--radius-lg); padding: 0.75rem;">
+                    <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; font-size: 0.8rem; color: #134e5c; font-weight: 600; margin: 0;">
+                        <input type="checkbox" name="exempt_foto" id="editExemptFoto" value="1" style="margin-top: 2px;" onchange="toggleExemptFotoDate('edit')">
+                        <span>
+                            Privilege Bebas Wajib Wajah / Foto (HP Rusak / Error)
+                            <small style="display: block; font-weight: 400; color: #1b6c80; margin-top: 2px;">Guru tetap wajib berada di dalam radius GPS sekolah, tetapi boleh absen tanpa foto wajah.</small>
+                        </span>
+                    </label>
+                    <div id="editExemptFotoDateWrap" style="display: none; margin-top: 0.6rem; padding-top: 0.6rem; border-top: 1px solid #b8d8e0;">
+                        <label class="form-label" for="editExemptFotoUntil" style="font-size: 0.75rem; color: #134e5c; margin-bottom: 0.25rem;">Berlaku sampai tanggal (kosongkan = tanpa batas waktu)</label>
+                        <input type="date" name="exempt_foto_until" id="editExemptFotoUntil" class="form-control" style="height: 34px; font-size: 0.8rem; background: #ffffff;">
+                    </div>
+                </div>
+
                 <div class="modal-buttons">
                     <button type="button" class="btn-cancel" onclick="closeEditModal()">Batal</button>
                     <button type="submit" id="editSubmitBtn" class="btn-submit-brand" style="width: auto; padding: 0.5rem 1.25rem; margin-top: 0;">
@@ -1475,7 +1516,7 @@ if (!function_exists('tgl_indo')) {
         window.CURRENT_SCHOOL_ID = <?= json_encode($_SESSION['school_id'] ?? 'default') ?>;
     </script>
     <script src="js/admin_sidebar.js"></script>
-    <script src="js/admin_users.js"></script>
+    <script src="js/admin_users.js?v=<?= @filemtime(__DIR__ . '/js/admin_users.js') ?: '2' ?>"></script>
     <script>
         // Interactive Client-Side Filter & Search for Data-Grid Craft
         document.addEventListener('DOMContentLoaded', function () {

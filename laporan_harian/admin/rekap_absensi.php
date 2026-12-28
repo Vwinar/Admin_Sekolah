@@ -756,8 +756,8 @@ uksort($summary, 'strnatcasecmp');
             }
 
             /* Clear cell colors on print */
-            .bg-slate-50, .bg-blue-50, .bg-teal-50, .bg-emerald-50, .bg-amber-50, .bg-purple-50, .bg-rose-50,
-            .text-slate-400, .text-blue-600, .text-teal-700, .text-emerald-600, .text-amber-600, .text-purple-600, .text-rose-600, .text-rose-500 {
+            .bg-slate-50, .bg-blue-50, .bg-teal-50, .bg-emerald-50, .bg-amber-50, .bg-[#e6f1f4], .bg-rose-50,
+            .text-slate-400, .text-blue-600, .text-teal-700, .text-emerald-600, .text-amber-600, .text-[#1b6c80], .text-rose-600, .text-rose-500 {
                 background-color: transparent !important;
                 background: transparent !important;
                 color: black !important;
@@ -929,7 +929,7 @@ uksort($summary, 'strnatcasecmp');
     </script>
     <div class="min-h-screen flex flex-col md:flex-row" id="app-layout">
         <!-- Sidebar Navigation (no-print) -->
-        <div id="sidebar-container" class="no-print bg-[#f5f7f6] text-[#131416] w-full md:w-[232px] p-4 md:min-h-screen z-20 flex flex-col justify-between flex-shrink-0 transition-all duration-200">
+        <div id="sidebar-container" class="no-print bg-[#f5f7f6] text-[#131416] w-full md:w-[232px] p-4 md:min-h-screen z-20 flex flex-col justify-between flex-shrink-0 transition-colors duration-200">
             <div>
                 <!-- Brand Title -->
                 <div class="flex items-center justify-between md:justify-start md:space-x-2.5 mb-4 pb-3.5 border-b border-[#e4e7e9]">
@@ -1020,7 +1020,7 @@ uksort($summary, 'strnatcasecmp');
                     </a>
                     <button type="button" id="manageHolidaysBtn"
                         class="inline-flex items-center gap-1.5 bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors">
-                        <i class="fas fa-calendar-check text-xs text-purple-600"></i> Libur Nasional
+                        <i class="fas fa-calendar-check text-xs text-[#1b6c80]"></i> Libur Nasional
                     </button>
                     <button type="button" id="selectPrintDateBtn"
                         class="inline-flex items-center gap-1.5 bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors">
@@ -1181,7 +1181,7 @@ uksort($summary, 'strnatcasecmp');
                                             }
                                         }
                                         // Holiday
-                                        return 'status-libur text-purple-600 bg-purple-50/50 font-medium';
+                                        return 'status-libur text-[#1b6c80] bg-[#e6f1f4]/60 font-medium';
                                     }
                                 }
                                 
@@ -1294,16 +1294,16 @@ uksort($summary, 'strnatcasecmp');
                         <table id="summaryTable" class="min-w-full divide-y divide-slate-200 border-collapse border border-slate-200 print-container">
                             <thead>
                                 <tr class="bg-slate-50 text-slate-700">
-                                    <th scope="col" class="border border-slate-200 px-4 py-3.5 text-center text-xs font-bold uppercase tracking-wider w-12">No</th>
-                                    <th scope="col" class="border border-slate-200 px-6 py-3.5 text-left text-xs font-bold uppercase tracking-wider">Nama Guru</th>
-                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-emerald-600 bg-emerald-50/20">Tepat Waktu</th>
-                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-amber-600 bg-amber-50/20">Terlambat</th>
-                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-blue-600 bg-blue-50/20">Izin</th>
-                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-teal-700 bg-teal-50/20">DL</th>
-                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-purple-600 bg-purple-50/20">Libur</th>
-                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-rose-500 bg-rose-50/15">Tidak Absen</th>
-                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold uppercase tracking-wider font-display">Total</th>
-                                    <th scope="col" class="border border-slate-200 px-6 py-3.5 text-center text-xs font-bold uppercase tracking-wider w-40">TTD</th>
+                                    <th scope="col" class="border border-slate-200 px-4 py-3.5 text-center text-xs font-bold  w-12">No</th>
+                                    <th scope="col" class="border border-slate-200 px-6 py-3.5 text-left text-xs font-bold ">Nama Guru</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold  text-emerald-600 bg-emerald-50/20">Tepat Waktu</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold  text-amber-600 bg-amber-50/20">Terlambat</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold  text-blue-600 bg-blue-50/20">Izin</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold  text-teal-700 bg-teal-50/20">DL</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold  text-[#1b6c80] bg-[#e6f1f4]/20">Libur</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold  text-rose-500 bg-rose-50/15">Tidak Absen</th>
+                                    <th scope="col" class="border border-slate-200 px-3 py-3.5 text-center text-xs font-bold  font-display">Total</th>
+                                    <th scope="col" class="border border-slate-200 px-6 py-3.5 text-center text-xs font-bold  w-40">TTD</th>
                                 </tr>
                             </thead>
                             <tbody class="bg-white divide-y divide-slate-100">
@@ -1347,7 +1347,7 @@ uksort($summary, 'strnatcasecmp');
                                             <td class="border border-slate-200 px-3 py-3 whitespace-nowrap text-sm font-bold text-teal-700 text-center bg-teal-50/10">
                                                 <?= $data['dl'] ?>
                                             </td>
-                                            <td class="border border-slate-200 px-3 py-3 whitespace-nowrap text-sm font-bold text-purple-600 text-center bg-purple-50/10">
+                                            <td class="border border-slate-200 px-3 py-3 whitespace-nowrap text-sm font-bold text-[#1b6c80] text-center bg-[#e6f1f4]/10">
                                                 <?= $data['libur'] ?>
                                             </td>
                                             <td class="border border-slate-200 px-3 py-3 whitespace-nowrap text-sm font-bold text-rose-500 text-center bg-rose-50/5">
@@ -1394,7 +1394,7 @@ uksort($summary, 'strnatcasecmp');
                                         <i class="fas fa-search text-sm"></i>
                                     </span>
                                     <input type="text" id="logSearchInput" placeholder="Cari nama guru atau NIP..." 
-                                        class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm transition-all font-medium">
+                                        class="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm transition-colors font-medium">
                                 </div>
                                 <select id="logStatusFilter"
                                     class="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 text-sm font-medium text-slate-700">
@@ -1415,13 +1415,13 @@ uksort($summary, 'strnatcasecmp');
                         <table class="min-w-full divide-y divide-slate-200">
                             <thead class="bg-slate-50 sticky top-0 z-10">
                                 <tr>
-                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 uppercase tracking-wider w-16">No</th>
-                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Nama Guru</th>
-                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Tanggal</th>
-                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Jam Masuk / Pulang</th>
-                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Durasi Kerja</th>
-                                    <th scope="col" class="px-6 py-3.5 class text-left text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
-                                    <th scope="col" class="px-6 py-3.5 text-center text-xs font-bold text-slate-500 uppercase tracking-wider w-40">Aksi</th>
+                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500  w-16">No</th>
+                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 ">Nama Guru</th>
+                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 ">Tanggal</th>
+                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 ">Jam Masuk / Pulang</th>
+                                    <th scope="col" class="px-6 py-3.5 text-left text-xs font-bold text-slate-500 ">Durasi Kerja</th>
+                                    <th scope="col" class="px-6 py-3.5 class text-left text-xs font-bold text-slate-500 ">Status</th>
+                                    <th scope="col" class="px-6 py-3.5 text-center text-xs font-bold text-slate-500  w-40">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="logTableBody" class="bg-white divide-y divide-slate-100">
@@ -1471,7 +1471,7 @@ uksort($summary, 'strnatcasecmp');
                                                 } elseif ($s == 'DL' || $s == 'Dinas Luar') {
                                                     $cls = 'bg-teal-50 text-teal-700 border border-teal-100';
                                                 } elseif ($s == 'Libur') {
-                                                    $cls = 'bg-purple-50 text-purple-700 border border-purple-100';
+                                                    $cls = 'bg-[#e6f1f4] text-[#134e5c] border border-[#b8d8e0]';
                                                 }
                                                 ?>
                                                 <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold <?= $cls ?>">
@@ -1482,11 +1482,11 @@ uksort($summary, 'strnatcasecmp');
                                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-center">
                                                 <div class="inline-flex gap-2">
                                                     <button onclick='showDetailModal(<?= json_encode($r) ?>)'
-                                                        class="inline-flex items-center gap-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200/50 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">
+                                                        class="inline-flex items-center gap-1.5 bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200/50 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ">
                                                         <i class="fas fa-info-circle"></i> Detail
                                                     </button>
                                                     <button onclick='confirmDelete(<?= json_encode($r) ?>)'
-                                                        class="inline-flex items-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/50 px-3 py-1.5 rounded-lg text-xs font-bold transition-all shadow-sm">
+                                                        class="inline-flex items-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200/50 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ">
                                                         <i class="fas fa-trash-alt"></i> Hapus
                                                     </button>
                                                 </div>
@@ -1506,9 +1506,9 @@ uksort($summary, 'strnatcasecmp');
 
     <!-- Modal Detail (Screen Only) -->
     <div id="detailModal" class="fixed inset-0 bg-slate-900/60 hidden z-50 flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-3xl w-full p-6 space-y-4 relative max-h-[90vh] overflow-y-auto border border-slate-200 transform transition-all duration-300 scale-95 opacity-0" id="detailModalContainer">
+        <div class="bg-white rounded-2xl max-w-3xl w-full p-6 space-y-4 relative max-h-[90vh] overflow-y-auto border border-slate-200 transform transition-colors duration-300 scale-95 opacity-0" id="detailModalContainer">
             <button onclick="hideModal('detailModal')"
-                class="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-all duration-200">
+                class="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors duration-200">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                 </svg>
@@ -1528,7 +1528,7 @@ uksort($summary, 'strnatcasecmp');
 
     <!-- Modal Delete Confirmation (Screen Only) -->
     <div id="deleteModal" class="fixed inset-0 bg-slate-900/60 hidden z-50 flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 relative border border-slate-200 transform transition-all duration-300 scale-95 opacity-0" id="deleteModalContainer">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 relative border border-slate-200 transform transition-colors duration-300 scale-95 opacity-0" id="deleteModalContainer">
             <div class="flex flex-col items-center text-center p-2">
                 <div class="w-12 h-12 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center text-xl mb-3 border border-rose-100">
                     <i class="fas fa-exclamation-triangle"></i>
@@ -1541,29 +1541,29 @@ uksort($summary, 'strnatcasecmp');
             
             <div class="flex justify-end gap-2.5 mt-4 pt-2">
                 <button onclick="hideModal('deleteModal')"
-                    class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 text-sm font-semibold transition-all">Batal</button>
+                    class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 text-sm font-semibold transition-colors">Batal</button>
                 <button id="confirmDeleteBtn"
-                    class="px-5 py-2 bg-rose-600 text-white rounded-xl hover:bg-rose-700 text-sm font-semibold transition-all shadow-sm">Ya, Hapus</button>
+                    class="px-5 py-2 bg-rose-600 text-white rounded-xl hover:bg-rose-700 text-sm font-semibold transition-colors ">Ya, Hapus</button>
             </div>
         </div>
     </div>
 
     <!-- Modal for selecting print date & optional Korwil signature (Screen Only) -->
     <div id="printDateModal" class="fixed inset-0 bg-slate-900/60 hidden flex items-center justify-center z-50 p-4 no-print">
-        <div class="bg-white p-6 rounded-2xl max-w-lg w-full border border-slate-200 max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-95 opacity-0" id="printDateModalContainer">
+        <div class="bg-white p-6 rounded-2xl max-w-lg w-full border border-slate-200 max-h-[90vh] overflow-y-auto transform transition-colors duration-300 scale-95 opacity-0" id="printDateModalContainer">
             <div class="flex items-center gap-2 border-b border-slate-100 pb-3 mb-4">
                 <div class="p-2 bg-amber-50 rounded-lg text-amber-600">
                     <i class="fas fa-calendar-day text-sm"></i>
                 </div>
                 <h3 class="text-base font-bold font-display text-slate-800">Atur Tanggal Cetak &amp; Mengetahui</h3>
             </div>
-            <label class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5 pl-1">Pilih Tanggal Cetak</label>
+            <label class="block text-xs font-semibold text-slate-500  mb-1.5 pl-1">Pilih Tanggal Cetak</label>
             <input type="date" id="printDateInput" class="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500 font-medium mb-5">
 
             <div class="border-t border-slate-100 pt-4 mb-5 space-y-3">
                 <div class="flex items-center justify-between gap-2">
                     <div>
-                        <p class="text-xs font-bold text-slate-700 uppercase tracking-wider">Tanda Tangan Mengetahui (Opsional)</p>
+                        <p class="text-xs font-bold text-slate-700 ">Tanda Tangan Mengetahui (Opsional)</p>
                         <p class="text-[11px] text-slate-400">Muncul di kiri bawah saat cetak. Kosongkan semua agar bersih.</p>
                     </div>
                     <button type="button" id="clearKorwilBtn"
@@ -1598,16 +1598,16 @@ uksort($summary, 'strnatcasecmp');
 
             <div class="flex justify-end gap-2">
                 <button id="cancelPrintDateBtn"
-                    class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 text-sm font-semibold transition-all">Batal</button>
+                    class="px-4 py-2 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 text-sm font-semibold transition-colors">Batal</button>
                 <button id="confirmPrintDateBtn"
-                    class="px-5 py-2 bg-brand-900 text-white rounded-xl hover:bg-brand-950 text-sm font-semibold transition-all">Simpan</button>
+                    class="px-5 py-2 bg-brand-900 text-white rounded-xl hover:bg-brand-950 text-sm font-semibold transition-colors">Simpan</button>
             </div>
         </div>
     </div>
 
     <!-- Modal Kelola & Sinkron Libur Nasional (Screen Only) -->
     <div id="holidayModal" class="fixed inset-0 bg-slate-900/60 hidden z-50 flex items-center justify-center p-4 no-print">
-        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl transform transition-all max-h-[90vh] overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl transform transition-colors max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
                 <div>
                     <h3 class="text-lg font-bold font-display text-slate-800">Kalender Libur Nasional &amp; Cuti Bersama</h3>
@@ -1617,28 +1617,28 @@ uksort($summary, 'strnatcasecmp');
             </div>
 
             <!-- Sinkronisasi Kalender Indonesia -->
-            <div class="bg-purple-50/60 border border-purple-200/70 rounded-xl p-4 mb-4">
-                <p class="text-xs font-bold text-purple-900 uppercase tracking-wider mb-2">Sinkron Kalender Indonesia (SKB 3 Menteri)</p>
+            <div class="bg-[#f4f6f8] border border-[#e4e7e9] rounded-xl p-4 mb-4">
+                <p class="text-xs font-bold text-[#131416]  mb-2">Sinkron Kalender Indonesia (SKB 3 Menteri)</p>
                 <div class="flex flex-wrap items-center gap-2 mb-2.5">
-                    <select id="syncHolidayYear" class="px-3 py-2 bg-white border border-purple-200 rounded-lg text-sm font-semibold text-slate-700">
+                    <select id="syncHolidayYear" class="px-3 py-2 bg-white border border-[#b8d8e0] rounded-lg text-sm font-semibold text-slate-700">
                         <option value="2025" <?= ((int)$year === 2025) ? 'selected' : '' ?>>Tahun 2025</option>
                         <option value="2026" <?= ((int)$year === 2026) ? 'selected' : '' ?>>Tahun 2026</option>
                         <option value="2027" <?= ((int)$year === 2027) ? 'selected' : '' ?>>Tahun 2027</option>
                     </select>
                     <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 cursor-pointer">
-                        <input type="checkbox" id="syncIncludeCuti" checked class="rounded border-slate-300 text-purple-600">
+                        <input type="checkbox" id="syncIncludeCuti" checked class="rounded border-slate-300 text-[#1b6c80]">
                         <span>Sertakan Cuti Bersama</span>
                     </label>
                 </div>
                 <button type="button" id="runSyncHolidaysBtn"
-                    class="w-full py-2 px-4 bg-purple-700 hover:bg-purple-800 text-white rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-2">
+                    class="w-full py-2 px-4 bg-[#131416] hover:bg-[#292c30] text-white rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-2">
                     <i class="fas fa-rotate"></i> Sinkronkan Tanggal Merah &amp; Cuti Bersama
                 </button>
             </div>
 
             <!-- Tambah Libur Manual -->
             <div class="border border-slate-200 rounded-xl p-4 mb-4">
-                <p class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Tambah Tanggal Libur Manual</p>
+                <p class="text-xs font-bold text-slate-700  mb-2">Tambah Tanggal Libur Manual</p>
                 <div class="grid grid-cols-1 sm:grid-cols-5 gap-2">
                     <input type="date" id="customHolidayDate" value="<?= htmlspecialchars($month_filter . '-01') ?>"
                         class="sm:col-span-2 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-medium">
@@ -1653,7 +1653,7 @@ uksort($summary, 'strnatcasecmp');
 
             <!-- Daftar Libur Tahun Aktif -->
             <div>
-                <p class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">
+                <p class="text-xs font-bold text-slate-700  mb-2">
                     Daftar Libur Tahun <?= htmlspecialchars((string)$year) ?> (<?= count($year_holidays) ?> hari)
                 </p>
                 <div class="max-h-52 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
@@ -1665,7 +1665,7 @@ uksort($summary, 'strnatcasecmp');
                                 <div>
                                     <span class="font-mono font-semibold text-slate-700"><?= htmlspecialchars($yh['date']) ?></span>
                                     <span class="mx-1.5 text-slate-300">·</span>
-                                    <span class="text-purple-700 font-semibold"><?= htmlspecialchars($yh['description']) ?></span>
+                                    <span class="text-[#134e5c] font-semibold"><?= htmlspecialchars($yh['description']) ?></span>
                                 </div>
                                 <button type="button" onclick="deleteHolidayDate('<?= htmlspecialchars($yh['date']) ?>')"
                                     class="text-rose-500 hover:text-rose-700 px-2 py-0.5 rounded hover:bg-rose-50" title="Hapus">
@@ -1681,7 +1681,7 @@ uksort($summary, 'strnatcasecmp');
 
     <!-- Modal Image Preview (Popup Foto Full Screen) -->
     <div id="imagePreviewModal" class="fixed inset-0 bg-slate-950/80 hidden z-[100] flex items-center justify-center p-4 no-print" onclick="hideModal('imagePreviewModal')">
-        <div class="relative max-w-3xl w-full flex flex-col items-center justify-center transform transition-all duration-300 scale-95 opacity-0" id="imagePreviewModalContainer" onclick="event.stopPropagation()">
+        <div class="relative max-w-3xl w-full flex flex-col items-center justify-center transform transition-colors duration-300 scale-95 opacity-0" id="imagePreviewModalContainer" onclick="event.stopPropagation()">
             <button onclick="hideModal('imagePreviewModal')" class="absolute -top-12 right-0 md:-right-4 text-white hover:text-slate-300 transition-colors p-2 text-2xl" title="Tutup">
                 <i class="fas fa-times"></i>
             </button>

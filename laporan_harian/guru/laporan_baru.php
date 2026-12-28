@@ -11,11 +11,47 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'guru') {
 $success = '';
 $error = '';
 $activeTab = $_GET['tab'] ?? 'tab1';
-$report_id = $_GET['id'] ?? null;
+if (!in_array($activeTab, ['tab1', 'tab2', 'tab3', 'tab4'], true)) {
+    $activeTab = 'tab1';
+}
+$report_id = isset($_GET['id']) ? (int) $_GET['id'] : null;
+
+// CSRF token
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+$csrf_token = $_SESSION['csrf_token'];
+
+// Helper: safely remove uploaded file inside uploads dir
+function deleteUploadedFileSafe(string $uploadDir, ?string $filename): void {
+    if (empty($filename)) return;
+    $realDir = realpath($uploadDir);
+    $realFile = realpath($uploadDir . basename($filename));
+    if ($realDir && $realFile && str_starts_with($realFile, $realDir . DIRECTORY_SEPARATOR) && is_file($realFile)) {
+        @unlink($realFile);
+    }
+}
 
 // Fetch Master Data
 $subjects = $db->query("SELECT * FROM subjects ORDER BY name")->fetchAll();
 $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
+
+// Helper: check completion stages for a report row
+function getReportStages(array $row): array {
+    $hasTab1 = !empty($row['plan_topic']) || !empty($row['plan_learning_objective']) || !empty($row['plan_method_type']) || !empty($row['module_file']);
+    $hasTab2 = !empty($row['material_taught']) || !empty($row['attendance']) || !empty($row['achievement']);
+    $hasTab3 = !empty($row['reflection']) || !empty($row['improvement_notes']) || !empty($row['evaluation_file']);
+    $hasTab4 = !empty($row['plan_material']) || !empty($row['plan_media']) || !empty($row['plan_goal']);
+    $nextTab = !$hasTab1 ? 'tab1' : (!$hasTab2 ? 'tab2' : (!$hasTab3 ? 'tab3' : (!$hasTab4 ? 'tab4' : '')));
+    return [
+        'tab1' => $hasTab1,
+        'tab2' => $hasTab2,
+        'tab3' => $hasTab3,
+        'tab4' => $hasTab4,
+        'done' => (int) $hasTab1 + (int) $hasTab2 + (int) $hasTab3 + (int) $hasTab4,
+        'next' => $nextTab,
+    ];
+}
 
 // Pre-fill data logic
 $reportData = [];
@@ -32,47 +68,61 @@ if ($report_id) {
     $stmt->execute([$_SESSION['user_id']]);
     $userProfile = $stmt->fetch();
     $reportData['report_date'] = date('Y-m-d');
-    $reportData['subject'] = $userProfile['subject'];
-    $reportData['class_name'] = $userProfile['assigned_class'];
+    $reportData['subject'] = $userProfile['subject'] ?? '';
+    $reportData['class_name'] = $userProfile['assigned_class'] ?? '';
+    $reportData['plan_date'] = date('Y-m-d');
+    $reportData['plan_subject'] = $userProfile['subject'] ?? '';
+    $reportData['plan_class'] = $userProfile['assigned_class'] ?? '';
 }
+
+// Session context date (today for new report, or report's own date when resuming an older report)
+$sessionContextDate = ($report_id && !empty($reportData['report_date'])) ? $reportData['report_date'] : date('Y-m-d');
+$stmtSessions = $db->prepare("SELECT * FROM reports WHERE user_id = ? AND COALESCE(NULLIF(plan_date, ''), report_date) = ? ORDER BY CAST(REPLACE(COALESCE(NULLIF(plan_time, ''), 'Jam ke-99'), 'Jam ke-', '') AS INTEGER) ASC, id ASC");
+$stmtSessions->execute([$_SESSION['user_id'], $sessionContextDate]);
+$todaySessions = $stmtSessions->fetchAll();
+
+// Current report stage status
+$currentStages = $report_id ? getReportStages($reportData) : ['tab1' => false, 'tab2' => false, 'tab3' => false, 'tab4' => false, 'done' => 0, 'next' => 'tab1'];
 
 // Handle Form Submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $section = $_POST['save_section'];
+    $posted_csrf = $_POST['csrf_token'] ?? '';
+    if (!hash_equals($csrf_token, (string) $posted_csrf)) {
+        $error = "Sesi formulir tidak valid atau kedaluwarsa. Muat ulang halaman lalu coba kembali.";
+    } else {
+    $section = $_POST['save_section'] ?? 'tab1';
     $uploadDir = __DIR__ . '/../uploads/';
-    if (!is_dir($uploadDir))
-        mkdir($uploadDir, 0777, true);
+    if (!is_dir($uploadDir)) {
+        mkdir($uploadDir, 0755, true);
+    }
 
     try {
         if (!$report_id) {
-            // Get report_date from POST or use today's date as fallback
-            $report_date = $_POST['report_date'] ?? date('Y-m-d');
-            $sql = "INSERT INTO reports (user_id, report_date, created_at) VALUES (?, ?, CURRENT_TIMESTAMP)";
-            $stmt = $db->prepare($sql);
-            $stmt->execute([$_SESSION['user_id'], $report_date]);
-            $report_id = $db->lastInsertId();
-
-            // If creating from Tab 2 or Tab 3, also save basic info if provided
-            if ($section !== 'tab1' && (isset($_POST['subject']) || isset($_POST['class_name']))) {
-                $updateBasic = "UPDATE reports SET ";
-                $basicParams = [];
-                $updates = [];
-
-                if (!empty($_POST['subject'])) {
-                    $updates[] = "subject = ?";
-                    $basicParams[] = $_POST['subject'];
-                }
-                if (!empty($_POST['class_name'])) {
-                    $updates[] = "class_name = ?";
-                    $basicParams[] = $_POST['class_name'];
-                }
-
-                if (!empty($updates)) {
-                    $updateBasic .= implode(', ', $updates) . " WHERE id = ?";
-                    $basicParams[] = $report_id;
-                    $db->prepare($updateBasic)->execute($basicParams);
-                }
+            // Respect plan_date when creating from Tab 1; keep Tab 4 standalone without falsifying today's subject
+            if ($section === 'tab1') {
+                $initialDate = $_POST['plan_date'] ?? date('Y-m-d');
+                $initialSubject = $_POST['plan_subject'] ?? null;
+                $initialClass = $_POST['plan_class'] ?? null;
+            } elseif ($section === 'tab4') {
+                $initialDate = date('Y-m-d');
+                $initialSubject = null;
+                $initialClass = null;
+            } else {
+                $initialDate = $_POST['report_date'] ?? date('Y-m-d');
+                $initialSubject = $_POST['subject'] ?? null;
+                $initialClass = $_POST['class_name'] ?? null;
             }
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $initialDate)) {
+                $initialDate = date('Y-m-d');
+            }
+
+            $sql = "INSERT INTO reports (user_id, report_date, subject, class_name, created_at) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)";
+            $stmt = $db->prepare($sql);
+            $stmt->execute([$_SESSION['user_id'], $initialDate, $initialSubject ?: null, $initialClass ?: null]);
+            $report_id = (int) $db->lastInsertId();
+            $reportData['report_date'] = $initialDate;
+            $reportData['subject'] = $initialSubject;
+            $reportData['class_name'] = $initialClass;
         }
 
         if ($section === 'tab1') {
@@ -80,45 +130,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $plan_media = isset($_POST['plan_media']) ? implode(',', $_POST['plan_media']) : '';
             $plan_assessment = isset($_POST['plan_assessment']) ? implode(',', $_POST['plan_assessment']) : '';
 
-            // Logic Upload & Delete Modul Ajar
+            // Logic Upload & Delete Modul Ajar (with orphan cleanup)
             $moduleUpdate = "";
             $uploadParams = [];
+            $oldModuleFile = $reportData['module_file'] ?? null;
 
-            // Check if user requested delete (Validation priority: Upload > Delete > Do Nothing)
-            if (isset($_POST['delete_module_file']) && $_POST['delete_module_file'] == '1') {
-                $moduleUpdate = ", module_file = ?";
-                $uploadParams = [null]; // Set to NULL in DB
-            }
-
+            // Priority: New Upload > Delete > Keep Existing
             if (isset($_FILES['module_file']) && $_FILES['module_file']['error'] === UPLOAD_ERR_OK) {
                 if ($_FILES['module_file']['size'] > 1.5 * 1024 * 1024) {
                     throw new Exception("Ukuran file PDF modul ajar maksimal adalah 1.5 MB.");
                 }
-                $ext = pathinfo($_FILES['module_file']['name'], PATHINFO_EXTENSION);
-                if (strtolower($ext) !== 'pdf')
-                    throw new Exception("Modul ajar harus PDF");
+                $ext = strtolower(pathinfo($_FILES['module_file']['name'], PATHINFO_EXTENSION));
+                if ($ext !== 'pdf') {
+                    throw new Exception("Modul ajar harus berformat PDF.");
+                }
 
                 $stmtU = $db->prepare("SELECT username FROM users WHERE id = ?");
                 $stmtU->execute([$_SESSION['user_id']]);
-                $uName = $stmtU->fetchColumn();
+                $uName = $stmtU->fetchColumn() ?: 'guru';
 
                 $sUser = preg_replace('/[^a-zA-Z0-9]/', '', $uName);
                 $sSubject = preg_replace('/[^a-zA-Z0-9]/', '', $_POST['plan_subject'] ?? 'Subject');
                 $sDate = str_replace('-', '', $_POST['plan_date'] ?? date('Ymd'));
 
                 $filename = "{$sUser}_{$sSubject}_{$sDate}_" . date('His') . ".{$ext}";
-
-                move_uploaded_file($_FILES['module_file']['tmp_name'], $uploadDir . $filename);
+                if (!move_uploaded_file($_FILES['module_file']['tmp_name'], $uploadDir . $filename)) {
+                    throw new Exception("Gagal mengunggah file PDF modul ajar. Silakan coba lagi.");
+                }
+                deleteUploadedFileSafe($uploadDir, $oldModuleFile);
                 $moduleUpdate = ", module_file = ?";
-                $uploadParams = [$filename]; // Overwrites delete param if exists
+                $uploadParams = [$filename];
+            } elseif (isset($_POST['delete_module_file']) && $_POST['delete_module_file'] == '1') {
+                deleteUploadedFileSafe($uploadDir, $oldModuleFile);
+                $moduleUpdate = ", module_file = ?";
+                $uploadParams = [null];
             }
 
+            $syncHeader = empty($reportData['material_taught'])
+                ? ", report_date = ?, subject = ?, class_name = ?"
+                : "";
             $sql = "UPDATE reports SET 
                     plan_date=?, plan_subject=?, plan_class=?, plan_time=?, 
                     plan_topic=?, plan_learning_objective=?, plan_method_type=?, 
                     plan_media_used=?, plan_assessment_used=?, plan_notes=?
+                    $syncHeader
                     $moduleUpdate
-                    WHERE id=?";
+                    WHERE id=? AND user_id=?";
 
             $execParams = [
                 $_POST['plan_date'],
@@ -132,19 +189,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $plan_assessment,
                 $_POST['plan_notes'] ?? ''
             ];
+            if ($syncHeader !== '') {
+                $execParams[] = $_POST['plan_date'];
+                $execParams[] = $_POST['plan_subject'];
+                $execParams[] = $_POST['plan_class'];
+            }
 
-            // Merge params: Main params + Upload params (if any) + WHERE id param
-            $finalParams = array_merge($execParams, $uploadParams, [$report_id]);
-
+            $finalParams = array_merge($execParams, $uploadParams, [$report_id, $_SESSION['user_id']]);
             $db->prepare($sql)->execute($finalParams);
 
-            $success = "✅ Tab 1 (Rencana & Modul) berhasil disimpan!";
+            $success = "Rencana & modul berhasil disimpan.";
             $stay = $_POST['stay_on_tab'] ?? '1';
             $activeTab = ($stay === '1') ? 'tab1' : 'tab2';
 
         } elseif ($section === 'tab2') {
             // TAB 2: HARI INI (Laporan Harian)
-            // (Module upload logic moved to Tab 1)
             $params = [
                 $_POST['report_date'],
                 $_POST['subject'],
@@ -153,24 +212,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_POST['attendance'],
                 $_POST['achievement'],
                 $_POST['obstacles'],
-                $_POST['solution']
+                $_POST['solution'],
+                $report_id,
+                $_SESSION['user_id']
             ];
-
-            $currentStatus = $reportData['status'] ?? 'pending';
-            $params[] = $report_id;
 
             $sql = "UPDATE reports SET 
                     report_date = ?, subject = ?, class_name = ?, 
                     material_taught = ?, attendance = ?, achievement = ?, obstacles = ?, solution = ?
-                    WHERE id = ?";
+                    WHERE id = ? AND user_id = ?";
             $db->prepare($sql)->execute($params);
-            $success = "✅ Tab 2 (Hari Ini) berhasil disimpan!";
+            $success = "Laporan KBM hari ini berhasil disimpan.";
             $stay = $_POST['stay_on_tab'] ?? '1';
             $activeTab = ($stay === '1') ? 'tab2' : 'tab3';
 
         } elseif ($section === 'tab3') {
             // TAB 3: EVALUASI
             $evalUpdate = "";
+            $oldEvalFile = $reportData['evaluation_file'] ?? null;
             $params = [
                 $_POST['report_date'],
                 $_POST['subject'],
@@ -186,53 +245,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($data !== false) {
                     $filename = 'eval_' . time() . '_' . uniqid() . '.jpg';
                     if (file_put_contents($uploadDir . $filename, $data)) {
+                        deleteUploadedFileSafe($uploadDir, $oldEvalFile);
                         $evalUpdate = ", evaluation_file = ?";
                         $params[] = $filename;
                     }
                 }
             } elseif (isset($_FILES['evaluation_file']) && $_FILES['evaluation_file']['error'] === UPLOAD_ERR_OK) {
-                $ext = pathinfo($_FILES['evaluation_file']['name'], PATHINFO_EXTENSION);
+                $ext = strtolower(pathinfo($_FILES['evaluation_file']['name'], PATHINFO_EXTENSION));
                 $allowed = ['jpg', 'jpeg', 'png', 'webp'];
-                if (!in_array(strtolower($ext), $allowed))
-                    throw new Exception("Bukti evaluasi harus JPG/PNG");
+                if (!in_array($ext, $allowed, true)) {
+                    throw new Exception("Bukti evaluasi harus berformat JPG, PNG, atau WEBP.");
+                }
                 $filename = 'eval_' . time() . '_' . uniqid() . '.' . $ext;
                 if (move_uploaded_file($_FILES['evaluation_file']['tmp_name'], $uploadDir . $filename)) {
+                    deleteUploadedFileSafe($uploadDir, $oldEvalFile);
                     $evalUpdate = ", evaluation_file = ?";
                     $params[] = $filename;
+                } else {
+                    throw new Exception("Gagal mengunggah foto evaluasi. Silakan coba lagi.");
                 }
             }
 
             $params[] = $report_id;
+            $params[] = $_SESSION['user_id'];
 
-            $sql = "UPDATE reports SET report_date=?, subject=?, class_name=?, reflection=?, improvement_notes=? $evalUpdate WHERE id=?";
+            $sql = "UPDATE reports SET report_date=?, subject=?, class_name=?, reflection=?, improvement_notes=? $evalUpdate WHERE id=? AND user_id=?";
             $db->prepare($sql)->execute($params);
-            $success = "✅ Tab 3 (Evaluasi) berhasil disimpan!";
+            $success = "Evaluasi pembelajaran berhasil disimpan.";
             $stay = $_POST['stay_on_tab'] ?? '1';
             $activeTab = ($stay === '1') ? 'tab3' : 'tab4';
 
         } elseif ($section === 'tab4') {
-            // TAB 4: RENCANA BESOK
-            $sql = "UPDATE reports SET report_date=?, subject=?, class_name=?, plan_material=?, plan_media=?, plan_method=?, plan_goal=? WHERE id=?";
+            // TAB 4: RENCANA BESOK (independent next_plan_* columns so today's report_date/subject/class are NEVER overwritten)
+            $nextDate = trim((string) ($_POST['next_plan_date'] ?? ''));
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $nextDate)) {
+                $nextDate = date('Y-m-d', strtotime('+1 day'));
+            }
+            $nextSubject = trim((string) ($_POST['next_plan_subject'] ?? ''));
+            $nextClass = trim((string) ($_POST['next_plan_class'] ?? ''));
+
+            $sql = "UPDATE reports SET next_plan_date=?, next_plan_subject=?, next_plan_class=?, plan_material=?, plan_media=?, plan_method=?, plan_goal=? WHERE id=? AND user_id=?";
             $db->prepare($sql)->execute([
-                $_POST['report_date'],
-                $_POST['subject'],
-                $_POST['class_name'],
-                $_POST['plan_material'],
-                $_POST['plan_media'],
-                $_POST['plan_method'],
-                $_POST['plan_goal'],
-                $report_id
+                $nextDate,
+                $nextSubject !== '' ? $nextSubject : null,
+                $nextClass !== '' ? $nextClass : null,
+                $_POST['plan_material'] ?? '',
+                $_POST['plan_media'] ?? '',
+                $_POST['plan_method'] ?? '',
+                $_POST['plan_goal'] ?? '',
+                $report_id,
+                $_SESSION['user_id']
             ]);
-            $success = "✅ Tab 4 (Rencana Besok) berhasil disimpan!";
-            $stay = $_POST['stay_on_tab'] ?? '1';
-            $activeTab = ($stay === '1') ? 'tab4' : 'tab4';
+            $success = "Rencana pembelajaran besok berhasil disimpan.";
+            $activeTab = 'tab4';
         }
 
         header("Location: laporan_baru.php?id=$report_id&tab=$activeTab&msg=" . urlencode($success));
         exit;
 
     } catch (Exception $e) {
-        $error = "Gagal: " . $e->getMessage();
+        $error = $e->getMessage();
+    }
     }
 }
 $msg = $_GET['msg'] ?? '';
@@ -245,7 +318,8 @@ $msg = $_GET['msg'] ?? '';
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Buat Laporan</title>
     <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../assets/admin_antislop.css">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script>
@@ -277,13 +351,14 @@ $msg = $_GET['msg'] ?? '';
     </script>
     <style>
         :root {
-            --primary: #3ba77d;
-            --primary-hover: #2b845f;
+            --primary: #1b6c80;
+            --primary-hover: #145363;
         }
 
         body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            background-color: #f8fafc;
+            font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+            background-color: #f5f7f6;
+            color: #131416;
         }
 
         .modal {
@@ -299,36 +374,36 @@ $msg = $_GET['msg'] ?? '';
         }
 
         .modal-content {
-            background-color: #1e293b;
+            background-color: #131416;
             margin: 2% auto;
             padding: 0;
             width: 90%;
             max-width: 900px;
             height: 85vh;
-            border-radius: 1.25rem;
+            border-radius: 10px;
             display: flex;
             flex-direction: column;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            border: 1px solid #2b2d30;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
             overflow: hidden;
         }
 
         .modal-header {
-            padding: 1.25rem;
+            padding: 1rem 1.25rem;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: #0f172a;
+            background: #131416;
             color: white;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            border-bottom: 1px solid #2b2d30;
         }
 
         .close-btn {
-            color: #94a3b8;
-            font-size: 28px;
+            color: #b4b4b4;
+            font-size: 26px;
             cursor: pointer;
             line-height: 1;
-            transition: color 0.2s;
+            transition: color 0.15s ease;
         }
 
         .close-btn:hover {
@@ -342,7 +417,7 @@ $msg = $_GET['msg'] ?? '';
             display: flex;
             flex-direction: column;
             align-items: center;
-            background: #0f172a;
+            background: #1a1c1f;
         }
 
         canvas.pdf-canvas {
@@ -360,6 +435,145 @@ $msg = $_GET['msg'] ?? '';
             align-items: center;
             gap: 1rem;
         }
+
+        .session-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            flex-wrap: wrap;
+            padding: 0 0 0.875rem;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid #eff1f2;
+        }
+
+        .session-bar-left {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            min-width: 0;
+        }
+
+        .session-bar-label {
+            font-size: 0.8125rem;
+            font-weight: 500;
+            color: #595d60;
+            white-space: nowrap;
+            margin-right: 0.15rem;
+        }
+
+        .session-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            height: 32px;
+            padding: 0 0.7rem;
+            border: 1px solid #e4e7e9;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #131416;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+        }
+
+        .session-chip:hover {
+            border-color: #9dcad6;
+            background: #f4f6f8;
+        }
+
+        .session-chip.is-active {
+            border-color: #9dcad6;
+            background: #e6f1f4;
+            color: #134e5c;
+        }
+
+        .session-chip-step {
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: #595d60;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .session-chip.is-active .session-chip-step {
+            color: #1b6c80;
+        }
+
+        .btn-add-session {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            height: 32px;
+            padding: 0 0.75rem;
+            border: 1px solid #cdced1;
+            border-radius: 6px;
+            background: #ffffff;
+            color: #1b6c80;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background-color 0.15s ease, border-color 0.15s ease;
+        }
+
+        .btn-add-session:hover {
+            background: #e6f1f4;
+            border-color: #9dcad6;
+            color: #134e5c;
+        }
+
+        .form-control {
+            border-radius: 6px !important;
+            border-color: #d6d9dc !important;
+            font-size: 0.875rem !important;
+        }
+
+        .form-control:focus {
+            border-color: #1b6c80 !important;
+            box-shadow: 0 0 0 2px rgba(27, 108, 128, 0.12) !important;
+            outline: none !important;
+        }
+
+        .meta-row-flat {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+            padding-bottom: 1.25rem;
+            margin-bottom: 1.25rem;
+            border-bottom: 1px solid #eff1f2;
+        }
+
+        @media (max-width: 768px) {
+            .meta-row-flat {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .tab-btn .tab-check {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 15px;
+            height: 15px;
+            border-radius: 999px;
+            font-size: 0.625rem;
+            margin-left: 0.35rem;
+            background: #dcfae5;
+            color: #04250e;
+        }
+
+        .tab-btn .tab-empty {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            border-radius: 999px;
+            margin-left: 0.4rem;
+            background: #cdced1;
+            vertical-align: middle;
+        }
     </style>
 </head>
 
@@ -376,107 +590,118 @@ $msg = $_GET['msg'] ?? '';
                         <span></span>
                     </button>
                     <div>
-                        <h1 class="text-xl font-bold font-display" style="font-size: 1.5rem; font-weight: 700;">Laporan Mengajar Guru</h1>
-                        <p class="text-xs text-slate-400 font-semibold mt-0.5">
-                            <?= $report_id ? "Mengedit berkas laporan #$report_id" : "Mulai buat laporan harian baru" ?>
+                        <h1 style="font-size: 1.375rem; font-weight: 600; color: #131416; letter-spacing: -0.02em; margin: 0;">Laporan Mengajar Guru</h1>
+                        <p class="text-xs text-[#595d60] mt-0.5">
+                            <?php if ($report_id):
+                                $ctxTime = ($reportData['plan_time'] ?? '') ?: 'Sesi';
+                                $ctxSubj = ($reportData['plan_subject'] ?? '') ?: (($reportData['subject'] ?? '') ?: 'Rencana Bebas');
+                                $ctxClass = ($reportData['plan_class'] ?? '') ?: ($reportData['class_name'] ?? '');
+                            ?>
+                                Mengedit: <?= htmlspecialchars($ctxTime) ?> · <?= htmlspecialchars($ctxSubj) ?><?= $ctxClass !== '' ? ' · Kelas ' . htmlspecialchars($ctxClass) : '' ?> (<?= $currentStages['done'] ?>/4 tahap)
+                            <?php else: ?>
+                                Buat laporan sesi mengajar baru (bisa lebih dari 1 mapel per hari)
+                            <?php endif; ?>
                         </p>
                     </div>
                 </div>
                 <div class="header-right">
-                    <a href="dashboard_guru.php" class="chip-btn chip-btn-purple back-btn flex items-center gap-1.5" style="background-color: #6366f1; color: white;">
-                        <i class="fas fa-arrow-left text-xs"></i> <span class="btn-text">Dashboard Guru</span>
+                    <a href="dashboard_guru.php" class="chip-btn chip-btn-neutral back-btn flex items-center gap-1.5">
+                        <i class="fas fa-arrow-left text-xs" aria-hidden="true"></i> <span class="btn-text">Dashboard Guru</span>
                     </a>
                 </div>
             </header>
 
             <!-- Success Alert Banner -->
             <?php if ($msg): ?>
-                <div class="mb-6 p-4 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-2xl text-xs font-bold flex items-center gap-2 shadow-sm">
-                    <i class="fas fa-check-circle text-emerald-500 text-sm animate-bounce"></i>
+                <div class="mb-5 p-3.5 bg-[#dcfae5] border border-[#a7f3d0] text-[#04250e] rounded-lg text-xs font-medium flex items-center gap-2" role="status">
+                    <i class="fas fa-check-circle text-sm" aria-hidden="true"></i>
                     <span><?= htmlspecialchars($msg) ?></span>
                 </div>
             <?php endif; ?>
 
             <!-- Error Alert Banner -->
             <?php if ($error): ?>
-                <div class="mb-6 p-4 bg-rose-50 border border-rose-200 text-rose-800 rounded-2xl text-xs font-bold flex items-center gap-2 shadow-sm">
-                    <i class="fas fa-exclamation-circle text-rose-500 text-sm"></i>
-                    <span><?= $error ?></span>
+                <div class="mb-5 p-3.5 bg-[#ffedea] border border-[#fecaca] text-[#831c1e] rounded-lg text-xs font-medium flex items-center gap-2" role="alert">
+                    <i class="fas fa-exclamation-circle text-sm" aria-hidden="true"></i>
+                    <span><?= htmlspecialchars($error) ?></span>
                 </div>
             <?php endif; ?>
 
-            <?php
-            // Determine which tab to show based on URL parameter
-            $showOnlyOne = isset($_GET['tab']) && $_GET['tab'] !== ''; // If specific tab requested
-            ?>
+            <!-- Compact Single-Row Session Switcher (no heavy nested boxes) -->
+            <div class="session-bar" aria-label="Daftar laporan pada tanggal ini">
+                <div class="session-bar-left">
+                    <span class="session-bar-label">Sesi <?= date('d M Y', strtotime($sessionContextDate)) ?>:</span>
+                    <?php if (empty($todaySessions)): ?>
+                        <span style="font-size: 0.8125rem; color: #7c8083;">Belum ada sesi</span>
+                    <?php else: ?>
+                        <?php foreach ($todaySessions as $sess):
+                            $st = getReportStages($sess);
+                            $isCurrent = ($report_id && (int) $sess['id'] === (int) $report_id);
+                            $sessSubj = ($sess['plan_subject'] ?? '') ?: (($sess['subject'] ?? '') ?: (($sess['next_plan_subject'] ?? '') ? 'Besok: ' . $sess['next_plan_subject'] : 'Tanpa Mapel'));
+                            $sessTime = str_replace('Jam ke-', 'J', (string) (($sess['plan_time'] ?? '') ?: ''));
+                            $resumeTab = $isCurrent ? $activeTab : ($st['next'] !== '' ? $st['next'] : 'tab1');
+                        ?>
+                            <a href="laporan_baru.php?id=<?= (int) $sess['id'] ?>&tab=<?= urlencode($resumeTab) ?>" class="session-chip <?= $isCurrent ? 'is-active' : '' ?>" title="<?= htmlspecialchars(($sess['plan_time'] ?? 'Sesi') . ' · ' . $sessSubj . (!empty($sess['plan_class']) ? ' · Kelas ' . $sess['plan_class'] : '')) ?>">
+                                <span><?= $sessTime !== '' ? htmlspecialchars($sessTime) . ' · ' : '' ?><?= htmlspecialchars($sessSubj) ?></span>
+                                <span class="session-chip-step"><?= $st['done'] ?>/4</span>
+                            </a>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </div>
+                <a href="laporan_baru.php?tab=tab1" class="btn-add-session">
+                    <i class="fas fa-plus text-[11px]" aria-hidden="true"></i>
+                    <span>Mapel Baru</span>
+                </a>
+            </div>
 
             <!-- Main Interactive Card -->
             <div class="card">
-                <?php if (!$showOnlyOne): ?>
-                    <!-- Show all tabs if no specific tab requested -->
-                    <div class="tabs">
-                        <button type="button" class="tab-btn <?= $activeTab == 'tab1' ? 'active' : '' ?>"
-                            onclick="switchTab('tab1')"><i class="fas fa-scroll mr-1.5 text-[11px]"></i> Rencana Hari Ini</button>
-                        <button type="button" class="tab-btn <?= $activeTab == 'tab2' ? 'active' : '' ?>"
-                            onclick="switchTab('tab2')"><i class="fas fa-chalkboard-teacher mr-1.5 text-[11px]"></i> KBM Hari Ini</button>
-                        <button type="button" class="tab-btn <?= $activeTab == 'tab3' ? 'active' : '' ?>"
-                            onclick="switchTab('tab3')"><i class="fas fa-clipboard-check mr-1.5 text-[11px]"></i> Evaluasi Diri</button>
-                        <button type="button" class="tab-btn <?= $activeTab == 'tab4' ? 'active' : '' ?>"
-                            onclick="switchTab('tab4')"><i class="fas fa-forward mr-1.5 text-[11px]"></i> Rencana Besok</button>
-                    </div>
-                <?php else: ?>
-                    <div class="tabs">
-                        <?php if ($activeTab === 'tab1'): ?>
-                            <button type="button" class="tab-btn active"><i class="fas fa-scroll mr-1.5"></i> Rencana Hari Ini</button>
-                        <?php elseif ($activeTab === 'tab2'): ?>
-                            <button type="button" class="tab-btn active"><i class="fas fa-chalkboard-teacher mr-1.5"></i> KBM Hari Ini</button>
-                        <?php elseif ($activeTab === 'tab3'): ?>
-                            <button type="button" class="tab-btn active"><i class="fas fa-clipboard-check mr-1.5"></i> Evaluasi Diri</button>
-                        <?php elseif ($activeTab === 'tab4'): ?>
-                            <button type="button" class="tab-btn active"><i class="fas fa-forward mr-1.5"></i> Rencana Besok</button>
-                        <?php endif; ?>
-                    </div>
-                <?php endif; ?>
+                <!-- Always show all 4 tabs so teacher can resume and navigate the complete flow -->
+                <div class="tabs" role="tablist">
+                    <button type="button" class="tab-btn <?= $activeTab == 'tab1' ? 'active' : '' ?>" data-tab="tab1"
+                        onclick="switchTab('tab1')">Rencana Hari Ini<?= $currentStages['tab1'] ? '<span class="tab-check" title="Sudah diisi"><i class="fas fa-check" aria-hidden="true"></i></span>' : ($report_id ? '<span class="tab-empty" title="Belum diisi"></span>' : '') ?></button>
+                    <button type="button" class="tab-btn <?= $activeTab == 'tab2' ? 'active' : '' ?>" data-tab="tab2"
+                        onclick="switchTab('tab2')">KBM Hari Ini<?= $currentStages['tab2'] ? '<span class="tab-check" title="Sudah diisi"><i class="fas fa-check" aria-hidden="true"></i></span>' : ($report_id ? '<span class="tab-empty" title="Belum diisi"></span>' : '') ?></button>
+                    <button type="button" class="tab-btn <?= $activeTab == 'tab3' ? 'active' : '' ?>" data-tab="tab3"
+                        onclick="switchTab('tab3')">Evaluasi Diri<?= $currentStages['tab3'] ? '<span class="tab-check" title="Sudah diisi"><i class="fas fa-check" aria-hidden="true"></i></span>' : ($report_id ? '<span class="tab-empty" title="Belum diisi"></span>' : '') ?></button>
+                    <button type="button" class="tab-btn <?= $activeTab == 'tab4' ? 'active' : '' ?>" data-tab="tab4"
+                        onclick="switchTab('tab4')">Rencana Besok<?= $currentStages['tab4'] ? '<span class="tab-check" title="Sudah diisi"><i class="fas fa-check" aria-hidden="true"></i></span>' : ($report_id ? '<span class="tab-empty" title="Belum diisi"></span>' : '') ?></button>
+                </div>
 
-                <?php if (!$showOnlyOne || $activeTab === 'tab1'): ?>
-                    <?php include '../guru/forms/tab1_rencana_hari_ini.php'; ?>
-                <?php endif; ?>
+                <?php include '../guru/forms/tab1_rencana_hari_ini.php'; ?>
 
-                <?php if (!$showOnlyOne || $activeTab === 'tab2'): ?>
                     <!-- FORM TAB 2: HARI INI (LAPORAN HARIAN) -->
                     <form method="POST" enctype="multipart/form-data" id="tab2"
                         class="tab-content <?= $activeTab == 'tab2' ? 'active' : '' ?>">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
                         <input type="hidden" name="save_section" value="tab2">
 
-                        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 mb-6 shadow-sm">
-                            <h4 class="text-amber-800 font-extrabold text-xs uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                                <i class="fas fa-info-circle text-amber-500"></i> Informasi Dasar Laporan
-                            </h4>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div class="form-group" style="margin-bottom: 0;">
-                                    <label class="form-label">Tanggal Pelaksanaan</label>
-                                    <input type="date" name="report_date" class="form-control"
-                                        value="<?= htmlspecialchars($reportData['report_date'] ?? date('Y-m-d')) ?>"
-                                        required>
-                                </div>
-                                <div class="form-group" style="margin-bottom: 0;">
-                                    <label class="form-label">Mata Pelajaran</label>
-                                    <select name="subject" class="form-control cursor-pointer" required>
-                                        <option value="">- Pilih Mapel -</option>
-                                        <?php foreach ($subjects as $s): ?>
-                                            <option value="<?= htmlspecialchars($s['name']) ?>" <?= ($reportData['subject'] ?? '') === $s['name'] ? 'selected' : '' ?>>
-                                                <?= htmlspecialchars($s['name']) ?>
-                                            </option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
+                        <div class="meta-row-flat">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Tanggal Pelaksanaan</label>
+                                <input type="date" name="report_date" class="form-control"
+                                    value="<?= htmlspecialchars(($reportData['report_date'] ?? '') ?: (($reportData['plan_date'] ?? '') ?: date('Y-m-d'))) ?>"
+                                    required>
                             </div>
-                            <div class="form-group mt-4" style="margin-bottom: 0;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Mata Pelajaran</label>
+                                <?php $tab2Subj = ($reportData['subject'] ?? '') ?: ($reportData['plan_subject'] ?? ''); ?>
+                                <select name="subject" class="form-control cursor-pointer" required>
+                                    <option value="">- Pilih Mapel -</option>
+                                    <?php foreach ($subjects as $s): ?>
+                                        <option value="<?= htmlspecialchars($s['name']) ?>" <?= $tab2Subj === $s['name'] ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($s['name']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
                                 <label class="form-label">Kelas KBM</label>
+                                <?php $tab2Class = ($reportData['class_name'] ?? '') ?: ($reportData['plan_class'] ?? ''); ?>
                                 <select name="class_name" class="form-control cursor-pointer" required>
                                     <option value="">- Pilih Kelas -</option>
                                     <?php foreach ($classes as $c): ?>
-                                        <option value="<?= htmlspecialchars($c['name']) ?>" <?= ($reportData['class_name'] ?? '') === $c['name'] ? 'selected' : '' ?>>
+                                        <option value="<?= htmlspecialchars($c['name']) ?>" <?= $tab2Class === $c['name'] ? 'selected' : '' ?>>
                                             <?= htmlspecialchars($c['name']) ?>
                                         </option>
                                     <?php endforeach; ?>
@@ -510,55 +735,50 @@ $msg = $_GET['msg'] ?? '';
                         </div>
 
                         <div class="flex justify-end gap-3 flex-wrap mt-6 pt-4 border-t border-slate-100">
-                            <button type="submit" name="stay_on_tab" value="1" class="btn chip-btn chip-btn-blue">
-                                <i class="fas fa-save"></i> <span>Simpan Hari Ini</span>
+                            <button type="submit" name="stay_on_tab" value="1" class="btn chip-btn chip-btn-blue" style="width: auto;">
+                                <i class="fas fa-save" aria-hidden="true"></i> <span>Simpan Hari Ini</span>
                             </button>
-                            <button type="submit" class="btn chip-btn chip-btn-orange"
-                                onclick="this.form.stay_on_tab.value='0'">
-                                <span>Simpan & Lanjut Evaluasi</span> <i class="fas fa-arrow-right"></i>
+                            <button type="submit" name="stay_on_tab" value="0" class="btn chip-btn chip-btn-neutral" style="width: auto;">
+                                <span>Simpan &amp; Lanjut Evaluasi</span> <i class="fas fa-arrow-right" aria-hidden="true"></i>
                             </button>
                         </div>
                     </form>
-                <?php endif; ?>
 
-                <?php if (!$showOnlyOne || $activeTab === 'tab3'): ?>
                     <!-- FORM TAB 3: EVALUASI -->
                     <form method="POST" enctype="multipart/form-data" id="tab3"
                         class="tab-content <?= $activeTab == 'tab3' ? 'active' : '' ?>">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
                         <input type="hidden" name="save_section" value="tab3">
 
-                        <h3>Evaluasi & Bukti Pembelajaran</h3>
+                        <h3>Evaluasi &amp; Bukti Pembelajaran</h3>
 
-                        <!-- Editable Info Block for Tab 3 -->
-                        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 mb-6 shadow-sm">
-                            <h4 class="text-amber-800 font-extrabold text-xs uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                                <i class="fas fa-info-circle text-amber-500"></i> Informasi Dasar Laporan
-                            </h4>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div class="form-group" style="margin-bottom: 0;">
-                                    <label class="form-label">Tanggal Pelaksanaan</label>
-                                    <input type="date" name="report_date" class="form-control"
-                                        value="<?= htmlspecialchars($reportData['report_date'] ?? date('Y-m-d')) ?>"
-                                        required>
-                                </div>
-                                <div class="form-group" style="margin-bottom: 0;">
-                                    <label class="form-label">Mata Pelajaran</label>
-                                    <select name="subject" class="form-control cursor-pointer" required>
-                                        <option value="">- Pilih Mapel -</option>
-                                        <?php foreach ($subjects as $s): ?>
-                                            <option value="<?= htmlspecialchars($s['name']) ?>" <?= ($reportData['subject'] ?? '') === $s['name'] ? 'selected' : '' ?>>
-                                                <?= htmlspecialchars($s['name']) ?>
-                                            </option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
+                        <!-- Flat 3-column metadata row for Tab 3 -->
+                        <div class="meta-row-flat">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Tanggal Pelaksanaan</label>
+                                <input type="date" name="report_date" class="form-control"
+                                    value="<?= htmlspecialchars(($reportData['report_date'] ?? '') ?: (($reportData['plan_date'] ?? '') ?: date('Y-m-d'))) ?>"
+                                    required>
                             </div>
-                            <div class="form-group mt-4" style="margin-bottom: 0;">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Mata Pelajaran</label>
+                                <?php $tab3Subj = ($reportData['subject'] ?? '') ?: ($reportData['plan_subject'] ?? ''); ?>
+                                <select name="subject" class="form-control cursor-pointer" required>
+                                    <option value="">- Pilih Mapel -</option>
+                                    <?php foreach ($subjects as $s): ?>
+                                        <option value="<?= htmlspecialchars($s['name']) ?>" <?= $tab3Subj === $s['name'] ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($s['name']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
                                 <label class="form-label">Kelas KBM</label>
+                                <?php $tab3Class = ($reportData['class_name'] ?? '') ?: ($reportData['plan_class'] ?? ''); ?>
                                 <select name="class_name" class="form-control cursor-pointer" required>
                                     <option value="">- Pilih Kelas -</option>
                                     <?php foreach ($classes as $c): ?>
-                                        <option value="<?= htmlspecialchars($c['name']) ?>" <?= ($reportData['class_name'] ?? '') === $c['name'] ? 'selected' : '' ?>>
+                                        <option value="<?= htmlspecialchars($c['name']) ?>" <?= $tab3Class === $c['name'] ? 'selected' : '' ?>>
                                             <?= htmlspecialchars($c['name']) ?>
                                         </option>
                                     <?php endforeach; ?>
@@ -566,27 +786,27 @@ $msg = $_GET['msg'] ?? '';
                             </div>
                         </div>
 
-                        <!-- Modern Upload Zone -->
-                        <div class="form-group bg-pink-50/40 border border-dashed border-pink-200 rounded-2xl p-5 mb-6 shadow-sm">
-                            <label class="form-label text-pink-700 font-bold flex items-center gap-1.5 mb-3">
-                                <i class="fas fa-camera text-sm"></i> Dokumentasi KBM / Bukti Pembelajaran
+                        <!-- Upload Zone -->
+                        <div class="form-group bg-[#f4f6f8] border border-dashed border-[#cdced1] rounded-lg p-4 mb-5">
+                            <label class="form-label text-[#131416] font-medium flex items-center gap-1.5 mb-3">
+                                <i class="fas fa-camera text-sm text-[#595d60]" aria-hidden="true"></i> Dokumentasi KBM / Bukti Pembelajaran
                             </label>
                             
                             <?php if (!empty($reportData['evaluation_file'])): ?>
-                                <div class="mb-4 p-2 bg-white rounded-xl border border-pink-100 shadow-sm max-w-xs">
-                                    <span class="block text-[10px] text-pink-500 font-bold uppercase tracking-wider mb-1.5"><i class="fas fa-file-image"></i> Foto Saat Ini:</span>
-                                    <img src="../uploads/<?= $reportData['evaluation_file'] ?>" class="w-full h-auto rounded-lg object-cover shadow-sm" style="max-height: 120px;">
+                                <div class="mb-4 p-2 bg-white rounded-lg border border-[#e4e7e9] max-w-xs">
+                                    <span class="block text-xs text-[#595d60] font-medium mb-1.5">Foto saat ini:</span>
+                                    <img src="../uploads/<?= htmlspecialchars(basename($reportData['evaluation_file'])) ?>" alt="Foto bukti pembelajaran" class="w-full h-auto rounded object-cover" style="max-height: 140px;">
                                 </div>
                             <?php endif; ?>
                             
-                            <div id="evaluation_preview_container" class="mb-4 p-2 bg-white rounded-xl border border-emerald-100 shadow-sm max-w-xs" style="display: none;">
-                                <span class="block text-[10px] text-emerald-600 font-bold uppercase tracking-wider mb-1.5"><i class="fas fa-compress-arrows-alt"></i> Preview Kompresi:</span>
-                                <img id="evaluation_preview" class="w-full h-auto rounded-lg object-cover shadow-sm" style="max-height: 120px;">
+                            <div id="evaluation_preview_container" class="mb-4 p-2 bg-white rounded-lg border border-[#a7f3d0] max-w-xs" style="display: none;">
+                                <span class="block text-xs text-[#1e7b4f] font-medium mb-1.5">Preview kompresi:</span>
+                                <img id="evaluation_preview" alt="Preview foto kompresi" class="w-full h-auto rounded object-cover" style="max-height: 140px;">
                             </div>
 
                             <input type="file" id="evaluation_file_input" class="form-control cursor-pointer" accept="image/*" onchange="compressEvaluationPhoto(event)">
                             <input type="hidden" name="evaluation_base64" id="evaluation_base64" />
-                            <p class="text-[10px] text-pink-400 font-semibold mt-2"><i class="fas fa-bolt"></i> Foto akan dikompresi otomatis di browser untuk menjaga efisiensi ruang server.</p>
+                            <p class="text-xs text-[#595d60] mt-2">Format JPG/PNG/WEBP. Foto dikompresi otomatis di browser sebelum dikirim.</p>
                         </div>
 
                         <div class="form-group">
@@ -601,54 +821,50 @@ $msg = $_GET['msg'] ?? '';
                         </div>
 
                         <div class="flex justify-end gap-3 flex-wrap mt-6 pt-4 border-t border-slate-100">
-                            <button type="submit" name="stay_on_tab" value="1" class="btn chip-btn chip-btn-blue">
-                                <i class="fas fa-save"></i> <span>Simpan Evaluasi</span>
+                            <button type="submit" name="stay_on_tab" value="1" class="btn chip-btn chip-btn-blue" style="width: auto;">
+                                <i class="fas fa-save" aria-hidden="true"></i> <span>Simpan Evaluasi</span>
                             </button>
-                            <button type="submit" class="btn chip-btn chip-btn-orange"
-                                onclick="this.form.stay_on_tab.value='0'">
-                                <span>Simpan & Lanjut Rencana Besok</span> <i class="fas fa-arrow-right"></i>
+                            <button type="submit" name="stay_on_tab" value="0" class="btn chip-btn chip-btn-neutral" style="width: auto;">
+                                <span>Simpan &amp; Lanjut Rencana Besok</span> <i class="fas fa-arrow-right" aria-hidden="true"></i>
                             </button>
                         </div>
                     </form>
-                <?php endif; ?>
 
-                <?php if (!$showOnlyOne || $activeTab === 'tab4'): ?>
                     <!-- FORM TAB 4: RENCANA BESOK -->
                     <form method="POST" id="tab4" class="tab-content <?= $activeTab == 'tab4' ? 'active' : '' ?>">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf_token) ?>">
                         <input type="hidden" name="save_section" value="tab4">
                         
-                        <h3>Perencanaan Pembelajaran Esok Hari</h3>
+                        <div style="margin-bottom: 1.25rem;">
+                            <h3 style="margin: 0 0 0.25rem; font-size: 1rem; font-weight: 600; color: #131416;">Perencanaan Pembelajaran Esok Hari</h3>
+                            <p style="margin: 0; font-size: 0.8125rem; color: #595d60;">Bebas memilih tanggal, mapel, dan kelas besok — tidak mengubah laporan hari ini.</p>
+                        </div>
 
-                        <!-- Editable Info Block for Tab 4 -->
-                        <div class="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 mb-6 shadow-sm">
-                            <h4 class="text-amber-800 font-extrabold text-xs uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                                <i class="fas fa-info-circle text-amber-500"></i> Informasi Dasar Laporan
-                            </h4>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div class="form-group" style="margin-bottom: 0;">
-                                    <label class="form-label">Tanggal Pelaksanaan</label>
-                                    <input type="date" name="report_date" class="form-control"
-                                        value="<?= htmlspecialchars($reportData['report_date'] ?? date('Y-m-d')) ?>"
-                                        required>
-                                </div>
-                                <div class="form-group" style="margin-bottom: 0;">
-                                    <label class="form-label">Mata Pelajaran</label>
-                                    <select name="subject" class="form-control cursor-pointer" required>
-                                        <option value="">- Pilih Mapel -</option>
-                                        <?php foreach ($subjects as $s): ?>
-                                            <option value="<?= htmlspecialchars($s['name']) ?>" <?= ($reportData['subject'] ?? '') === $s['name'] ? 'selected' : '' ?>>
-                                                <?= htmlspecialchars($s['name']) ?>
-                                            </option>
-                                        <?php endforeach; ?>
-                                    </select>
-                                </div>
+                        <!-- Flat 3-column metadata row for Tab 4 -->
+                        <div class="meta-row-flat">
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Target Tanggal Besok</label>
+                                <input type="date" name="next_plan_date" class="form-control"
+                                    value="<?= htmlspecialchars(($reportData['next_plan_date'] ?? '') ?: date('Y-m-d', strtotime('+1 day'))) ?>"
+                                    required>
                             </div>
-                            <div class="form-group mt-4" style="margin-bottom: 0;">
-                                <label class="form-label">Kelas KBM</label>
-                                <select name="class_name" class="form-control cursor-pointer" required>
-                                    <option value="">- Pilih Kelas -</option>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Mata Pelajaran Besok</label>
+                                <select name="next_plan_subject" class="form-control cursor-pointer" required>
+                                    <option value="">- Pilih Mapel Besok -</option>
+                                    <?php foreach ($subjects as $s): ?>
+                                        <option value="<?= htmlspecialchars($s['name']) ?>" <?= ($reportData['next_plan_subject'] ?? '') === $s['name'] ? 'selected' : '' ?>>
+                                            <?= htmlspecialchars($s['name']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="form-group" style="margin-bottom: 0;">
+                                <label class="form-label">Kelas Besok</label>
+                                <select name="next_plan_class" class="form-control cursor-pointer" required>
+                                    <option value="">- Pilih Kelas Besok -</option>
                                     <?php foreach ($classes as $c): ?>
-                                        <option value="<?= htmlspecialchars($c['name']) ?>" <?= ($reportData['class_name'] ?? '') === $c['name'] ? 'selected' : '' ?>>
+                                        <option value="<?= htmlspecialchars($c['name']) ?>" <?= ($reportData['next_plan_class'] ?? '') === $c['name'] ? 'selected' : '' ?>>
                                             <?= htmlspecialchars($c['name']) ?>
                                         </option>
                                     <?php endforeach; ?>
@@ -679,11 +895,10 @@ $msg = $_GET['msg'] ?? '';
 
                         <div class="flex justify-end gap-3 flex-wrap mt-6 pt-4 border-t border-slate-100">
                             <button type="submit" name="stay_on_tab" value="1" class="btn chip-btn chip-btn-blue">
-                                <i class="fas fa-save"></i> <span>Simpan & Selesai</span>
+                                <i class="fas fa-save"></i> <span>Simpan &amp; Selesai</span>
                             </button>
                         </div>
                     </form>
-                <?php endif; ?>
             </div>
         </main>
     </div>
@@ -697,9 +912,8 @@ $msg = $_GET['msg'] ?? '';
             const target = document.getElementById(tabName);
             if (target) { target.style.display = 'block'; target.classList.add('active'); }
 
-            if (tabName === 'tab1') btns[0].classList.add('active');
-            if (tabName === 'tab2') btns[1].classList.add('active');
-            if (tabName === 'tab3') btns[2].classList.add('active');
+            const activeBtn = document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+            if (activeBtn) activeBtn.classList.add('active');
         }
 
         document.addEventListener("DOMContentLoaded", () => {
