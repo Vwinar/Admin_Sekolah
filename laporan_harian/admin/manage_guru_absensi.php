@@ -153,8 +153,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['delete'])) {
     }
 }
 
-// Handle add or edit user
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+// Handle add or edit user (exclude other POST actions on this page)
+if (
+    ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+    && !isset($_POST['save_sort_order'])
+    && !isset($_POST['approve_face'])
+    && !isset($_POST['reject_face'])
+    && !isset($_POST['reset_face'])
+    && !isset($_POST['delete'])
+) {
     $id = $_POST['id'] ?? '';
     $full_name = trim($_POST['full_name'] ?? '');
     $username = trim($_POST['username'] ?? '');
