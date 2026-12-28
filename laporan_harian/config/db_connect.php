@@ -58,6 +58,9 @@ try {
     if (!in_array('exempt_foto_until', $userCols)) {
         $db->exec("ALTER TABLE users ADD COLUMN exempt_foto_until TEXT DEFAULT NULL");
     }
+    if (!in_array('sort_order', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN sort_order INTEGER DEFAULT 0");
+    }
 
     // Create Subjects Table
     $db->exec("CREATE TABLE IF NOT EXISTS subjects (
@@ -146,6 +149,9 @@ try {
     }
     if (!in_array('exempt_foto_until', $userCols)) {
         $db->exec("ALTER TABLE users ADD COLUMN exempt_foto_until TEXT DEFAULT NULL");
+    }
+    if (!in_array('sort_order', $userCols)) {
+        $db->exec("ALTER TABLE users ADD COLUMN sort_order INTEGER DEFAULT 0");
     }
 
     if (!function_exists('is_user_exempt_foto')) {

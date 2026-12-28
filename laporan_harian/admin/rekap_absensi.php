@@ -331,13 +331,20 @@ $stmtYearH = $db->prepare("SELECT date, description FROM holidays WHERE strftime
 $stmtYearH->execute([(string)$year]);
 $year_holidays = $stmtYearH->fetchAll(PDO::FETCH_ASSOC);
 
-// Fetch Gurus
+// Fetch Gurus ordered identically to manage_guru_absensi.php (DUK sort_order ASC, unset last by id ASC)
 $guru_users = [];
-$stmt = $db->query("SELECT username, full_name, nip FROM users WHERE role = 'guru' ORDER BY username");
+$stmt = $db->query("SELECT id, username, full_name, nip, COALESCE(sort_order, 0) AS sort_order FROM users WHERE role = 'guru' ORDER BY CASE WHEN COALESCE(sort_order, 0) > 0 THEN 0 ELSE 1 END ASC, COALESCE(sort_order, 0) ASC, id ASC");
+$guru_rank = [];
+$rank_idx = 0;
 while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
     $guru_users[$row['username']] = $row;
+    $guru_rank[$row['username']] = $rank_idx++;
 }
-uksort($guru_users, 'strnatcasecmp');
+$sortByDuk = function ($a, $b) use ($guru_rank) {
+    $ra = $guru_rank[$a] ?? PHP_INT_MAX;
+    $rb = $guru_rank[$b] ?? PHP_INT_MAX;
+    return $ra <=> $rb;
+};
 
 // Fetch Attendance
 $records = [];
@@ -433,7 +440,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
         unset($u);
     }
 }
-uksort($daily_summary, 'strnatcasecmp');
+uksort($daily_summary, $sortByDuk);
 
 // Stats
 $summary = [];
@@ -525,7 +532,7 @@ for ($i = 1; $i <= $jumlah_hari_int; $i++) {
         }
     }
 }
-uksort($summary, 'strnatcasecmp');
+uksort($summary, $sortByDuk);
 
 ?>
 <!DOCTYPE html>

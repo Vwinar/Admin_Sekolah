@@ -93,6 +93,34 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['reset_face'])
     }
 }
 
+// Handle Save DUK Sort Order (POST + CSRF only)
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['save_sort_order'])) {
+    require_csrf_token();
+    $orders = $_POST['sort_order'] ?? [];
+    if (is_array($orders) && !empty($orders)) {
+        try {
+            $db->beginTransaction();
+            $stmtOrder = $db->prepare("UPDATE users SET sort_order = :ord WHERE id = :id AND role IN ('guru', 'admin')");
+            foreach ($orders as $uid => $ord) {
+                $uidInt = (int) $uid;
+                $ordInt = max(0, (int) $ord);
+                if ($uidInt > 0) {
+                    $stmtOrder->bindValue(':ord', $ordInt, PDO::PARAM_INT);
+                    $stmtOrder->bindValue(':id', $uidInt, PDO::PARAM_INT);
+                    $stmtOrder->execute();
+                }
+            }
+            $db->commit();
+            $success = 'Urutan guru (DUK) berhasil disimpan dan otomatis berlaku di Rekap Absensi.';
+        } catch (Exception $e) {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            $error = 'Gagal menyimpan urutan guru: ' . $e->getMessage();
+        }
+    }
+}
+
 // Handle delete user
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['delete'])) {
     require_csrf_token();
@@ -195,9 +223,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
-// Fetch users - EXCLUDE siswa role
+// Fetch users - EXCLUDE siswa role, ordered by DUK sort_order (0/unset appear last by id ASC)
 $users = [];
-$result = $db->query("SELECT id, full_name, username, nip, role, face_descriptor, pending_face_descriptor, face_photo, pending_face_photo FROM users WHERE role IN ('guru', 'admin') ORDER BY id ASC");
+$result = $db->query("SELECT id, full_name, username, nip, role, COALESCE(sort_order, 0) AS sort_order, face_descriptor, pending_face_descriptor, face_photo, pending_face_photo FROM users WHERE role IN ('guru', 'admin') ORDER BY CASE WHEN COALESCE(sort_order, 0) > 0 THEN 0 ELSE 1 END ASC, COALESCE(sort_order, 0) ASC, id ASC");
 while ($row = $result->fetch(PDO::FETCH_ASSOC)) {
     $users[] = $row;
 }
@@ -587,17 +615,28 @@ if (isset($_GET['edit'])) {
 
             <!-- User List Table Card -->
             <div class="glass-card rounded-2xl p-6">
+                <form method="POST" id="dukOrderForm">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token()) ?>">
+                <input type="hidden" name="save_sort_order" value="1">
                 <!-- Search & Header bar -->
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-                    <h2 class="text-base font-bold font-display text-slate-800">Daftar Akun Guru & Staf</h2>
-                    <div class="flex items-center gap-3 self-end sm:self-auto w-full sm:w-auto">
-                        <div class="relative w-full sm:w-auto">
+                    <div>
+                        <h2 class="text-base font-bold font-display text-slate-800">Daftar Akun Guru & Staf</h2>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Atur nomor urut DUK (↑/↓ atau ketik angka) lalu klik <strong>Simpan Urutan</strong> — otomatis disinkronkan ke Rekap Absensi.</p>
+                    </div>
+                    <div class="flex items-center gap-2.5 flex-wrap self-end sm:self-auto w-full sm:w-auto">
+                        <div class="relative flex-1 sm:flex-initial">
                             <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                 <i class="fas fa-search text-slate-400 text-[10px]"></i>
                             </span>
                             <input type="text" id="teacher-search" placeholder="Cari Nama atau NIP..."
-                                class="w-full sm:w-56 pl-8 pr-3.5 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 bg-white/70">
+                                class="w-full sm:w-52 pl-8 pr-3.5 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 bg-white/70">
                         </div>
+                        <?php if (!empty($users)): ?>
+                            <button type="submit" class="inline-flex items-center gap-1.5 bg-[#1b6c80] hover:bg-[#145363] text-white text-xs font-semibold py-1.5 px-3.5 rounded-lg whitespace-nowrap transition-colors">
+                                <i class="fas fa-save text-[11px]" aria-hidden="true"></i> Simpan Urutan
+                            </button>
+                        <?php endif; ?>
                         <div class="text-xs text-slate-500 font-medium whitespace-nowrap bg-slate-100 py-1.5 px-3 rounded-xl border border-slate-200/30">
                             Total: <span id="active-count" class="text-slate-700"><?= count($users) ?></span> / <?= count($users) ?> Guru
                         </div>
@@ -609,7 +648,7 @@ if (isset($_GET['edit'])) {
                         <table class="w-full border-collapse text-left" id="teacher-table">
                             <thead>
                                 <tr class="bg-slate-50 text-[10px] font-bold text-slate-400  border-b border-slate-200/60">
-                                    <th class="p-3 text-center">No</th>
+                                    <th class="p-3 text-center" style="width: 112px;">Urut DUK</th>
                                     <th class="p-3">Nama Lengkap</th>
                                     <th class="p-3">Username</th>
                                     <th class="p-3">NIP</th>
@@ -619,9 +658,27 @@ if (isset($_GET['edit'])) {
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100 text-xs" id="teacher-table-body">
-                                <?php foreach ($users as $index => $user): ?>
-                                    <tr class="hover:bg-slate-50/50 transition-colors">
-                                        <td class="p-3 text-center text-slate-400 font-medium"><?= $index + 1 ?></td>
+                                <?php foreach ($users as $index => $user):
+                                    $orderVal = ((int) ($user['sort_order'] ?? 0) > 0) ? (int) $user['sort_order'] : ($index + 1);
+                                ?>
+                                    <tr class="hover:bg-slate-50/50 transition-colors" data-user-id="<?= (int) $user['id'] ?>">
+                                        <td class="p-2.5 text-center">
+                                            <div class="inline-flex items-center gap-1">
+                                                <input type="number" min="1" name="sort_order[<?= (int) $user['id'] ?>]" value="<?= $orderVal ?>"
+                                                    class="sort-order-input w-12 h-7 text-center text-xs font-semibold text-slate-700 border border-slate-200 rounded-md tabular-nums bg-white focus:outline-none focus:border-[#1b6c80]"
+                                                    aria-label="Nomor urut DUK <?= htmlspecialchars($user['full_name']) ?>">
+                                                <div class="flex flex-col gap-0.5">
+                                                    <button type="button" onclick="moveDukRow(this, -1)" title="Geser naik"
+                                                        class="w-5 h-3.5 flex items-center justify-center rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 text-[9px] leading-none">
+                                                        <i class="fas fa-chevron-up" aria-hidden="true"></i>
+                                                    </button>
+                                                    <button type="button" onclick="moveDukRow(this, 1)" title="Geser turun"
+                                                        class="w-5 h-3.5 flex items-center justify-center rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-500 text-[9px] leading-none">
+                                                        <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </td>
                                         <td class="p-3 font-bold text-slate-800 search-name"><?= htmlspecialchars($user['full_name']) ?></td>
                                         <td class="p-3 text-slate-500 font-mono"><?= htmlspecialchars($user['username']) ?></td>
                                         <td class="p-3 text-slate-500 font-medium search-nip"><?= htmlspecialchars($user['nip'] ?? '-') ?></td>
@@ -707,6 +764,7 @@ if (isset($_GET['edit'])) {
                         <p class="text-slate-400 text-xs">Belum ada akun guru atau admin terdaftar.</p>
                     </div>
                 <?php endif; ?>
+                </form>
             </div>
         </div>
     </div>
@@ -734,7 +792,30 @@ if (isset($_GET['edit'])) {
 
     <!-- Scripting controls -->
     <!-- Scripting controls -->
-    <script>window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;</script>
+    <script>
+        window.CSRF_TOKEN = <?= json_encode(csrf_token()) ?>;
+
+        function renumberDukRows() {
+            const rows = document.querySelectorAll('#teacher-table-body tr');
+            rows.forEach((row, idx) => {
+                const inp = row.querySelector('.sort-order-input');
+                if (inp) inp.value = idx + 1;
+            });
+        }
+
+        function moveDukRow(btn, dir) {
+            const row = btn.closest('tr');
+            const tbody = document.getElementById('teacher-table-body');
+            if (!row || !tbody) return;
+            if (dir < 0 && row.previousElementSibling) {
+                tbody.insertBefore(row, row.previousElementSibling);
+                renumberDukRows();
+            } else if (dir > 0 && row.nextElementSibling) {
+                tbody.insertBefore(row.nextElementSibling, row);
+                renumberDukRows();
+            }
+        }
+    </script>
     <script src="js/admin_absensi.js"></script>
     <script src="js/admin_manage_guru_absensi.js"></script>
 </body>
