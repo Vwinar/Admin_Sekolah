@@ -449,6 +449,13 @@ body {
         border-radius: 0;
         border: none;
         width: 100%;
-        padding: 16px;
+        padding: 12px 12px 24px;
     }
+
+    body { font-size: 14px; }
+    h1 { font-size: clamp(1.18rem, 4.6vw, 1.4rem); }
+    h2 { font-size: clamp(1.02rem, 3.8vw, 1.2rem); }
+    .card-body { padding: 12px; }
+    .table thead th, .table tbody td { padding: 8px 10px; font-size: 12.5px; }
+    input[type="text"], input[type="password"], input[type="email"], input[type="number"], input[type="date"], select, textarea { font-size: 16px; }
 }

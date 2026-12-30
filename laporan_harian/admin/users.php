@@ -415,7 +415,7 @@ if (!function_exists('tgl_indo')) {
     <title>Manajemen Pengguna</title>
     <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
             --radius-lg: 0.75rem;
@@ -432,7 +432,7 @@ if (!function_exists('tgl_indo')) {
         }
 
         body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-family: 'IBM Plex Sans', sans-serif;
             background-color: #f8fafc;
             color: var(--text-body);
         }

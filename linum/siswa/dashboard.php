@@ -39,7 +39,7 @@ $materiList = [];
     <title>Dashboard Siswa - Sistem Laporan Resume</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Quill Rich Text Editor -->
     <link href="https://cdn.quilljs.com/1.3.6/quill.snow.css" rel="stylesheet">
     <style>
@@ -56,7 +56,7 @@ $materiList = [];
         }
 
         body {
-            font-family: 'Poppins', sans-serif;
+            font-family: 'IBM Plex Sans', sans-serif;
             background-color: #f5f7fa;
             color: var(--dark-color);
         }
@@ -288,7 +288,7 @@ $materiList = [];
 
         .ql-container {
             border: none;
-            font-family: 'Poppins', sans-serif;
+            font-family: 'IBM Plex Sans', sans-serif;
             font-size: 0.95rem;
         }
 
@@ -299,6 +299,16 @@ $materiList = [];
         .ql-editor.ql-blank::before {
             color: #6c757d;
             font-style: normal;
+        }
+
+        @media screen and (max-width: 768px) {
+            body { font-size: 14px; }
+            .container { padding-left: 12px; padding-right: 12px; }
+            .card-body { padding: 12px; }
+            h1 { font-size: clamp(1.18rem, 4.6vw, 1.4rem); }
+            h2, h4 { font-size: clamp(1.02rem, 3.8vw, 1.2rem); }
+            table th, table td { padding: 8px 10px; font-size: 12.5px; }
+            input, select, textarea { font-size: 16px; }
         }
     </style>
 </head>

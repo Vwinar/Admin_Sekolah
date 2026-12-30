@@ -105,7 +105,7 @@ if (!$user) {
     <title>Edit Profil - Sistem Laporan Resume</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
             --primary-color: #4361ee;
@@ -118,7 +118,7 @@ if (!$user) {
         }
 
         body {
-            font-family: 'Poppins', sans-serif;
+            font-family: 'IBM Plex Sans', sans-serif;
             background-color: #f5f7fa;
             color: var(--dark-color);
         }
@@ -294,6 +294,10 @@ if (!$user) {
                 width: 120px;
                 height: 120px;
             }
+            body { font-size: 14px; }
+            .container { padding-left: 12px; padding-right: 12px; }
+            .card-body { padding: 14px; }
+            input, select, textarea { font-size: 16px; }
         }
     </style>
 </head>

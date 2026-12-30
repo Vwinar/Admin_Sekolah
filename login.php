@@ -315,7 +315,7 @@ if (empty($multiple_accounts_found)) {
     <?php include __DIR__ . '/config/pwa_head.php'; ?>
     <title>Masuk — Eduvay Platform Sekolah</title>
     <meta name="description" content="Portal login terpadu platform manajemen sekolah Eduvay untuk administrator, guru, dan siswa.">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script>
         // Set tema secara instan sebelum render untuk mencegah FOUC (Default: Light Mode)
@@ -410,7 +410,7 @@ if (empty($multiple_accounts_found)) {
         }
 
         body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-family: 'IBM Plex Sans', sans-serif;
             background-color: #f0f7ff;
             background-image: 
                 radial-gradient(ellipse 90% 60% at 50% -10%, #dbeafe 0%, rgba(219, 234, 254, 0.45) 50%, transparent 80%),

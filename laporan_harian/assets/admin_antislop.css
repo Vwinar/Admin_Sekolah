@@ -475,3 +475,102 @@ table tbody tr:hover td {
         background: transparent !important;
     }
 }
+
+/* Unified Mobile Typography & Proportional Padding (Screen Only) */
+@media screen and (max-width: 768px) {
+    html {
+        font-size: 15px;
+    }
+
+    body {
+        font-size: 14px;
+        line-height: 1.5;
+    }
+
+    .main-content {
+        padding: 12px 12px 24px !important;
+    }
+
+    h1 {
+        font-size: clamp(1.18rem, 4.6vw, 1.4rem) !important;
+        line-height: 1.25;
+    }
+
+    h2 {
+        font-size: clamp(1.02rem, 3.8vw, 1.2rem) !important;
+        line-height: 1.3;
+    }
+
+    h3 {
+        font-size: clamp(0.94rem, 3.2vw, 1.08rem) !important;
+        line-height: 1.3;
+    }
+
+    .card,
+    .table-card,
+    .monitoring-table-card,
+    .add-user-card,
+    .master-card,
+    .chart-section,
+    .dashboard-aside,
+    .kpi-card,
+    .stat-card {
+        padding: 12px !important;
+    }
+
+    .kpi-number,
+    .stat-value {
+        font-size: clamp(1.2rem, 5vw, 1.55rem) !important;
+    }
+
+    table thead th,
+    table tbody td {
+        padding: 8px 10px !important;
+        font-size: 12.5px !important;
+    }
+
+    .modal-content,
+    .modal-box {
+        padding: 16px !important;
+    }
+
+    /* Prevent iOS Safari auto-zoom on form focus */
+    input[type="text"],
+    input[type="password"],
+    input[type="email"],
+    input[type="number"],
+    input[type="date"],
+    input[type="month"],
+    input[type="time"],
+    input[type="search"],
+    select,
+    textarea {
+        font-size: 16px !important;
+    }
+}
+
+@media screen and (max-width: 400px) {
+    html {
+        font-size: 14.5px;
+    }
+
+    .main-content {
+        padding: 10px 10px 20px !important;
+    }
+
+    .card,
+    .table-card,
+    .monitoring-table-card,
+    .add-user-card,
+    .master-card,
+    .kpi-card,
+    .stat-card {
+        padding: 10px !important;
+    }
+
+    table thead th,
+    table tbody td {
+        padding: 7px 8px !important;
+        font-size: 12px !important;
+    }
+}

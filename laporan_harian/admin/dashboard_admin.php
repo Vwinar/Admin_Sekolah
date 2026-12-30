@@ -131,7 +131,7 @@ $pending_list = $db->query($sql)->fetchAll();
     <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Dashboard Admin - <?= htmlspecialchars($school_info['name']) ?></title>
     <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
             --radius-lg: 0.75rem; /* 12px Tailwind lg */

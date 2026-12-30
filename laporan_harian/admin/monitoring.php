@@ -195,7 +195,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'] ?? 'Kepala Sekolah';
     <title>Monitoring Semua Laporan</title>
     <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
             --radius-lg: 0.75rem;
@@ -212,7 +212,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'] ?? 'Kepala Sekolah';
         }
 
         body {
-            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-family: 'IBM Plex Sans', sans-serif;
             background-color: #f8fafc;
             color: var(--text-body);
         }

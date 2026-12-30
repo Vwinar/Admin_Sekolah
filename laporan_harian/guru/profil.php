@@ -731,7 +731,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <!-- Custom Confirmation / Alert Modal -->
     <div id="customAlertModal" style="display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.6);  z-index: 110000; align-items: center; justify-content: center; padding: 1rem;">
-        <div style="background: white; border-radius: 12px; padding: 24px; max-width: 360px; width: 100%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04); font-family: 'Plus Jakarta Sans', sans-serif;">
+        <div style="background: white; border-radius: 12px; padding: 24px; max-width: 360px; width: 100%; text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0 10px 10px -5px rgba(0,0,0,0.04); font-family: 'IBM Plex Sans', sans-serif;">
             <div id="modalIconContainer" style="width: 56px; height: 56px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 16px; font-size: 24px;"></div>
             <h3 id="modalTitle" style="margin-bottom: 8px; font-size: 16px; font-weight: 700; color: #1e293b;">Pemberitahuan</h3>
             <p id="modalMessage" style="font-size: 13px; color: #64748b; margin-bottom: 20px; line-height: 1.5;"></p>

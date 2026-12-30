@@ -753,6 +753,7 @@ uksort($summary, $sortByDuk);
             table {
                 width: 100% !important;
                 border-collapse: collapse !important;
+                font-family: Arial, sans-serif !important;
                 font-size: 9px !important;
                 color: black !important;
             }
@@ -1203,7 +1204,7 @@ uksort($summary, $sortByDuk);
                         <span class="px-3 py-1 bg-brand-50 text-brand-700 text-xs font-semibold rounded-lg border border-brand-200/50">Landscape Layout</span>
                     </div>
                     <div class="overflow-x-auto custom-scrollbar matrix-container">
-                        <table class="w-full border-collapse border border-slate-200 print-container" style="font-family: Arial, sans-serif; font-size: 11px;">
+                        <table class="w-full border-collapse border border-slate-200 print-container" style="font-size: 11px;">
                             <thead>
                                 <tr class="bg-slate-50">
                                     <th rowspan="3" class="border border-slate-200 p-2 text-center text-slate-700 font-bold sticky-c1">No</th>

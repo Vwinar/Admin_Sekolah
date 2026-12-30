@@ -88,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <!-- Bootstrap 5 & Font Awesome & Google Fonts -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <style>
         :root {
@@ -104,7 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         body {
-            font-family: 'Poppins', sans-serif;
+            font-family: 'IBM Plex Sans', sans-serif;
             background-color: #f1f5f9;
             color: var(--text-color);
             line-height: 1.6;
@@ -362,6 +362,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 justify-content: flex-end;
                 margin-top: 0.5rem;
             }
+            body { font-size: 14px; }
+            .container { padding-left: 12px; padding-right: 12px; }
+            .card-body { padding: 12px; }
+            .stat-card { padding: 12px !important; }
+            table th, table td { padding: 8px 10px; font-size: 12.5px; }
+            input, select, textarea { font-size: 16px; }
         }
     </style>
 </head>

@@ -83,7 +83,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
     <title>Review Laporan - Absen App</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="../assets/style.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -130,8 +130,8 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
     </script>
     <style>
         :root {
-            --font-sans: 'Plus Jakarta Sans', sans-serif;
-            --font-display: 'Outfit', sans-serif;
+            --font-sans: 'IBM Plex Sans', sans-serif;
+            --font-display: 'IBM Plex Sans', sans-serif;
         }
 
         body {
