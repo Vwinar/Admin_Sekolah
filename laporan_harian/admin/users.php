@@ -418,7 +418,7 @@ if (!function_exists('tgl_indo')) {
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --radius-lg: 0.75rem;
+            --radius-md: 0.375rem;
             --brand-green-deep: #131416;
             --brand-green-medium: #1b6c80;
             --brand-green-soft: #e6f1f4;
@@ -437,7 +437,7 @@ if (!function_exists('tgl_indo')) {
             color: var(--text-body);
         }
 
-        /* Enforce Radius LG everywhere */
+        /* Enforce Radius MD everywhere */
         .card,
         .btn,
         .badge,
@@ -451,7 +451,7 @@ if (!function_exists('tgl_indo')) {
         .modal-content,
         .alert,
         .tag-chip {
-            border-radius: var(--radius-lg) !important;
+            border-radius: var(--radius-md) !important;
         }
 
         /* ── Header Styling ── */
@@ -528,7 +528,7 @@ if (!function_exists('tgl_indo')) {
             align-items: center;
             justify-content: center;
             font-size: 1.15rem;
-            border-radius: var(--radius-lg);
+            border-radius: var(--radius-md);
             flex-shrink: 0;
         }
 
@@ -645,7 +645,7 @@ if (!function_exists('tgl_indo')) {
         .table-card {
             background: #ffffff;
             border: 1px solid var(--border-color);
-            border-radius: var(--radius-lg);
+            border-radius: var(--radius-md);
             overflow: hidden;
             box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.05);
         }
@@ -709,7 +709,7 @@ if (!function_exists('tgl_indo')) {
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: var(--radius-lg);
+            border-radius: var(--radius-md);
             font-weight: 800;
             font-size: 0.813rem;
             flex-shrink: 0;
@@ -772,7 +772,7 @@ if (!function_exists('tgl_indo')) {
             font-size: 0.6875rem;
             font-weight: 600;
             padding: 0.15rem 0.45rem;
-            border-radius: var(--radius-lg);
+            border-radius: var(--radius-md);
             margin: 0.1rem;
         }
 
@@ -825,7 +825,7 @@ if (!function_exists('tgl_indo')) {
         .add-user-card {
             background: #ffffff;
             border: 1px solid var(--border-color);
-            border-radius: var(--radius-lg);
+            border-radius: var(--radius-md);
             padding: 1.5rem;
             box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.05);
             position: sticky;
@@ -919,7 +919,7 @@ if (!function_exists('tgl_indo')) {
 
         .modal-content {
             background: #ffffff;
-            border-radius: var(--radius-lg);
+            border-radius: var(--radius-md);
             box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
             width: 100%;
             max-width: 480px;
@@ -945,7 +945,7 @@ if (!function_exists('tgl_indo')) {
             font-size: 0.813rem;
             cursor: pointer;
             padding: 0.5rem 1.25rem;
-            border-radius: var(--radius-lg);
+            border-radius: var(--radius-md);
             transition: all 0.15s ease;
         }
 
@@ -961,7 +961,7 @@ if (!function_exists('tgl_indo')) {
             font-size: 0.813rem;
             cursor: pointer;
             padding: 0.5rem 1.25rem;
-            border-radius: var(--radius-lg);
+            border-radius: var(--radius-md);
             box-shadow: 0 4px 6px -1px rgba(220, 38, 38, 0.2);
             transition: all 0.15s ease;
         }
@@ -1172,14 +1172,14 @@ if (!function_exists('tgl_indo')) {
                                                         <i class="fas <?= $role_icon ?>"></i> <?= ucfirst($u['role']) ?>
                                                     </span>
                                                     <?php if ($role_clean === 'guru' && !empty($u['auto_absen'])): ?>
-                                                        <span style="display:inline-flex;align-items:center;gap:3px;margin-left:4px;padding:2px 6px;border-radius:999px;font-size:0.65rem;font-weight:700;background:#fffbeb;color:#b45309;border:1px solid #fde68a;" title="Absen Otomatis di Hari Efektif">
+                                                        <span style="display:inline-flex;align-items:center;gap:3px;margin-left:4px;padding:2px 6px;border-radius:var(--radius-md);font-size:0.65rem;font-weight:700;background:#fffbeb;color:#b45309;border:1px solid #fde68a;" title="Absen Otomatis di Hari Efektif">
                                                             <i class="fas fa-clock"></i> Auto
                                                         </span>
                                                     <?php endif; ?>
                                                     <?php if ($role_clean === 'guru' && function_exists('is_user_exempt_foto') && is_user_exempt_foto($u)):
                                                         $untilTxt = !empty($u['exempt_foto_until']) ? 's/d ' . date('d/m/Y', strtotime($u['exempt_foto_until'])) : 'tanpa batas';
                                                     ?>
-                                                        <span style="display:inline-flex;align-items:center;gap:3px;margin-left:4px;padding:2px 6px;border-radius:999px;font-size:0.65rem;font-weight:700;background:#e6f1f4;color:#134e5c;border:1px solid #b8d8e0;" title="Bebas wajib wajah (<?= htmlspecialchars($untilTxt) ?>)">
+                                                        <span style="display:inline-flex;align-items:center;gap:3px;margin-left:4px;padding:2px 6px;border-radius:var(--radius-md);font-size:0.65rem;font-weight:700;background:#e6f1f4;color:#134e5c;border:1px solid #b8d8e0;" title="Bebas wajib wajah (<?= htmlspecialchars($untilTxt) ?>)">
                                                             <i class="fas fa-camera-slash"></i> Bebas Wajah
                                                         </span>
                                                     <?php endif; ?>
@@ -1276,7 +1276,7 @@ if (!function_exists('tgl_indo')) {
                         </div>
 
                         <!-- Siswa specific fields -->
-                        <div id="addSiswaFields" style="display: none; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 0.85rem; margin-bottom: 1rem;">
+                        <div id="addSiswaFields" style="display: none; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.85rem; margin-bottom: 1rem;">
                             <div class="form-group">
                                 <label class="form-label">Jenis Kelamin</label>
                                 <div style="display: flex; gap: 1rem; margin-top: 0.35rem;">
@@ -1326,7 +1326,7 @@ if (!function_exists('tgl_indo')) {
                             </select>
                         </div>
 
-                        <div id="addAutoAbsenGroup" class="form-group" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-lg); padding: 0.75rem;">
+                        <div id="addAutoAbsenGroup" class="form-group" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-md); padding: 0.75rem;">
                             <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; font-size: 0.8rem; color: #92400e; font-weight: 600; margin: 0;">
                                 <input type="checkbox" name="auto_absen" id="addAutoAbsen" value="1" style="margin-top: 2px;">
                                 <span>
@@ -1336,7 +1336,7 @@ if (!function_exists('tgl_indo')) {
                             </label>
                         </div>
 
-                        <div id="addExemptFotoGroup" class="form-group" style="background: #e6f1f4; border: 1px solid #b8d8e0; border-radius: var(--radius-lg); padding: 0.75rem;">
+                        <div id="addExemptFotoGroup" class="form-group" style="background: #e6f1f4; border: 1px solid #b8d8e0; border-radius: var(--radius-md); padding: 0.75rem;">
                             <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; font-size: 0.8rem; color: #134e5c; font-weight: 600; margin: 0;">
                                 <input type="checkbox" name="exempt_foto" id="addExemptFoto" value="1" style="margin-top: 2px;" onchange="toggleExemptFotoDate('add')">
                                 <span>
@@ -1363,14 +1363,14 @@ if (!function_exists('tgl_indo')) {
     <div id="deleteModal" class="modal">
         <div class="modal-content">
             <div style="display: flex; flex-direction: column; align-items: center; text-align: center;">
-                <div style="width: 3.5rem; height: 3.5rem; border-radius: var(--radius-lg); background-color: #fef2f2; color: #ef4444; border: 1px solid #fecaca; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
+                <div style="width: 3.5rem; height: 3.5rem; border-radius: var(--radius-md); background-color: #fef2f2; color: #ef4444; border: 1px solid #fecaca; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; margin-bottom: 1rem;">
                     <i class="fas fa-triangle-exclamation"></i>
                 </div>
                 <h3 style="font-size: 1.125rem; font-weight: 800; color: #0f172a; margin-bottom: 0.35rem;">Konfirmasi Hapus Pengguna</h3>
                 <p style="font-size: 0.813rem; color: #64748b; line-height: 1.5; margin: 0;">Apakah Anda yakin ingin menghapus akun:</p>
                 <p id="deleteUserName" style="font-weight: 700; color: #0f172a; font-size: 0.95rem; margin: 0.25rem 0 0.75rem 0;"></p>
 
-                <div style="background: #fffbeb; border: 1px solid #fde68a; padding: 0.85rem; border-radius: var(--radius-lg); text-align: left; width: 100%; box-sizing: border-box;">
+                <div style="background: #fffbeb; border: 1px solid #fde68a; padding: 0.85rem; border-radius: var(--radius-md); text-align: left; width: 100%; box-sizing: border-box;">
                     <p style="color: #b45309; font-size: 0.78rem; margin: 0 0 0.35rem 0; font-weight: 700;">
                         <i class="fas fa-circle-exclamation mr-1"></i> Perhatian: Cascade Delete Aktif!
                     </p>
@@ -1434,7 +1434,7 @@ if (!function_exists('tgl_indo')) {
                 </div>
 
                 <!-- Siswa specific fields for Edit -->
-                <div id="editSiswaFields" style="display: none; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-lg); padding: 0.85rem; margin-bottom: 1rem;">
+                <div id="editSiswaFields" style="display: none; background: #f8fafc; border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 0.85rem; margin-bottom: 1rem;">
                     <div class="form-group">
                         <label class="form-label">Jenis Kelamin</label>
                         <div style="display: flex; gap: 1rem; margin-top: 0.35rem;">
@@ -1482,7 +1482,7 @@ if (!function_exists('tgl_indo')) {
                     </select>
                 </div>
 
-                <div id="editAutoAbsenGroup" class="form-group" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-lg); padding: 0.75rem;">
+                <div id="editAutoAbsenGroup" class="form-group" style="background: #fffbeb; border: 1px solid #fde68a; border-radius: var(--radius-md); padding: 0.75rem;">
                     <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; font-size: 0.8rem; color: #92400e; font-weight: 600; margin: 0;">
                         <input type="checkbox" name="auto_absen" id="editAutoAbsen" value="1" style="margin-top: 2px;">
                         <span>
@@ -1492,7 +1492,7 @@ if (!function_exists('tgl_indo')) {
                     </label>
                 </div>
 
-                <div id="editExemptFotoGroup" class="form-group" style="background: #e6f1f4; border: 1px solid #b8d8e0; border-radius: var(--radius-lg); padding: 0.75rem;">
+                <div id="editExemptFotoGroup" class="form-group" style="background: #e6f1f4; border: 1px solid #b8d8e0; border-radius: var(--radius-md); padding: 0.75rem;">
                     <label style="display: flex; align-items: flex-start; gap: 0.5rem; cursor: pointer; font-size: 0.8rem; color: #134e5c; font-weight: 600; margin: 0;">
                         <input type="checkbox" name="exempt_foto" id="editExemptFoto" value="1" style="margin-top: 2px;" onchange="toggleExemptFotoDate('edit')">
                         <span>

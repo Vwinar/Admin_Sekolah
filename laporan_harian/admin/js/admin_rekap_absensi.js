@@ -74,7 +74,7 @@ function showDetailModal(data) {
         (data.foto_pulang.startsWith('../') ? data.foto_pulang : '../' + data.foto_pulang) : null;
 
     const mapHtml = data.lokasi_lat ?
-        `<div class="relative overflow-hidden rounded-xl border border-slate-200  h-52 w-full">
+        `<div class="relative overflow-hidden rounded-md border border-slate-200  h-52 w-full">
             <iframe 
                 width="100%" 
                 height="100%" 
@@ -84,7 +84,7 @@ function showDetailModal(data) {
                 allowfullscreen>
             </iframe>
         </div>`
-        : `<div class="flex flex-col items-center justify-center border border-dashed border-slate-200 rounded-xl p-6 bg-slate-50 text-slate-400">
+        : `<div class="flex flex-col items-center justify-center border border-dashed border-slate-200 rounded-md p-6 bg-slate-50 text-slate-400">
             <i class="fas fa-map-marked-alt text-xl mb-1"></i>
             <p class="text-xs font-semibold italic">Tidak ada data lokasi perekaman</p>
            </div>`;
@@ -99,7 +99,7 @@ function showDetailModal(data) {
     const esc = str => String(str ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
     const html = `
         <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div class="bg-slate-50/50 rounded-xl border border-slate-200 p-4 space-y-2.5">
+            <div class="bg-slate-50/50 rounded-md border border-slate-200 p-4 space-y-2.5">
                 <div class="grid grid-cols-3 py-1.5 border-b border-slate-100">
                     <span class="text-xs text-slate-500 font-medium col-span-1">Nama</span>
                     <span class="text-sm text-slate-900 font-semibold col-span-2">${esc(data.full_name || data.username)}</span>
@@ -150,7 +150,7 @@ function showDetailModal(data) {
                     <div class="flex flex-col">
                         <span class="block text-xs font-medium text-slate-500 mb-1.5 pl-1">Foto masuk</span>
                         ${fotoMasukPath ? `
-                            <div class="relative overflow-hidden rounded-lg border border-slate-200 aspect-video bg-slate-50 flex items-center justify-center cursor-pointer group" onclick="showImagePreview('${fotoMasukPath}', 'Foto Masuk - ${data.full_name || data.username}')">
+                            <div class="relative overflow-hidden rounded-md border border-slate-200 aspect-video bg-slate-50 flex items-center justify-center cursor-pointer group" onclick="showImagePreview('${fotoMasukPath}', 'Foto Masuk - ${data.full_name || data.username}')">
                                 <img src="${fotoMasukPath}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" alt="Foto Masuk" 
                                     onerror="this.parentElement.innerHTML = '<div class=\\'text-center text-rose-600 text-[11px] font-medium p-3\\'><i class=\\'fas fa-image-slash text-base mb-1 block\\'></i>Foto tidak ditemukan</div>';">
                                 <div class="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs gap-1.5 font-medium">
@@ -158,7 +158,7 @@ function showDetailModal(data) {
                                 </div>
                             </div>
                         ` : `
-                            <div class="flex flex-col items-center justify-center border border-dashed border-slate-200 rounded-lg p-3 bg-slate-50/50 text-slate-500 aspect-video">
+                            <div class="flex flex-col items-center justify-center border border-dashed border-slate-200 rounded-md p-3 bg-slate-50/50 text-slate-500 aspect-video">
                                 <i class="far fa-image text-lg mb-1"></i>
                                 <span class="text-[11px]">Tidak ada foto</span>
                             </div>
@@ -168,7 +168,7 @@ function showDetailModal(data) {
                     <div class="flex flex-col">
                         <span class="block text-xs font-medium text-slate-500 mb-1.5 pl-1">Foto pulang</span>
                         ${fotoPulangPath ? `
-                            <div class="relative overflow-hidden rounded-lg border border-slate-200 aspect-video bg-slate-50 flex items-center justify-center cursor-pointer group" onclick="showImagePreview('${fotoPulangPath}', 'Foto Pulang - ${data.full_name || data.username}')">
+                            <div class="relative overflow-hidden rounded-md border border-slate-200 aspect-video bg-slate-50 flex items-center justify-center cursor-pointer group" onclick="showImagePreview('${fotoPulangPath}', 'Foto Pulang - ${data.full_name || data.username}')">
                                 <img src="${fotoPulangPath}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200" alt="Foto Pulang" 
                                     onerror="this.parentElement.innerHTML = '<div class=\\'text-center text-rose-500 text-[10px] font-medium p-3\\'><i class=\\'fas fa-image-slash text-base mb-1 block\\'></i>Foto tidak ditemukan</div>';">
                                 <div class="absolute inset-0 bg-slate-900/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white text-xs gap-1.5 font-semibold">
@@ -176,7 +176,7 @@ function showDetailModal(data) {
                                 </div>
                             </div>
                         ` : `
-                            <div class="flex flex-col items-center justify-center border border-dashed border-slate-200 rounded-xl p-3 bg-slate-50/50 text-slate-400 aspect-video">
+                            <div class="flex flex-col items-center justify-center border border-dashed border-slate-200 rounded-md p-3 bg-slate-50/50 text-slate-400 aspect-video">
                                 <i class="far fa-image text-lg mb-1"></i>
                                 <span class="text-[9px] italic">Tidak ada foto</span>
                             </div>

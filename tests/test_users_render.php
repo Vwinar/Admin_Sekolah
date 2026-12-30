@@ -44,8 +44,8 @@ if (strpos($html1, 'check_students_sync.php') !== false) {
     $errors[] = "DEAD LINK: 'check_students_sync.php' is linked in header, but the file was deleted from repository!";
 }
 
-if (strpos($html1, 'var(--radius-lg)') === false && strpos($html1, '0.75rem') === false) {
-    $errors[] = "DESIGN REQUIREMENT: radius: lg (0.75rem) standard missing in users.php!";
+if (strpos($html1, 'var(--radius-md)') === false && strpos($html1, '0.375rem') === false) {
+    $errors[] = "DESIGN REQUIREMENT: radius: md (0.375rem) standard missing in users.php!";
 }
 
 if (strpos($html1, 'kpi-summary-grid') === false) {

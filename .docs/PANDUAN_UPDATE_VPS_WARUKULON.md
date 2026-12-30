@@ -28,17 +28,56 @@ Jalankan perintah berikut di **PowerShell Windows lokal**:
 tar --exclude=".git" --exclude="saas_data" --exclude="laporan_harian/database" --exclude="laporan_harian/uploads" --exclude="linum/uploads" --exclude="Journal/journal.db" --exclude="linum/database.sqlite" -czf "$env:TEMP\warukulon_upd.tar.gz" -C "C:\xampp\htdocs\warukulon" . ; scp -P 20193 "$env:TEMP\warukulon_upd.tar.gz" deploy@38.101.58.133:/tmp/warukulon_upd.tar.gz ; Remove-Item "$env:TEMP\warukulon_upd.tar.gz" -Force ; ssh -p 20193 deploy@38.101.58.133 "sudo tar -xzf /tmp/warukulon_upd.tar.gz -C /opt/warukulon && rm -f /tmp/warukulon_upd.tar.gz && sudo chown -R www-data:www-data /opt/warukulon && sudo systemctl restart warukulon-frankenphp"
 ```
 
-### Alternatif: `git pull` Langsung di SSH VPS
+### Alternatif: `git pull` Langsung di SSH VPS (Direkomendasikan: `--ff-only`)
 
-Jika `/opt/warukulon` sudah memiliki `.git`, **backup `saas_data/` terlebih dahulu** sebelum `git pull` (karena beberapa `.db` masih ter-track di Git):
+Jika `/opt/warukulon` sudah memiliki `.git`, **backup `saas_data/` terlebih dahulu** dan gunakan `--ff-only` (hindari `--rebase --autostash` sebagai default karena mudah memicu konflik *autostash* akibat perbedaan CRLF/LF dan file `.db` yang ter-track di Git):
 
 ```bash
 sudo cp -a /opt/warukulon/saas_data /tmp/saas_data_bak_$(date +%Y%m%d_%H%M)
 cd /opt/warukulon
-sudo git pull --rebase --autostash origin main
+sudo git pull --ff-only origin main
 sudo chown -R www-data:www-data /opt/warukulon
 sudo systemctl restart warukulon-frankenphp
+sudo git log -1 --oneline
 ```
+
+> **Troubleshooting jika `git pull` gagal di VPS (JANGAN jalankan `git reset --hard` agar `saas_data/` aman):**
+>
+> 1. **Jika ada error `untracked working tree files would be overwritten by merge`:**
+>    Pindahkan hanya file *untracked* yang bentrok ke backup di `/tmp` lalu `git pull --ff-only`:
+>    ```bash
+>    cd /opt/warukulon
+>    BAK="/tmp/warukulon_untracked_bak_$(date +%Y%m%d_%H%M)"
+>    sudo mkdir -p "$BAK"
+>    sudo git fetch origin main
+>    sudo bash -c '
+>      BAK="'"$BAK"'"
+>      comm -12 <(git ls-files --others --exclude-standard | sort) <(git ls-tree -r --name-only origin/main | sort) | while IFS= read -r f; do
+>        mkdir -p "$BAK/$(dirname "$f")"
+>        mv "$f" "$BAK/$f"
+>        echo "Dipindah ke backup: $f"
+>      done
+>    '
+>    sudo git pull --ff-only origin main
+>    ```
+>
+> 2. **Jika ada error `you have unmerged files` (sisa konflik *autostash*):**
+>    Cek file konflik tanpa *pager* dan tanpa peringatan CRLF terlebih dahulu:
+>    ```bash
+>    cd /opt/warukulon
+>    sudo git --no-pager -c core.safecrlf=false diff --name-only --diff-filter=U
+>    sudo git --no-pager stash list
+>    ```
+>    Jika file yang konflik **bukan database** (hanya file kode PHP/CSS/JS), pulihkan file tersebut dari `HEAD` lalu jalankan `git pull --ff-only origin main`:
+>    ```bash
+>    sudo git checkout HEAD -- <daftar_file_kode_konflik>
+>    sudo git --no-pager -c core.safecrlf=false diff --name-only --diff-filter=U
+>    sudo git pull --ff-only origin main
+>    sudo chown -R www-data:www-data /opt/warukulon
+>    sudo systemctl restart warukulon-frankenphp
+>    sudo git log -1 --oneline
+>    ```
+>    *(Jika file yang konflik adalah `.db`/`.sqlite`, **jangan** ditimpa dari Git — periksa dan pertahankan file live dari `/opt/warukulon/saas_data/` atau backup di `/tmp/saas_data_bak_*`.)*
 
 ---
 
