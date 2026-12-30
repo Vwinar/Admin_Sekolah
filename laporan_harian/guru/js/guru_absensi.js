@@ -370,7 +370,7 @@ function setLocation(section, retryAttempt = 0) {
                 if (submitBtn && section !== 'Izin') {
                     if (distance > RADIUS_METERS) {
                         submitBtn.disabled = true;
-                        showRadiusWarning(distance);
+                        showRadiusWarning(distance, section);
                     } else if (!registeredDescriptorStr && WAJIB_FOTO) {
                         submitBtn.disabled = true;
                     } else {
@@ -788,13 +788,39 @@ function validateForm(section) {
     return false;
 }
 
-function showRadiusWarning(distance) {
+let lastRadiusSection = 'Masuk';
+
+function showRadiusWarning(distance, section = 'Masuk') {
+    lastRadiusSection = section;
     const modal = document.getElementById('radiusWarningModal');
     const distSpan = document.getElementById('warningDistance');
+    const izinBtn = document.getElementById('radiusIzinBtn');
+    const hintEl = document.getElementById('radiusActionHint');
+    const btnIzin = document.getElementById('tab_izin');
+    const izinBlocked = (lastRadiusSection === 'Pulang') || (btnIzin && btnIzin.disabled);
+
     if (modal && distSpan) {
         distSpan.textContent = Math.round(distance);
+        if (izinBtn) {
+            izinBtn.classList.toggle('hidden', izinBlocked);
+        }
+        if (hintEl) {
+            if (lastRadiusSection === 'Pulang') {
+                hintEl.textContent = 'Anda sudah absen masuk hari ini. Pengajuan izin/DL tidak tersedia untuk tanggal yang sama — silakan kembali ke dalam radius sekolah untuk absen pulang.';
+                hintEl.classList.remove('hidden');
+            } else {
+                hintEl.textContent = '';
+                hintEl.classList.add('hidden');
+            }
+        }
         modal.classList.remove('hidden');
     }
+}
+
+function retryLocationFromRadius() {
+    const modal = document.getElementById('radiusWarningModal');
+    if (modal) modal.classList.add('hidden');
+    setLocation(lastRadiusSection || 'Masuk');
 }
 
 function showTab(tabName) {
@@ -843,7 +869,15 @@ function showTab(tabName) {
 }
 
 function switchToIzinFromRadius() {
-    document.getElementById('radiusWarningModal').classList.add('hidden');
+    const modal = document.getElementById('radiusWarningModal');
+    if (modal) modal.classList.add('hidden');
+
+    const btnIzin = document.getElementById('tab_izin');
+    if (lastRadiusSection === 'Pulang' || (btnIzin && btnIzin.disabled)) {
+        showToast('Anda sudah absen masuk hari ini. Silakan kembali ke dalam radius sekolah untuk absen pulang.', 'error');
+        return;
+    }
+
     showTab('izin');
     const btnMasuk = document.getElementById('tab_absen_masuk');
     if (btnMasuk) {

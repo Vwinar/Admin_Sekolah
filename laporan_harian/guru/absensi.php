@@ -364,15 +364,16 @@ if ($izin_exists) {
                 Anda berada di luar radius absensi.<br>
                 Jarak Anda: <span id="warningDistance" class="font-extrabold text-rose-600 text-base">0</span> meter
                 dari batas sekolah.
+                <span id="radiusActionHint" class="block mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-md p-2.5 hidden"></span>
             </p>
             <div class="space-y-3">
-                <button onclick="switchToIzinFromRadius()"
-                    class="w-full bg-[#1b6c80] hover:bg-[#145363] text-white font-bold py-3 px-4 rounded-md transition duration-200   flex items-center justify-center gap-2">
+                <button type="button" id="radiusIzinBtn" onclick="switchToIzinFromRadius()"
+                    class="w-full bg-[#1b6c80] hover:bg-[#145363] text-white font-bold py-3 px-4 rounded-md transition duration-200 flex items-center justify-center gap-2">
                     <i class="fas fa-envelope text-sm"></i> Ajukan Izin / Dinas Luar
                 </button>
-                <button
-                    onclick="document.getElementById('radiusWarningModal').classList.add('hidden'); setLocation('Masuk');"
-                    class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 px-4 rounded-md transition duration-200  shadow-amber-500/10 flex items-center justify-center gap-2">
+                <button type="button"
+                    onclick="retryLocationFromRadius()"
+                    class="w-full bg-amber-500 hover:bg-amber-600 text-white font-bold py-3 px-4 rounded-md transition duration-200 shadow-amber-500/10 flex items-center justify-center gap-2">
                     <i class="fas fa-redo-alt text-sm"></i> Cari Ulang Lokasi
                 </button>
                 <a href="dashboard_guru.php"
