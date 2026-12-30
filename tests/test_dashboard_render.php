@@ -56,9 +56,14 @@ if (strpos($html, 'Ekosistem Belajar') === false) {
     $errors[] = "Ekosistem Belajar section not found!";
 }
 
-// 7. Verify Radius LG
-if (strpos($html, '--radius-lg: 0.75rem;') === false) {
-    $errors[] = "Radius-LG variable not defined!";
+// 7. Verify Radius MD
+if (strpos($html, '--radius-md: 0.375rem;') === false) {
+    $errors[] = "Radius-MD variable not defined!";
+}
+
+// 7b. Verify Mobile KPI 2-column override against style.css body .stats-grid
+if (strpos($html, 'body .dashboard-content-area .stats-grid') === false || strpos($html, 'repeat(2, minmax(0, 1fr)) !important') === false) {
+    $errors[] = "Mobile KPI 2-column grid override missing!";
 }
 
 // 8. Verify No AI Slop
@@ -72,7 +77,8 @@ if (empty($errors)) {
     echo "- Left panel with school logo: OK" . PHP_EOL;
     echo "- School profile & operational info: OK" . PHP_EOL;
     echo "- Clean anti-slop typography & layout: OK" . PHP_EOL;
-    echo "- Strict radius-lg compliance: OK" . PHP_EOL;
+    echo "- Strict radius-md compliance: OK" . PHP_EOL;
+    echo "- Mobile KPI 2-column grid override: OK" . PHP_EOL;
     exit(0);
 } else {
     echo "STATUS: FAILED" . PHP_EOL;

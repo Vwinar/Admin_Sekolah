@@ -134,10 +134,10 @@ $pending_list = $db->query($sql)->fetchAll();
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
-            --radius-lg: 0.75rem; /* 12px Tailwind lg */
+            --radius-md: 0.375rem; /* 6px Tailwind md */
         }
 
-        /* ── Unified Radius-LG Everywhere ── */
+        /* ── Unified Radius-MD Everywhere ── */
         .card,
         .stat-card,
         .dashboard-aside,
@@ -149,7 +149,7 @@ $pending_list = $db->query($sql)->fetchAll();
         .date-pill,
         .btn-aside,
         .op-item {
-            border-radius: var(--radius-lg) !important;
+            border-radius: var(--radius-md) !important;
         }
 
         /* ── Header Styling (Anti-Slop) ── */
@@ -265,7 +265,7 @@ $pending_list = $db->query($sql)->fetchAll();
             padding: 0.2rem 0.6rem;
             font-size: 0.7rem;
             font-weight: 700;
-            border-radius: var(--radius-lg);
+            border-radius: var(--radius-md);
             text-transform: uppercase;
             letter-spacing: 0.025em;
         }
@@ -630,17 +630,40 @@ $pending_list = $db->query($sql)->fetchAll();
                 justify-content: center;
             }
 
-            .stats-grid {
-                grid-template-columns: repeat(2, 1fr);
-                gap: 0.75rem;
+            body .dashboard-content-area .stats-grid {
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 0.625rem !important;
+                margin-bottom: 0 !important;
             }
 
-            .stat-card {
-                padding: 1rem 0.75rem;
+            body .dashboard-content-area .stat-card {
+                padding: 0.75rem !important;
+                min-height: 92px;
+                text-align: left !important;
             }
 
-            .stat-value {
-                font-size: 1.5rem;
+            body .dashboard-content-area .stat-label {
+                font-size: 0.75rem !important;
+                margin-bottom: 0.25rem;
+                line-height: 1.25;
+            }
+
+            body .dashboard-content-area .stat-value {
+                font-size: 1.5rem !important;
+                line-height: 1.15;
+                margin: 0.15rem 0;
+            }
+
+            body .dashboard-content-area .stat-diff {
+                font-size: 0.6875rem !important;
+                line-height: 1.25;
+                margin-top: 0.2rem;
+            }
+
+            .dashboard-aside,
+            .dashboard-content-area {
+                gap: 1rem;
             }
 
             table {
