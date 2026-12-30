@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * laporan_harian/index.php — DEPRECATED
  * Halaman login laporan_harian lama, digantikan oleh login.php terpadu di root.

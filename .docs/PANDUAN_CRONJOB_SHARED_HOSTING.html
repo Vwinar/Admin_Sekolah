@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Panduan Cron Job Cleanup Foto Absensi — Shared Hosting &amp; VPS</title>
+  <style>
+    :root {
+      --bg: #f5f7f6;
+      --surface: #ffffff;
+      --ink: #131416;
+      --muted: #595d60;
+      --border: #e2e6e8;
+      --accent: #1b6c80;
+      --accent-soft: #e6f1f4;
+      --accent-dark: #145363;
+      --warn-bg: #fff8eb;
+      --warn-border: #f5d08a;
+      --warn-ink: #8a4b00;
+      --ok-bg: #ecfdf3;
+      --ok-border: #a7f3c8;
+      --ok-ink: #146c3e;
+      --code-bg: #14181b;
+      --code-ink: #e8eef2;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      font-size: 15px;
+    }
+
+    .wrap {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 28px 18px 64px;
+    }
+
+    header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 26px 28px;
+      margin-bottom: 20px;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 26px;
+      line-height: 1.25;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+    }
+
+    .meta-item {
+      font-size: 13px;
+    }
+
+    .meta-item span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .meta-item strong {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      color: var(--ink);
+    }
+
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 22px 26px;
+      margin-bottom: 16px;
+    }
+
+    h2 {
+      margin: 0 0 12px;
+      font-size: 19px;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h2 .step {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    h3 {
+      margin: 18px 0 8px;
+      font-size: 15.5px;
+      color: var(--ink);
+    }
+
+    p { margin: 8px 0 12px; }
+    ul, ol { margin: 8px 0 12px; padding-left: 22px; }
+    li { margin-bottom: 5px; }
+
+    .alert {
+      border-radius: 10px;
+      padding: 13px 16px;
+      margin: 14px 0;
+      font-size: 14px;
+      border: 1px solid var(--warn-border);
+      background: var(--warn-bg);
+      color: var(--warn-ink);
+    }
+
+    .alert.ok {
+      border-color: var(--ok-border);
+      background: var(--ok-bg);
+      color: var(--ok-ink);
+    }
+
+    .alert strong { color: inherit; }
+
+    .code-box {
+      position: relative;
+      margin: 10px 0 14px;
+    }
+
+    pre {
+      margin: 0;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      border-radius: 10px;
+      padding: 14px 86px 14px 16px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.55;
+      white-space: pre;
+    }
+
+    .copy-btn {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.2); }
+    .copy-btn.copied { background: #1e7b4f; border-color: #1e7b4f; }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+      background: #eff3f4;
+      color: #164856;
+      padding: 2px 6px;
+      border-radius: 5px;
+    }
+
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 12px 0;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      background: #f8faf9;
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 12px 0 14px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn:hover { color: var(--ink); background: #f4f6f8; }
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    .cron-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(60px, 1fr));
+      gap: 8px;
+      margin: 12px 0 14px;
+    }
+
+    .cron-cell {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+      background: #f9fbfb;
+    }
+
+    .cron-cell strong {
+      display: block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 20px;
+      color: var(--accent-dark);
+    }
+
+    .cron-cell span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .gen-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin: 12px 0;
+    }
+
+    label.field {
+      display: block;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd3d6;
+      border-radius: 8px;
+      font-size: 13.5px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--ink);
+      background: #fff;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 8px;
+      font-size: 14px;
+    }
+
+    .checklist {
+      list-style: none;
+      padding-left: 0;
+    }
+
+    .checklist li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 7px 0;
+      border-bottom: 1px dashed var(--border);
+    }
+
+    .checklist li:last-child { border-bottom: none; }
+
+    .checklist input { margin-top: 4px; accent-color: var(--accent); }
+
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 22px;
+    }
+
+    @media (max-width: 600px) {
+      header, section { padding: 18px 16px; }
+      h1 { font-size: 21px; }
+      .cron-grid { grid-template-columns: repeat(5, 1fr); gap: 5px; }
+      .cron-cell { padding: 8px 4px; }
+      .cron-cell strong { font-size: 16px; }
+    }
+
+    @media print {
+      body { background: #fff; }
+      .wrap { max-width: 100%; padding: 0; }
+      section, header { border-color: #ddd; break-inside: avoid; }
+      .copy-btn, .tabs { display: none; }
+      .tab-panel { display: block !important; margin-bottom: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="eyebrow">Warukulon · Eduvay SaaS</div>
+      <h1>Panduan Pemasangan Cron Job Cleanup Foto Absensi</h1>
+      <p>Pembersihan otomatis foto absensi &amp; izin lebih dari 60 hari serta file orphan lintas tenant untuk <strong>Shared Hosting</strong> (cPanel, Hostinger, DirectAdmin, Plesk) dan <strong>VPS</strong>.</p>
+      <div class="meta-grid">
+        <div class="meta-item">
+          <span>Script Target</span>
+          <strong>laporan_harian/utils/cron_cleanup_photos.php</strong>
+        </div>
+        <div class="meta-item">
+          <span>Mode Eksekusi</span>
+          <strong>PHP CLI Only (bukan URL/curl)</strong>
+        </div>
+        <div class="meta-item">
+          <span>Retensi Default</span>
+          <strong>60 hari (lintas semua tenant)</strong>
+        </div>
+        <div class="meta-item">
+          <span>Jadwal Disarankan</span>
+          <strong>Harian pukul 02:30 WIB</strong>
+        </div>
+      </div>
+    </header>
+
+    <section>
+      <h2><span class="step">1</span>Cara Kerja &amp; Pengamanan Script</h2>
+      <p>Script <code>cron_cleanup_photos.php</code> akan otomatis:</p>
+      <ul>
+        <li>Memindai semua tenant di <code>saas_data/school_*/laporan.db</code> serta database fallback <code>laporan_harian/database/laporan.db</code> (jika ada).</li>
+        <li>Menghapus file foto absensi/izin yang berumur <strong>lebih dari 60 hari</strong> dan meng-<code>NULL</code>-kan kolom <code>attendance.foto_masuk</code>, <code>attendance.foto_pulang</code>, serta <code>izin.foto</code>.</li>
+        <li>Dengan flag <code>--clean-orphans</code>, menyapu file <em>orphan</em> (tidak tercatat di DB tenant mana pun) di <code>laporan_harian/uploads/absensi/</code> dan <code>laporan_harian/uploads/face_references/</code>.</li>
+        <li><strong>Fail-closed:</strong> jika ada satu saja database tenant gagal dibuka/dibaca, penghapusan file orphan otomatis dibatalkan agar tidak salah hapus.</li>
+      </ul>
+
+      <div class="alert">
+        <strong>Penting:</strong> Script ini menolak akses melalui browser (HTTP <code>403 CLI only.</code>). Di shared hosting, <strong>jangan</strong> memakai <code>curl</code> atau <code>wget</code> ke alamat website — wajib gunakan perintah <strong>PHP CLI</strong>.
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Flag</th>
+            <th>Default</th>
+            <th>Fungsi</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>--days=N</code></td>
+            <td><code>60</code></td>
+            <td>Batas umur foto (hari) yang akan dihapus. Contoh: <code>--days=60</code>.</td>
+          </tr>
+          <tr>
+            <td><code>--clean-orphans</code></td>
+            <td>mati</td>
+            <td>Ikut menghapus file orphan di <code>uploads/absensi/</code> &amp; <code>uploads/face_references/</code>.</td>
+          </tr>
+          <tr>
+            <td><code>--dry-run</code></td>
+            <td>mati</td>
+            <td>Simulasi aman: hanya mencetak laporan tanpa menghapus file atau mengubah DB.</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2><span class="step">2</span>Generator Perintah Cron (Siap Salin)</h2>
+      <p>Sesuaikan path PHP CLI, folder aplikasi, dan lokasi log sesuai akun hosting Anda. Simpan file log <strong>di luar</strong> <code>public_html/</code> agar tidak bisa dibuka orang lain.</p>
+
+      <div class="gen-grid">
+        <div>
+          <label class="field" for="phpBin">Path Binary PHP CLI</label>
+          <input id="phpBin" type="text" value="/usr/local/bin/php" />
+        </div>
+        <div>
+          <label class="field" for="appPath">Path Folder Aplikasi</label>
+          <input id="appPath" type="text" value="/home/username/public_html" />
+        </div>
+        <div>
+          <label class="field" for="logPath">Path File Log (di luar public_html)</label>
+          <input id="logPath" type="text" value="/home/username/warukulon_cleanup.log" />
+        </div>
+        <div>
+          <label class="field" for="daysVal">Retensi (hari)</label>
+          <input id="daysVal" type="number" min="1" value="60" />
+        </div>
+      </div>
+      <div class="check-row">
+        <input id="optOrphans" type="checkbox" checked />
+        <label for="optOrphans">Sertakan <code>--clean-orphans</code> (ikut hapus file orphan lintas tenant)</label>
+      </div>
+
+      <h3>A. Perintah Uji Aman (<code>--dry-run</code> via Terminal / SSH)</h3>
+      <div class="code-box">
+        <pre id="cmdDry"></pre>
+        <button class="copy-btn" data-copy="cmdDry">Salin</button>
+      </div>
+
+      <h3>B. Perintah untuk Kolom <em>Command</em> Cron Job</h3>
+      <div class="code-box">
+        <pre id="cmdCron"></pre>
+        <button class="copy-btn" data-copy="cmdCron">Salin</button>
+      </div>
+
+      <h3>C. Jadwal Waktu (Pukul 02:30 Setiap Hari)</h3>
+      <div class="cron-grid">
+        <div class="cron-cell"><strong>30</strong><span>Minute</span></div>
+        <div class="cron-cell"><strong>2</strong><span>Hour</span></div>
+        <div class="cron-cell"><strong>*</strong><span>Day</span></div>
+        <div class="cron-cell"><strong>*</strong><span>Month</span></div>
+        <div class="cron-cell"><strong>*</strong><span>Weekday</span></div>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="step">3</span>Langkah Cek Path &amp; Ekstensi PHP</h2>
+      <p>Sebelum mengaktifkan cron, jalankan perintah ini di menu <strong>Terminal</strong> cPanel atau SSH untuk memastikan PHP CLI yang dipakai mendukung SQLite dan GD:</p>
+      <div class="code-box">
+        <pre id="cmdCheck">which php
+php -v
+php -m | grep -iE "pdo_sqlite|sqlite3|gd"</pre>
+        <button class="copy-btn" data-copy="cmdCheck">Salin</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Provider / Panel</th>
+            <th>Contoh Path PHP CLI Umum</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>cPanel standar</td><td><code>/usr/local/bin/php</code> atau <code>/usr/bin/php</code></td></tr>
+          <tr><td>cPanel MultiPHP</td><td><code>/opt/cpanel/ea-php82/root/usr/bin/php</code> (ganti <code>82</code>/<code>83</code>/<code>84</code>)</td></tr>
+          <tr><td>Hostinger (hPanel)</td><td><code>/usr/bin/php</code></td></tr>
+          <tr><td>VPS Ubuntu (Warukulon)</td><td><code>/usr/bin/php8.5</code></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2><span class="step">4</span>Pemasangan per Panel Hosting</h2>
+      <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-tab="cpanel">cPanel</button>
+        <button class="tab-btn" data-tab="hostinger">Hostinger (hPanel)</button>
+        <button class="tab-btn" data-tab="directadmin">DirectAdmin</button>
+        <button class="tab-btn" data-tab="plesk">Plesk</button>
+        <button class="tab-btn" data-tab="vps">VPS (Ubuntu)</button>
+      </div>
+
+      <div class="tab-panel active" id="tab-cpanel">
+        <ol>
+          <li>Login ke <strong>cPanel</strong> → buka <strong>Advanced</strong> → <strong>Cron Jobs</strong>.</li>
+          <li>Pada <strong>Add New Cron Job</strong>, atur waktu: Minute <code>30</code>, Hour <code>2</code>, Day <code>*</code>, Month <code>*</code>, Weekday <code>*</code>.</li>
+          <li>Tempel perintah dari generator di atas ke kolom <strong>Command</strong>. (Jika tidak butuh log, ganti akhir command dengan <code>&gt; /dev/null 2&gt;&amp;1</code>.)</li>
+          <li>Klik <strong>Add New Cron Job</strong>.</li>
+        </ol>
+        <div class="code-box">
+          <pre id="exCpanel">/usr/local/bin/php /home/username/public_html/laporan_harian/utils/cron_cleanup_photos.php --days=60 --clean-orphans >> /home/username/warukulon_cleanup.log 2>&1</pre>
+          <button class="copy-btn" data-copy="exCpanel">Salin</button>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-hostinger">
+        <ol>
+          <li>Login ke <strong>hPanel</strong> → pilih domain → <strong>Advanced</strong> → <strong>Cron Jobs</strong>.</li>
+          <li>Pilih tipe <strong>Custom</strong>.</li>
+          <li>Sesuaikan <code>u123456789</code> dan nama domain, lalu tempel perintah berikut:</li>
+          <li>Atur jadwal Minute <code>30</code>, Hour <code>2</code>, lainnya <code>*</code>, lalu klik <strong>Save</strong>.</li>
+        </ol>
+        <div class="code-box">
+          <pre id="exHostinger">/usr/bin/php /home/u123456789/domains/namadomain.com/public_html/laporan_harian/utils/cron_cleanup_photos.php --days=60 --clean-orphans >> /home/u123456789/warukulon_cleanup.log 2>&1</pre>
+          <button class="copy-btn" data-copy="exHostinger">Salin</button>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-directadmin">
+        <ol>
+          <li>Login ke <strong>DirectAdmin</strong> → <strong>Advanced Features</strong> → <strong>Cron Jobs</strong>.</li>
+          <li>Klik <strong>Create Cron Job</strong>.</li>
+          <li>Isi jadwal <code>30</code> <code>2</code> <code>*</code> <code>*</code> <code>*</code> dan tempel command berikut, lalu klik <strong>Create</strong>.</li>
+        </ol>
+        <div class="code-box">
+          <pre id="exDA">/usr/local/bin/php /home/username/domains/namadomain.com/public_html/laporan_harian/utils/cron_cleanup_photos.php --days=60 --clean-orphans >> /home/username/warukulon_cleanup.log 2>&1</pre>
+          <button class="copy-btn" data-copy="exDA">Salin</button>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-plesk">
+        <ol>
+          <li>Login ke <strong>Plesk</strong> → <strong>Websites &amp; Domains</strong> → <strong>Scheduled Tasks</strong> → <strong>Add Task</strong>.</li>
+          <li>Pilih <strong>Task type</strong>: <strong>Run a PHP script</strong>.</li>
+          <li><strong>Script path</strong>: <code>httpdocs/laporan_harian/utils/cron_cleanup_photos.php</code></li>
+          <li><strong>with arguments</strong>: <code>--days=60 --clean-orphans</code></li>
+          <li><strong>Run</strong>: <strong>Daily</strong> pukul <code>02:30</code>, pilih versi PHP yang sama dengan website, lalu klik <strong>OK</strong>.</li>
+        </ol>
+      </div>
+
+      <div class="tab-panel" id="tab-vps">
+        <p>Di VPS, jalankan cron sebagai user web server (<code>www-data</code>) agar file WAL/SHM SQLite tidak dimiliki oleh <code>root</code>:</p>
+        <div class="code-box">
+          <pre id="exVpsEdit">sudo crontab -u www-data -e</pre>
+          <button class="copy-btn" data-copy="exVpsEdit">Salin</button>
+        </div>
+        <p>Baris yang sudah terpasang di VPS Warukulon saat ini:</p>
+        <div class="code-box">
+          <pre id="exVpsLine">30 2 * * * /usr/bin/php8.5 /opt/warukulon/laporan_harian/utils/cron_cleanup_photos.php --days=60 --clean-orphans >> /var/log/warukulon_cleanup.log 2>&1</pre>
+          <button class="copy-btn" data-copy="exVpsLine">Salin</button>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="step">5</span>Jika Shared Hosting Tidak Punya Fitur Cron Jobs</h2>
+      <div class="alert ok">
+        <strong>Tetap jalan otomatis (mode fallback):</strong> <code>laporan_harian/utils/attendance_logic.php</code> sudah memanggil <code>maybeRunDailyPhotoCleanup($db, dirname(__DIR__), 60)</code> secara otomatis <strong>1× per hari per tenant</strong> setiap kali guru membuka halaman absensi atau dashboard guru.
+      </div>
+      <p>Bedanya dengan cron job: tenant yang sedang tidak dibuka oleh guru tidak ikut dibersihkan, dan file orphan tidak otomatis disapu sampai cron dijalankan.</p>
+    </section>
+
+    <section>
+      <h2><span class="step">6</span>Cek Log &amp; Troubleshooting</h2>
+      <p>Contoh output log yang sehat:</p>
+      <div class="code-box">
+        <pre id="exLog">[2026-12-26 02:30:01] Photo cleanup start (days=60, cutoff=2026-10-27, clean_orphans=yes, dry_run=no)
+  - school_001: deleted_files=0, nulled_records=0, errors=0
+  - school_002: deleted_files=0, nulled_records=0, errors=0
+[2026-12-26 02:30:01] Done. deleted_files=0, nulled_records=0, orphans_deleted=0</pre>
+        <button class="copy-btn" data-copy="exLog">Salin</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Gejala</th>
+            <th>Penyebab</th>
+            <th>Solusi</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>CLI only.</code> / HTTP <code>403</code></td>
+            <td>Cron memanggil URL via <code>curl</code>/<code>wget</code>.</td>
+            <td>Ubah menjadi perintah PHP CLI langsung ke file script.</td>
+          </tr>
+          <tr>
+            <td><code>could not find driver</code></td>
+            <td>Versi PHP CLI berbeda dengan web dan tidak ada <code>pdo_sqlite</code>.</td>
+            <td>Pakai binary PHP versi web (misal <code>/opt/cpanel/ea-php82/root/usr/bin/php</code>).</td>
+          </tr>
+          <tr>
+            <td><code>unable to open database file</code></td>
+            <td>User cron tidak punya izin tulis ke <code>saas_data/</code>.</td>
+            <td>Pastikan dijalankan oleh user pemilik folder hosting (di VPS: <code>www-data</code>).</td>
+          </tr>
+          <tr>
+            <td><code>[SKIP] Pembersihan orphan dibatalkan...</code></td>
+            <td>Salah satu DB tenant gagal dibaca.</td>
+            <td>Fitur pengaman <em>fail-closed</em>; periksa pesan <code>[FATAL]</code> di baris atasnya.</td>
+          </tr>
+          <tr>
+            <td>File log terbaca lewat browser</td>
+            <td>File log ditaruh di dalam <code>public_html/</code>.</td>
+            <td>Pindahkan ke luar <code>public_html/</code> (misal <code>/home/username/warukulon_cleanup.log</code>).</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2><span class="step">7</span>Checklist Keamanan Akhir</h2>
+      <ul class="checklist">
+        <li><input type="checkbox" id="c1" /><label for="c1">Sudah uji perintah dengan <code>--dry-run</code> dan hasilnya tanpa <code>[FATAL]</code>.</label></li>
+        <li><input type="checkbox" id="c2" /><label for="c2">File log disimpan di luar <code>public_html/</code> (atau dibuang ke <code>/dev/null</code>).</label></li>
+        <li><input type="checkbox" id="c3" /><label for="c3">Tidak ada baris cron lain yang terhapus saat menyimpan cron baru.</label></li>
+        <li><input type="checkbox" id="c4" /><label for="c4">Di VPS, cron berjalan sebagai <code>www-data</code> (bukan <code>root</code>).</label></li>
+      </ul>
+    </section>
+
+    <footer>
+      Dokumentasi internal Warukulon (Eduvay SaaS) · Versi Markdown: <code>.docs/PANDUAN_CRONJOB_SHARED_HOSTING.md</code>
+    </footer>
+  </div>
+
+  <script>
+    const phpBin = document.getElementById('phpBin');
+    const appPath = document.getElementById('appPath');
+    const logPath = document.getElementById('logPath');
+    const daysVal = document.getElementById('daysVal');
+    const optOrphans = document.getElementById('optOrphans');
+    const cmdDry = document.getElementById('cmdDry');
+    const cmdCron = document.getElementById('cmdCron');
+
+    function updateCommands() {
+      const php = (phpBin.value || '/usr/local/bin/php').trim();
+      const base = (appPath.value || '/home/username/public_html').trim().replace(/\/+$/, '');
+      const log = (logPath.value || '/home/username/warukulon_cleanup.log').trim();
+      const days = Math.max(1, parseInt(daysVal.value || '60', 10));
+      const orphanFlag = optOrphans.checked ? ' --clean-orphans' : '';
+      const script = `${base}/laporan_harian/utils/cron_cleanup_photos.php`;
+
+      cmdDry.textContent = `${php} ${script} --days=${days}${orphanFlag} --dry-run`;
+      cmdCron.textContent = `${php} ${script} --days=${days}${orphanFlag} >> ${log} 2>&1`;
+    }
+
+    [phpBin, appPath, logPath, daysVal, optOrphans].forEach((el) => {
+      el.addEventListener('input', updateCommands);
+      el.addEventListener('change', updateCommands);
+    });
+    updateCommands();
+
+    document.querySelectorAll('.tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach((p) => p.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(`tab-${target}`).classList.add('active');
+      });
+    });
+
+    document.querySelectorAll('.copy-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const pre = document.getElementById(btn.dataset.copy);
+        if (!pre) return;
+        const text = pre.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        const orig = btn.textContent;
+        btn.textContent = 'Tersalin!';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = orig;
+          btn.classList.remove('copied');
+        }, 1600);
+      });
+    });
+  </script>
+</body>
+</html>
