@@ -108,6 +108,7 @@ function formatIndonesianDate($date)
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../config/pwa_head.php'; ?>
     <title>Cetak Jurnal Mingguan</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="styles.css">
@@ -405,6 +406,7 @@ function formatIndonesianDate($date)
                                             (<?php echo $entry['jumlah_jp']; ?> JP)</span>
                                     </div>
                                     <div style="padding: 1rem;">
+                                        <div class="table-container" style="overflow-x: auto; -webkit-overflow-scrolling: touch;">
                                         <table class="entry-table">
                                             <tr>
                                                 <td colspan="2">
@@ -463,6 +465,7 @@ function formatIndonesianDate($date)
                                                 </td>
                                             </tr>
                                         </table>
+                                        </div>
                                     </div>
                                 </div>
                             <?php endforeach; ?>
@@ -494,7 +497,7 @@ function formatIndonesianDate($date)
                         $signatureDate = "{$day} " . ($months[$month] ?? $month) . " {$year}";
                         ?>
                         <div class="signature-section"
-                            style="display: flex; justify-content: space-between; margin-top: 3rem; margin-bottom: 4rem; width: 100%; page-break-inside: avoid;">
+                            style="justify-content: space-between; margin-top: 3rem; margin-bottom: 4rem; width: 100%; page-break-inside: avoid;">
                             <div style="text-align: center; width: 40%;">
                                 <p>Mengetahui,</p>
                                 <p>Kepala Sekolah</p>

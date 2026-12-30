@@ -86,6 +86,7 @@ if ($total_records > 0) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Analisis Akademik - Admin</title>
     <link rel="stylesheet" href="../assets/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
@@ -521,9 +522,9 @@ if ($total_records > 0) {
             }
 
             .stat-card h3 {
-                font-size: 0.55rem !important;
+                font-size: 0.7rem !important;
                 margin-bottom: 0.25rem !important;
-                line-height: 1.1 !important;
+                line-height: 1.2 !important;
                 display: flex !important;
                 flex-direction: column !important;
                 align-items: center !important;
@@ -627,7 +628,7 @@ if ($total_records > 0) {
             }
 
             .stat-card h3 {
-                font-size: 0.5rem !important;
+                font-size: 0.65rem !important;
             }
 
             .stat-card h3 i {

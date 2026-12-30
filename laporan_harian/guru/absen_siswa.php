@@ -303,6 +303,7 @@ $grand_totals = ['Hadir' => 0, 'Sakit' => 0, 'Izin' => 0, 'Alpha' => 0];
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Absensi Siswa — <?= htmlspecialchars($school_name) ?></title>
     <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">

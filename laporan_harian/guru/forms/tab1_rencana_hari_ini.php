@@ -229,10 +229,10 @@
     <div style="display: flex; justify-content: flex-end; gap: 0.75rem; flex-wrap: wrap;">
         <button type="submit" name="stay_on_tab" value="1" class="btn chip-btn chip-btn-blue" style="width: auto;">
             <i class="fas fa-floppy-disk" aria-hidden="true"></i>
-            <span class="btn-text">Simpan Rencana</span>
+            <span>Simpan Rencana</span>
         </button>
         <button type="submit" name="stay_on_tab" value="0" class="btn chip-btn chip-btn-neutral" style="width: auto;">
-            <span class="btn-text">Simpan &amp; Lanjut ke KBM Hari Ini</span>
+            <span>Simpan &amp; Lanjut ke KBM Hari Ini</span>
             <i class="fas fa-arrow-right" aria-hidden="true"></i>
         </button>
     </div>

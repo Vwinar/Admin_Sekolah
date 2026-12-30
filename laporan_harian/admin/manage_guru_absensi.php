@@ -261,6 +261,7 @@ if (isset($_GET['edit'])) {
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Kelola Guru &amp; Staff — Eduvay Presensi</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -631,8 +632,8 @@ if (isset($_GET['edit'])) {
                         <h2 class="text-base font-bold font-display text-slate-800">Daftar Akun Guru & Staf</h2>
                         <p class="text-[11px] text-slate-500 mt-0.5">Atur nomor urut DUK (↑/↓ atau ketik angka) lalu klik <strong>Simpan Urutan</strong> — otomatis disinkronkan ke Rekap Absensi.</p>
                     </div>
-                    <div class="flex items-center gap-2.5 flex-wrap self-end sm:self-auto w-full sm:w-auto">
-                        <div class="relative flex-1 sm:flex-initial">
+                    <div class="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-2.5 sm:flex-wrap self-end sm:self-auto w-full sm:w-auto">
+                        <div class="relative col-span-2 sm:flex-initial">
                             <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                                 <i class="fas fa-search text-slate-400 text-[10px]"></i>
                             </span>
@@ -640,11 +641,11 @@ if (isset($_GET['edit'])) {
                                 class="w-full sm:w-52 pl-8 pr-3.5 py-1.5 text-xs border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 bg-white/70">
                         </div>
                         <?php if (!empty($users)): ?>
-                            <button type="submit" class="inline-flex items-center gap-1.5 bg-[#1b6c80] hover:bg-[#145363] text-white text-xs font-semibold py-1.5 px-3.5 rounded-lg whitespace-nowrap transition-colors">
+                            <button type="submit" class="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto bg-[#1b6c80] hover:bg-[#145363] text-white text-xs font-semibold py-2 sm:py-1.5 px-3.5 rounded-lg whitespace-nowrap transition-colors">
                                 <i class="fas fa-save text-[11px]" aria-hidden="true"></i> Simpan Urutan
                             </button>
                         <?php endif; ?>
-                        <div class="text-xs text-slate-500 font-medium whitespace-nowrap bg-slate-100 py-1.5 px-3 rounded-xl border border-slate-200/30">
+                        <div class="text-xs text-slate-500 font-medium text-center whitespace-nowrap bg-slate-100 py-2 sm:py-1.5 px-3 rounded-xl border border-slate-200/30">
                             Total: <span id="active-count" class="text-slate-700"><?= count($users) ?></span> / <?= count($users) ?> Guru
                         </div>
                     </div>
@@ -825,9 +826,6 @@ if (isset($_GET['edit'])) {
     </script>
     <script src="js/admin_absensi.js"></script>
     <script src="js/admin_manage_guru_absensi.js"></script>
-</body>
-
-</html>
 </body>
 
 </html>

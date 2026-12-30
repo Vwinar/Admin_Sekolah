@@ -312,6 +312,7 @@ if (empty($multiple_accounts_found)) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/config/pwa_head.php'; ?>
     <title>Masuk — Eduvay Platform Sekolah</title>
     <meta name="description" content="Portal login terpadu platform manajemen sekolah Eduvay untuk administrator, guru, dan siswa.">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -1315,6 +1316,7 @@ if (empty($multiple_accounts_found)) {
 
             .login-actions {
                 flex-direction: row;
+                flex-wrap: wrap;
                 gap: 8px;
             }
 

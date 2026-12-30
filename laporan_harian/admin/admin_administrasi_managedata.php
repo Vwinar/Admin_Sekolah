@@ -623,6 +623,7 @@ if (!$is_hub_view) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title><?= $is_hub_view ? 'Pusat Data Master & Administrasi' : 'Kelola ' . htmlspecialchars($page_title) ?></title>
     <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
@@ -1103,6 +1104,13 @@ if (!$is_hub_view) {
             .kpi-summary-grid {
                 grid-template-columns: repeat(2, 1fr);
             }
+            .kpi-summary-grid .kpi-card {
+                border-right: 1px solid var(--border-color);
+                border-bottom: 1px solid var(--border-color);
+            }
+            .kpi-summary-grid .kpi-card:nth-child(2n) {
+                border-right: none;
+            }
         }
 
         @media (max-width: 768px) {
@@ -1268,7 +1276,7 @@ if (!$is_hub_view) {
                         <a href="admin_administrasi_managedata.php" class="btn-back">
                             <i class="fas fa-arrow-left"></i> Kembali ke Pusat Data Master
                         </a>
-                        <div style="display: flex; gap: 0.5rem; align-items: center;">
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
                             <?php if ($type === 'buku_tamu'): ?>
                                 <button type="button" class="btn-back" onclick="window.open('../print/get_buku_tamu_print.php', '_blank')">
                                     <i class="fas fa-print"></i> Cetak Buku

@@ -535,7 +535,7 @@ require_once 'include_header.php';
                 <p>Apakah Anda yakin ingin melanjutkan?</p>
             </div>
             <div class="modal-footer">
-                <form action="" method="POST">
+                <form action="" method="POST" class="d-flex flex-wrap gap-2 justify-content-end w-100">
                     <input type="hidden" name="action" value="clean_uploads">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                         <i class="fas fa-times me-1"></i>Batal
@@ -569,7 +569,7 @@ require_once 'include_header.php';
                 <p>Apakah Anda yakin ingin melanjutkan?</p>
             </div>
             <div class="modal-footer">
-                <form action="" method="POST">
+                <form action="" method="POST" class="d-flex flex-wrap gap-2 justify-content-end w-100">
                     <input type="hidden" name="action" value="truncate_summaries">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                         <i class="fas fa-times me-1"></i>Batal
@@ -603,7 +603,7 @@ require_once 'include_header.php';
                 <p>Apakah Anda yakin ingin melanjutkan?</p>
             </div>
             <div class="modal-footer">
-                <form action="" method="POST">
+                <form action="" method="POST" class="d-flex flex-wrap gap-2 justify-content-end w-100">
                     <input type="hidden" name="action" value="truncate_users">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
                         <i class="fas fa-times me-1"></i>Batal

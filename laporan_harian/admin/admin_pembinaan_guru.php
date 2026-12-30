@@ -132,6 +132,7 @@ if ($view_action === 'edit' && $edit_id) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title><?= $page_title ?></title>
     <link rel="stylesheet" href="../assets/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -299,8 +300,8 @@ if ($view_action === 'edit' && $edit_id) {
                 height: 2px !important;
             }
 
-            /* Button responsiveness - icon only */
-            .btn {
+            /* Button responsiveness - icon only (header actions only) */
+            .header-actions .btn {
                 padding: 0.4rem !important;
                 height: 2.25rem !important;
                 width: 2.25rem !important;
@@ -311,12 +312,12 @@ if ($view_action === 'edit' && $edit_id) {
                 border-radius: 0.5rem !important;
             }
 
-            .btn i {
+            .header-actions .btn i {
                 margin: 0 !important;
                 font-size: 1rem !important;
             }
 
-            .btn span {
+            .header-actions .btn span {
                 display: none !important;
             }
             
@@ -349,16 +350,11 @@ if ($view_action === 'edit' && $edit_id) {
                 gap: 0.5rem !important;
             }
             
-            /* Keep 2 columns for specific identity fields */
-            div[style*="grid-template-columns: 1fr 1fr"] {
-                grid-template-columns: 1fr 1fr !important;
-                gap: 0.5rem !important;
-            }
-            
-            /* But 3-column grid (tahun/semester/jenis) stays 2 columns on mobile */
+            /* Collapse 2 & 3 column form grids on mobile */
+            div[style*="grid-template-columns: 1fr 1fr"],
             div[style*="grid-template-columns: repeat(3, 1fr)"] {
-                grid-template-columns: 1fr 1fr !important;
-                gap: 0.5rem !important;
+                grid-template-columns: minmax(0, 1fr) !important;
+                gap: 0.75rem !important;
             }
             
             /* Form groups more compact */
@@ -718,6 +714,7 @@ if ($view_action === 'edit' && $edit_id) {
                             <div class="form-group">
                                 <label class="form-label">Program Kegiatan</label>
                                 <button type="button" class="btn btn-sm btn-secondary" onclick="addProgramRow()">+ Tambah Baris</button>
+                                <div class="table-container" style="overflow-x:auto; -webkit-overflow-scrolling:touch; margin-top:0.5rem;">
                                 <table id="programTable">
                                     <thead>
                                         <tr>
@@ -731,6 +728,7 @@ if ($view_action === 'edit' && $edit_id) {
                                     </thead>
                                     <tbody id="programTableBody"></tbody>
                                 </table>
+                                </div>
                                 <input type="hidden" name="program_data" id="program_data" value='<?= $edit_data['program_data'] ?? '[]' ?>'>
                             </div>
                         </div>
@@ -739,6 +737,7 @@ if ($view_action === 'edit' && $edit_id) {
                         <div class="form-section">
                             <h4>D. CATATAN PELAKSANAAN DAN PERKEMBANGAN</h4>
                             <button type="button" class="btn btn-sm btn-secondary" onclick="addProgressRow()">+ Tambah Catatan</button>
+                            <div class="table-container" style="overflow-x:auto; -webkit-overflow-scrolling:touch; margin-top:0.5rem;">
                             <table id="progressTable">
                                 <thead>
                                     <tr>
@@ -752,6 +751,7 @@ if ($view_action === 'edit' && $edit_id) {
                                 </thead>
                                 <tbody id="progressTableBody"></tbody>
                             </table>
+                            </div>
                             <input type="hidden" name="progress_data" id="progress_data" value='<?= $edit_data['progress_data'] ?? '[]' ?>'>
                         </div>
 

@@ -131,6 +131,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Pengaturan Presensi — Eduvay Presensi</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -351,8 +352,8 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                                 <!-- Latitude -->
                                 <div>
                                     <label class="block text-[10px] font-bold text-slate-500 mb-1.5 " for="latitude">Latitude</label>
-                                    <div class="flex gap-2">
-                                        <div class="relative flex-1">
+                                    <div class="flex flex-wrap sm:flex-nowrap gap-2">
+                                        <div class="relative flex-1 min-w-0">
                                             <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                                                 <i class="fas fa-map-pin text-xs"></i>
                                             </span>

@@ -8,12 +8,16 @@
 function sa_render_head(string $title): void
 {
     $safeTitle = htmlspecialchars($title, ENT_QUOTES, 'UTF-8');
+    ob_start();
+    include __DIR__ . '/../../config/pwa_head.php';
+    $pwaHead = ob_get_clean();
     echo <<<HTML
 <!DOCTYPE html>
 <html lang="id" data-theme="light">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+{$pwaHead}
     <title>{$safeTitle} — Eduvay Superadmin</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

@@ -217,6 +217,7 @@ foreach ($users as $u) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Kelola Notulen Rapat</title>
     <link rel="stylesheet" href="../assets/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
@@ -470,11 +471,11 @@ foreach ($users as $u) {
                                         </tbody>
                                     </table>
                                 </div>
-                                <button type="button" class="btn btn-sm btn-secondary" onclick="addAttendee()"
-                                    style="margin-top: 0.5rem;">+ Tambah Peserta</button>
-                                <!-- Bulk Add Button -->
-                                <button type="button" class="btn btn-sm btn-info" onclick="addAllTeachers()"
-                                    style="margin-top: 0.5rem;">+ Tambah Semua Guru</button>
+                                <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem;">
+                                    <button type="button" class="btn btn-sm btn-secondary" onclick="addAttendee()">+ Tambah Peserta</button>
+                                    <!-- Bulk Add Button -->
+                                    <button type="button" class="btn btn-sm btn-info" onclick="addAllTeachers()">+ Tambah Semua Guru</button>
+                                </div>
                             </div>
 
                             <!-- TAB 3: PEMBAHASAN -->
@@ -696,14 +697,13 @@ foreach ($users as $u) {
             }
             tbody.appendChild(tmpl);
         }
-
-
+    </script>
 
     <!-- UPLOAD MODAL -->
     <div id="uploadModal" class="modal"
         style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000;">
         <div class="modal-content"
-            style="background: white; margin: 15% auto; padding: 2rem; border-radius: 12px; max-width: 500px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
+            style="background: white; margin: 12% auto; padding: 1.5rem; border-radius: 12px; width: 92%; max-width: 500px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1.5rem;">
                 <h3 style="margin:0;">Upload Dokumen Notulen</h3>
                 <button onclick="closeUploadModal()"
@@ -996,6 +996,14 @@ foreach ($users as $u) {
             .header-actions .btn span {
                 display: none !important;
             }
+        }
+
+        /* Ensure tables scroll horizontally on tablets and desktop too */
+        .table-responsive {
+            display: block;
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
         }
     </style>
     <!-- Sidebar & Notulen Scripts -->

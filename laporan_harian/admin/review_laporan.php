@@ -79,6 +79,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Review Laporan - Absen App</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -223,7 +224,7 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                 $toastIcon = $isSuccess ? 'fa-circle-check' : ($isWarning ? 'fa-triangle-exclamation' : 'fa-circle-xmark');
             ?>
                 <!-- Toast Notification Banner -->
-                <div id="toastReview" class="toast-notification fixed top-6 right-6 z-50 flex items-center gap-3 px-4 py-3 text-white shadow-xl shadow-slate-900/15 transition-colors duration-300 transform translate-y-0 opacity-100 <?= $toastBg ?>" style="border-radius: var(--radius-lg, 0.75rem); max-width: 440px;">
+                <div id="toastReview" class="toast-notification fixed top-4 left-4 right-4 sm:top-6 sm:left-auto sm:right-6 z-50 flex items-center gap-3 px-4 py-3 text-white shadow-xl shadow-slate-900/15 transition-colors duration-300 transform translate-y-0 opacity-100 <?= $toastBg ?>" style="border-radius: var(--radius-lg, 0.75rem); max-width: 440px;">
                     <i class="fas <?= $toastIcon ?> text-lg"></i>
                     <div class="text-xs font-semibold leading-relaxed flex-1">
                         <?= htmlspecialchars($toast['message']) ?>
@@ -402,23 +403,23 @@ $fullname = $_SESSION['full_name'] ?? $_SESSION['username'];
                                     <?php if ($report['module_file']): 
                                         $curFile = __DIR__ . '/../uploads/' . $report['module_file'];
                                         if (file_exists($curFile)): ?>
-                                            <div class="flex items-center justify-between p-4 bg-slate-50/70 border border-slate-200/60 rounded-2xl ">
-                                                <div class="flex items-center gap-3">
-                                                    <div class="p-3 bg-red-100 text-red-600 rounded-xl flex items-center justify-center">
+                                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 bg-slate-50/70 border border-slate-200/60 rounded-2xl">
+                                                <div class="flex items-center gap-3 min-w-0">
+                                                    <div class="p-3 bg-red-100 text-red-600 rounded-xl flex items-center justify-center flex-shrink-0">
                                                         <i class="far fa-file-pdf text-xl"></i>
                                                     </div>
                                                     <div class="min-w-0">
-                                                        <p class="text-xs font-bold text-slate-700 truncate max-w-[280px] sm:max-w-[400px]"><?= htmlspecialchars($report['module_file']) ?></p>
+                                                        <p class="text-xs font-bold text-slate-700 truncate"><?= htmlspecialchars($report['module_file']) ?></p>
                                                         <span class="text-[10px] text-slate-400 font-semibold ">PDF Document</span>
                                                     </div>
                                                 </div>
-                                                <div class="flex items-center gap-2">
+                                                <div class="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto flex-shrink-0">
                                                     <button type="button" onclick="previewPDF('<?= htmlspecialchars($report['module_file']) ?>')"
-                                                        class="bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs py-2 px-4 rounded-xl  transition-colors">
+                                                        class="bg-brand-600 hover:bg-brand-700 text-white font-bold text-xs py-2 px-4 rounded-xl text-center transition-colors">
                                                         Pratinjau
                                                     </button>
                                                     <a href="../utils/get_pdf_content.php?file=<?= urlencode($report['module_file']) ?>&download=1"
-                                                        class="border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold text-xs py-2 px-4 rounded-xl transition-colors">
+                                                        class="border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-semibold text-xs py-2 px-4 rounded-xl text-center transition-colors">
                                                         Unduh
                                                     </a>
                                                 </div>

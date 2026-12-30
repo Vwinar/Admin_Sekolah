@@ -35,6 +35,7 @@ $materiList = [];
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Dashboard Siswa - Sistem Laporan Resume</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
@@ -310,6 +311,11 @@ $materiList = [];
                 <i class="bi bi-journal-bookmark-fill"></i>
                 <span>Sistem Laporan Resume</span>
             </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#siswaDashboardNav"
+                aria-controls="siswaDashboardNav" aria-expanded="false" aria-label="Toggle navigation">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="siswaDashboardNav">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                 <li class="nav-item">
                     <a class="nav-link active" href="dashboard.php">Dashboard</a>
@@ -355,6 +361,7 @@ $materiList = [];
                                     class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
                     </ul>
                 </div>
+            </div>
             </div>
         </div>
     </nav>
@@ -687,12 +694,12 @@ $materiList = [];
                 </div>
 
                 <!-- Modal Footer -->
-                <div class="modal-footer bg-light">
-                    <button type="button" class="btn btn-lg btn-outline-secondary rounded-pill px-4"
+                <div class="modal-footer bg-light flex-wrap gap-2">
+                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4"
                         data-bs-dismiss="modal">
                         <i class="fas fa-times me-2"></i> Batal
                     </button>
-                    <button type="button" class="btn btn-lg btn-primary rounded-pill px-4" id="saveEdit">
+                    <button type="button" class="btn btn-primary rounded-pill px-4" id="saveEdit">
                         <span id="saveButtonText">
                             <i class="fas fa-save me-2"></i> Simpan Perubahan
                         </span>

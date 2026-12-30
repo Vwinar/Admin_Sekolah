@@ -222,6 +222,7 @@ $content = $d ? json_decode($d['diary_content'], true) : [];
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title><?= $page_title ?></title>
     <link rel="stylesheet" href="../assets/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
@@ -493,8 +494,8 @@ $content = $d ? json_decode($d['diary_content'], true) : [];
                 height: 2px !important;
             }
 
-            /* Button responsiveness - icon only */
-            .btn {
+            /* Button responsiveness - icon only (header actions only) */
+            .header-actions .btn {
                 padding: 0.4rem !important;
                 height: 2.25rem !important;
                 width: 2.25rem !important;
@@ -505,12 +506,12 @@ $content = $d ? json_decode($d['diary_content'], true) : [];
                 border-radius: 0.5rem !important;
             }
 
-            .btn i {
+            .header-actions .btn i {
                 margin: 0 !important;
                 font-size: 1rem !important;
             }
 
-            .btn span {
+            .header-actions .btn span {
                 display: none !important;
             }
 
@@ -554,9 +555,8 @@ $content = $d ? json_decode($d['diary_content'], true) : [];
             /* Tab 1 Layout Improvements for Mobile */
             .diary-input-group {
                 display: grid !important;
-                grid-template-columns: 1fr 1fr !important;
-                /* Force 2 columns */
-                gap: 0.5rem !important;
+                grid-template-columns: minmax(0, 1fr) !important;
+                gap: 0.75rem !important;
             }
 
             .diary-input-group>div {

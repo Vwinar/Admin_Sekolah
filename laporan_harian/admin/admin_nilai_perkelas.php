@@ -113,6 +113,7 @@ if (!empty($grades)) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Data Nilai Siswa Per Kelas</title>
     <link rel="stylesheet" href="../assets/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
@@ -411,13 +412,16 @@ if (!empty($grades)) {
 
             /* Scroll hint shadow */
             .class-group-header {
-                position: relative;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 0.35rem 0.75rem;
             }
 
             .class-group-header::after {
-                content: '\2190\00A0\00A0Geser\00A0\00A0\2192';
-                position: absolute;
-                right: 1rem;
+                content: '\2190\00A0Geser tabel\00A0\2192';
+                position: static;
+                width: 100%;
                 font-size: 0.7rem;
                 opacity: 0.8;
                 font-weight: 500;

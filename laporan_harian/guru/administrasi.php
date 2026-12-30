@@ -395,6 +395,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Administrasi Kelas</title>
     <link rel="stylesheet" href="../assets/style.css">
     <link rel="stylesheet" href="../assets/admin_antislop.css">
@@ -632,6 +633,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             .admin-card h3 {
                 font-size: 0.9rem;
+            }
+
+            /* Collapse inline 2/3/4-column grids on mobile */
+            div[style*="grid-template-columns: repeat(3, 1fr)"],
+            div[style*="grid-template-columns: repeat(4, 1fr)"],
+            div[style*="grid-template-columns: repeat(2, 1fr)"],
+            div[style*="grid-template-columns: 1fr 2fr"] {
+                grid-template-columns: minmax(0, 1fr) !important;
+                gap: 0.75rem !important;
             }
         }
     </style>

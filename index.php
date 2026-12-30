@@ -58,6 +58,7 @@ $display_school_label = $active_school_count === 1
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/config/pwa_head.php'; ?>
     <title><?= htmlspecialchars($school_name) ?> — Eduvay</title>
     <meta name="description" content="Eduvay menyatukan presensi GPS guru, jurnal mengajar harian, program literasi siswa, dan supervisi kepala sekolah dalam satu portal terpadu.">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1122,24 +1123,24 @@ $display_school_label = $active_school_count === 1
 
             .hero-actions,
             .cta-row {
-                flex-wrap: nowrap;
+                flex-wrap: wrap;
                 gap: 8px;
             }
 
             .hero-actions .btn,
             .cta-row .btn {
-                flex: 1;
+                flex: 1 1 140px;
                 height: 44px;
                 padding: 0 12px;
                 font-size: 0.88rem;
             }
 
             .capability-controls {
-                flex-wrap: nowrap;
+                flex-wrap: wrap;
             }
 
             .capability-controls .btn {
-                flex: 1;
+                flex: 1 1 140px;
                 padding: 0 10px;
                 font-size: 0.84rem;
             }

@@ -195,6 +195,7 @@ if (isset($_GET['room_id'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Master Plan & Ruangan Sekolah</title>
     <link rel="stylesheet" href="../assets/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
@@ -301,6 +302,41 @@ if (isset($_GET['room_id'])) {
             font-weight: 600;
             color: var(--text-muted);
         }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            padding: 1rem;
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        .nav-tabs {
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            white-space: nowrap;
+        }
+
+        .nav-tabs > * {
+            flex-shrink: 0;
+        }
+
+        @media (max-width: 768px) {
+            .room-detail-grid {
+                grid-template-columns: minmax(0, 1fr) !important;
+                gap: 1rem !important;
+            }
+            .modal-content {
+                width: 94% !important;
+                max-width: 500px !important;
+                margin: 5% auto !important;
+            }
+        }
     </style>
 </head>
 
@@ -389,6 +425,7 @@ if (isset($_GET['room_id'])) {
                         <button class="btn btn-primary" onclick="openDocModal()"><i class="bi bi-upload"></i> Upload
                             Master Plan</button>
                     </div>
+                    <div class="table-container" style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
                     <table>
                         <thead>
                             <tr>
@@ -420,6 +457,7 @@ if (isset($_GET['room_id'])) {
                             <?php endforeach; ?>
                         </tbody>
                     </table>
+                    </div>
                 </div>
 
                 <!-- ROOM DETAIL VIEW -->
@@ -432,7 +470,7 @@ if (isset($_GET['room_id'])) {
                                 Detail</button>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 2rem;">
+                        <div class="room-detail-grid" style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 2rem;">
                             <!-- Left: Info -->
                             <div>
                                 <div class="room-img" style="border-radius:12px; margin-bottom:1rem; height:200px;">
@@ -487,6 +525,7 @@ if (isset($_GET['room_id'])) {
                                     <?php if (empty($room_needs)): ?>
                                         <p class="text-muted">Tidak ada data kebutuhan.</p>
                                     <?php else: ?>
+                                        <div class="table-container" style="overflow-x:auto; -webkit-overflow-scrolling:touch;">
                                         <table style="width:100%; font-size:0.9rem;">
                                             <thead style="background:#f3f4f6;">
                                                 <tr>
@@ -524,6 +563,7 @@ if (isset($_GET['room_id'])) {
                                                 <?php endforeach; ?>
                                             </tbody>
                                         </table>
+                                        </div>
                                     <?php endif; ?>
                                 </div>
 

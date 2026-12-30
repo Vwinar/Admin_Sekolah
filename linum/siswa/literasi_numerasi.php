@@ -84,6 +84,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8" />
     <title>Pojok Literasi & Numerasi Siswa - Linum</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <!-- Bootstrap 5 & Font Awesome & Google Fonts -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
@@ -541,8 +542,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <span class="fw-bold">Koleksi Buku Bacaan Digital</span>
                             <span class="badge bg-primary bg-opacity-10 text-primary ms-2 rounded-pill small"><?php echo count($books); ?> Buku</span>
                         </div>
-                        <div>
-                            <input type="text" id="bookSearchInput" class="form-control form-control-sm" placeholder="Cari judul atau penulis..." style="max-width: 200px; border-radius: 20px;">
+                        <div class="w-100 w-sm-auto" style="max-width: 240px;">
+                            <input type="text" id="bookSearchInput" class="form-control form-control-sm w-100" placeholder="Cari judul atau penulis..." style="border-radius: 20px;">
                         </div>
                     </div>
                     <div class="card-body p-3">
@@ -667,9 +668,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <span class="fw-bold">Rekapitulasi Catatan Literasi</span>
                             <span class="badge bg-primary bg-opacity-10 text-primary ms-2 rounded-pill small"><?php echo count($literasiEntries); ?> Catatan</span>
                         </div>
-                        <div class="d-flex align-items-center gap-2">
-                            <input type="text" id="tableFilterInput" class="form-control form-control-sm" placeholder="Cari di tabel..." style="max-width: 220px; border-radius: 20px;">
-                            <button class="btn btn-sm btn-primary fw-medium rounded-3" data-bs-toggle="modal" data-bs-target="#addLiterasiModal">
+                        <div class="d-flex flex-wrap align-items-center gap-2 w-100 w-md-auto" style="max-width: 100%;">
+                            <input type="text" id="tableFilterInput" class="form-control form-control-sm flex-grow-1" placeholder="Cari di tabel..." style="min-width: 150px; max-width: 220px; border-radius: 20px;">
+                            <button class="btn btn-sm btn-primary fw-medium rounded-3 text-nowrap" data-bs-toggle="modal" data-bs-target="#addLiterasiModal">
                                 <i class="fas fa-plus me-1"></i> Tambah Literasi
                             </button>
                         </div>

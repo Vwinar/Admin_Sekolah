@@ -71,6 +71,7 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Pengaturan Data</title>
     <link rel="stylesheet" href="../assets/style.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -292,7 +293,7 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
             /* Pengaturan Absensi: Keep 2 columns on mobile */
             .card h3+form div[style*="display: grid"][style*="grid-template-columns: 1fr 1fr"] {
                 display: grid !important;
-                grid-template-columns: repeat(2, 1fr) !important;
+                grid-template-columns: minmax(0, 1fr) !important;
                 gap: 0.75rem !important;
             }
 
@@ -399,9 +400,9 @@ $classes = $db->query("SELECT * FROM classes ORDER BY name")->fetchAll();
                         <div id="map"
                             style="height: 400px; width: 100%; margin-top: 1rem; border-radius: 0.5rem; z-index: 0;">
                         </div>
-                        <div style="margin-top: 1rem;">
+                        <div style="margin-top: 1rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem;">
                             <a href="https://www.google.com/maps" target="_blank"
-                                style="font-size: 0.9rem; margin-right: 1rem;">Buka Google Maps untuk cari koordinat</a>
+                                style="font-size: 0.9rem;">Buka Google Maps untuk cari koordinat</a>
                             <button type="submit" class="btn btn-primary" style="width: auto;">Simpan
                                 Pengaturan</button>
                         </div>

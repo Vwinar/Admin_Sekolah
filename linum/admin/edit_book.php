@@ -180,10 +180,12 @@ require_once 'include_header.php';
                 </small>
             <?php endif; ?>
         </div>
-        <button type="submit" class="btn btn-primary">
-            <i class="fas fa-save me-1"></i> Simpan Perubahan
-        </button>
-        <a href="manage_books.php" class="btn btn-secondary ms-2">Batal</a>
+        <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save me-1"></i> Simpan Perubahan
+            </button>
+            <a href="manage_books.php" class="btn btn-secondary">Batal</a>
+        </div>
     </form>
 </div>
 </div>
@@ -205,7 +207,7 @@ require_once 'include_header.php';
                 </div>
                 <div id="pdf-container" class="d-flex flex-column align-items-center py-4"></div>
             </div>
-            <div class="modal-footer justify-content-between bg-light">
+            <div class="modal-footer justify-content-between flex-wrap gap-2 bg-light">
                 <div id="pdf-controls" style="display: none;" class="d-flex align-items-center gap-3">
                     <button type="button" class="btn btn-sm btn-outline-secondary" id="prevBtn">
                         <i class="fas fa-chevron-left"></i>

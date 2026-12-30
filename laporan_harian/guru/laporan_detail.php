@@ -144,6 +144,7 @@ function formatTglIndoDetail(?string $dateStr, array $bulan): string {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Detail Laporan — <?= htmlspecialchars($report['teacher_name']) ?></title>
     <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
     <link rel="stylesheet" href="../assets/admin_antislop.css">
@@ -808,7 +809,7 @@ function formatTglIndoDetail(?string $dateStr, array $bulan): string {
 
                     <?php if ((!$showOnlyOne && $hasTab2) || $activeTab === 'tab2'): ?>
                         <div id="tab2" class="tab-content <?= $activeTab === 'tab2' ? 'active' : '' ?>">
-                            <dl class="meta-grid" style="grid-template-columns: repeat(3, 1fr);">
+                            <dl class="meta-grid">
                                 <div class="meta-item">
                                     <dt>Tanggal</dt>
                                     <dd><?= formatTglIndoDetail($report['report_date'] ?? '', $bulan_indo) ?></dd>
@@ -877,7 +878,7 @@ function formatTglIndoDetail(?string $dateStr, array $bulan): string {
 
                     <?php if ((!$showOnlyOne && $hasTab4) || $activeTab === 'tab4'): ?>
                         <div id="tab4" class="tab-content <?= $activeTab === 'tab4' ? 'active' : '' ?>">
-                            <dl class="meta-grid" style="grid-template-columns: repeat(3, 1fr);">
+                            <dl class="meta-grid">
                                 <div class="meta-item">
                                     <dt>Target tanggal besok</dt>
                                     <dd><?= formatTglIndoDetail(($report['next_plan_date'] ?? '') ?: ($report['report_date'] ?? ''), $bulan_indo) ?></dd>

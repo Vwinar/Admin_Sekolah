@@ -1,0 +1,25 @@
+{
+  "name": "Eduvay — Platform Sekolah Terpadu",
+  "short_name": "Eduvay",
+  "description": "Sistem laporan harian, presensi guru, dan manajemen sekolah terpadu Eduvay.",
+  "start_url": "./login.php",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f5f7f6",
+  "theme_color": "#1b6c80",
+  "icons": [
+    {
+      "src": "./assets/images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

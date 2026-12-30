@@ -128,6 +128,7 @@ $pending_list = $db->query($sql)->fetchAll();
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Dashboard Admin - <?= htmlspecialchars($school_info['name']) ?></title>
     <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -581,7 +582,7 @@ $pending_list = $db->query($sql)->fetchAll();
 
         @media (max-width: 1024px) {
             .dashboard-main-grid {
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
             }
             .dashboard-aside {
                 order: 1;
@@ -594,6 +595,18 @@ $pending_list = $db->query($sql)->fetchAll();
         @media (max-width: 768px) {
             .main-content {
                 padding: 1rem !important;
+            }
+
+            .quick-actions {
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.5rem;
+            }
+
+            .quick-actions .chip-btn {
+                width: 100%;
+                justify-content: center;
+                text-align: center;
             }
 
             .header {

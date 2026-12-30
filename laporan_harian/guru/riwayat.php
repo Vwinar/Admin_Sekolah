@@ -101,6 +101,7 @@ $activeTab = in_array($rawTab, ['tab1', 'tab2', 'tab3', 'tab4'], true) ? $rawTab
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Riwayat Laporan</title>
     <link rel="stylesheet" href="../assets/style.css">
     <link rel="stylesheet" href="../assets/admin_antislop.css">
@@ -400,29 +401,37 @@ $activeTab = in_array($rawTab, ['tab1', 'tab2', 'tab3', 'tab4'], true) ? $rawTab
             }
 
             .header-right {
-                position: absolute;
-                top: 0;
-                right: 0;
-                margin-top: 5px;
-                /* Adjust alignment */
+                position: static;
+                width: 100%;
+                display: grid !important;
+                grid-template-columns: 1fr 1fr;
+                gap: 0.5rem;
+                margin-top: 0.5rem;
+            }
+
+            .header-right .header-action-btn {
+                width: 100%;
+                justify-content: center;
+                white-space: nowrap;
             }
 
             .back-btn {
-                width: 40px !important;
-                height: 40px;
-                padding: 0 !important;
-                display: flex;
+                width: 100% !important;
+                height: auto;
+                padding: 0.5rem 0.75rem !important;
+                display: inline-flex;
                 align-items: center;
                 justify-content: center;
-                border-radius: 50%;
+                gap: 0.35rem;
+                border-radius: 0.5rem;
                 background: white !important;
                 color: var(--text-main) !important;
-                box-shadow: var(--shadow-sm);
+                box-shadow: none;
                 border: 1px solid var(--border);
             }
 
             .back-btn .btn-text {
-                display: none;
+                display: inline;
             }
 
             .back-btn i {

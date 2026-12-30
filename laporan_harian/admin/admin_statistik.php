@@ -232,6 +232,7 @@ try {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Rekap &amp; Analitik Siswa — Eduvay</title>
     <link rel="stylesheet" href="../assets/style.css">
     <link rel="stylesheet" href="../assets/admin_antislop.css">
@@ -595,8 +596,14 @@ try {
                 height: 2px !important;
             }
 
-            /* Button responsiveness */
-            .btn {
+            .stats-table {
+                display: block;
+                width: 100%;
+                overflow-x: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            /* Button responsiveness (header actions only, keep text buttons intact) */
+            .header-actions .btn {
                 padding: 0.4rem !important;
                 height: 2.25rem !important;
                 width: 2.25rem !important;
@@ -607,12 +614,12 @@ try {
                 border-radius: 0.5rem !important;
             }
 
-            .btn i {
+            .header-actions .btn i {
                 margin: 0 !important;
                 font-size: 1rem !important;
             }
 
-            .btn span {
+            .header-actions .btn span {
                 display: none !important;
             }
 

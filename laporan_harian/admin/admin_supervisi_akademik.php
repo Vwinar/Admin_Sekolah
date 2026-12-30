@@ -201,6 +201,7 @@ if (($action === 'edit' || $action === 'add') && isset($_GET['id'])) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Supervisi Akademik</title>
     <link rel="stylesheet" href="../assets/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
@@ -264,6 +265,10 @@ if (($action === 'edit' || $action === 'add') && isset($_GET['id'])) {
             display: flex;
             border-bottom: 2px solid #e5e7eb;
             margin-bottom: 20px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            -webkit-overflow-scrolling: touch;
+            white-space: nowrap;
         }
 
         .nav-tab {
@@ -273,6 +278,7 @@ if (($action === 'edit' || $action === 'add') && isset($_GET['id'])) {
             margin-bottom: -2px;
             font-weight: 600;
             color: #6b7280;
+            flex-shrink: 0;
         }
 
         .nav-tab.active {
@@ -297,6 +303,10 @@ if (($action === 'edit' || $action === 'add') && isset($_GET['id'])) {
             padding: 10px;
             border-top: 1px solid #eee;
             margin-top: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 0.5rem;
             text-align: right;
             position: sticky;
             bottom: 0;
@@ -753,7 +763,7 @@ if (($action === 'edit' || $action === 'add') && isset($_GET['id'])) {
                             </div>
 
                             <div
-                                style="background:#f4f6f8; padding:10px 14px; border:1px solid #e4e7e9; border-radius:6px; margin-bottom:15px; font-size:0.875rem; color:#131416;">>
+                                style="background:#f4f6f8; padding:10px 14px; border:1px solid #e4e7e9; border-radius:6px; margin-bottom:15px; font-size:0.875rem; color:#131416;">
                                 <strong>Kriteria Penilaian:</strong><br>
                                 <strong>4 (Sangat Baik):</strong> Terlihat Jelas & Konsisten (Membudaya)<br>
                                 <strong>3 (Baik):</strong> Terlihat Sering (Sudah Efektif)<br>
@@ -1118,7 +1128,7 @@ if (($action === 'edit' || $action === 'add') && isset($_GET['id'])) {
     <div id="uploadModal" class="modal"
         style="display:none; position:fixed; z-index:1000; left:0; top:0; width:100%; height:100%; overflow:auto; background-color:rgba(0,0,0,0.4);">
         <div class="modal-content"
-            style="background-color:#fefefe; margin:15% auto; padding:20px; border:1px solid #888; width:40%; border-radius:8px;">
+            style="background-color:#fefefe; margin:12% auto; padding:20px; border:1px solid #888; width:92%; max-width:500px; border-radius:8px;">
             <span onclick="closeUploadModal()"
                 style="color:#aaa; float:right; font-size:28px; font-weight:bold; cursor:pointer;">&times;</span>
             <h2 style="margin-top:0;">Upload Dokumen PDF</h2>
@@ -1130,9 +1140,9 @@ if (($action === 'edit' || $action === 'add') && isset($_GET['id'])) {
                     <input type="file" name="pdf_file" accept=".pdf" required
                         style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px;">
                 </div>
-                <div style="text-align:right;">
-                    <button type="button" class="btn btn-secondary" onclick="closeUploadModal()">Batal</button>
-                    <button type="submit" class="btn btn-primary">Upload</button>
+                <div style="display:flex; justify-content:flex-end; gap:0.5rem; flex-wrap:wrap;">
+                    <button type="button" class="btn btn-secondary" style="width:auto;" onclick="closeUploadModal()">Batal</button>
+                    <button type="submit" class="btn btn-primary" style="width:auto;">Upload</button>
                 </div>
             </form>
         </div>

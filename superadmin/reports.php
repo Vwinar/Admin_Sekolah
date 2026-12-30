@@ -229,9 +229,9 @@ sa_render_shell_start('reports', 'Laporan Sistem');
     <div class="panel-body" style="padding-bottom:0;">
         <form method="GET" class="toolbar">
             <div class="toolbar-group">
-                <input type="date" name="date_from" class="input" style="width:auto;" value="<?= htmlspecialchars($date_from) ?>" aria-label="Tanggal mulai">
+                <input type="date" name="date_from" class="input" style="flex: 1 1 130px; min-width: 0;" value="<?= htmlspecialchars($date_from) ?>" aria-label="Tanggal mulai">
                 <span style="color:var(--muted);font-size:13px;">s/d</span>
-                <input type="date" name="date_to" class="input" style="width:auto;" value="<?= htmlspecialchars($date_to) ?>" aria-label="Tanggal akhir">
+                <input type="date" name="date_to" class="input" style="flex: 1 1 130px; min-width: 0;" value="<?= htmlspecialchars($date_to) ?>" aria-label="Tanggal akhir">
                 <select name="school" class="select" aria-label="Filter sekolah">
                     <option value="">Semua sekolah</option>
                     <?php foreach ($all_schools_list as $sl): ?>

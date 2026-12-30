@@ -305,6 +305,7 @@ if ($view_action === 'edit' && $edit_id) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title><?= $page_title ?></title>
     <link rel="stylesheet" href="../assets/style.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
@@ -341,7 +342,8 @@ if ($view_action === 'edit' && $edit_id) {
 
         .identity-type-tabs {
             display: flex;
-            gap: 1rem;
+            flex-wrap: wrap;
+            gap: 0.5rem;
             margin-bottom: 1rem;
         }
 
@@ -561,7 +563,6 @@ if ($view_action === 'edit' && $edit_id) {
                 gap: 0.5rem;
             }
         }
-        }
 
         /* Default desktop style for forced 2-col */
         .form-row-forced-2-col {
@@ -604,10 +605,10 @@ if ($view_action === 'edit' && $edit_id) {
             <?php if ($view_action === 'list'): ?>
                 <!-- Main Records -->
                 <div class="card">
-                    <div class="card-header-actions">
-                        <a href="admin_administrasi.php" class="btn btn-secondary"><i class="bi bi-arrow-left"></i>
+                    <div class="card-header-actions" style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem;">
+                        <a href="admin_administrasi.php" class="btn btn-secondary" style="width: auto;"><i class="bi bi-arrow-left"></i>
                             <span class="btn-responsive-text">Kembali</span></a>
-                        <a href="admin_catatan_khusus.php?action=add" class="btn btn-primary"><i class="bi bi-plus-lg"></i>
+                        <a href="admin_catatan_khusus.php?action=add" class="btn btn-primary" style="width: auto;"><i class="bi bi-plus-lg"></i>
                             <span class="btn-responsive-text">Tambah Catatan Khusus</span></a>
                     </div>
 
@@ -1063,7 +1064,7 @@ if ($view_action === 'edit' && $edit_id) {
     <div id="uploadModal" class="modal"
         style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000;">
         <div class="modal-content"
-            style="background: white; margin: 15% auto; padding: 2rem; border-radius: 12px; max-width: 500px;">
+            style="background: white; margin: 12% auto; padding: 1.5rem; border-radius: 12px; width: 92%; max-width: 500px;">
             <h3>Upload Dokumen</h3>
             <form method="POST" enctype="multipart/form-data">
                 <input type="hidden" name="action" value="upload_doc">
@@ -1072,10 +1073,10 @@ if ($view_action === 'edit' && $edit_id) {
                     <input type="file" name="document" class="form-control" required
                         accept=".pdf,.doc,.docx,.jpg,.jpeg,.png">
                 </div>
-                <div style="text-align: right;">
-                    <button type="button" class="btn btn-secondary"
+                <div style="display: flex; justify-content: flex-end; gap: 0.5rem; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-secondary" style="width: auto;"
                         onclick="document.getElementById('uploadModal').style.display='none'">Batal</button>
-                    <button type="submit" class="btn btn-primary">Upload</button>
+                    <button type="submit" class="btn btn-primary" style="width: auto;">Upload</button>
                 </div>
             </form>
         </div>

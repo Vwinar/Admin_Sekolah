@@ -79,7 +79,7 @@ require_once 'include_header.php';
 <div class="container py-4">
     <div class="row justify-content-center">
         <div class="col-lg-8">
-            <div class="d-flex justify-content-between align-items-center mb-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
                 <h4 class="mb-0">
                     <i class="fas fa-book-open me-2"></i>Detail Rangkuman
                 </h4>
@@ -90,7 +90,7 @@ require_once 'include_header.php';
 
             <div class="card">
                 <div class="card-header bg-white">
-                    <div class="d-flex justify-content-between align-items-center">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
                         <h5 class="card-title mb-0">
                             <?php echo htmlspecialchars($summary['subject_name']); ?> -
                             <?php echo htmlspecialchars($summary['materi'] ?? ''); ?>
@@ -101,7 +101,7 @@ require_once 'include_header.php';
                     </div>
                 </div>
                 <div class="card-body">
-                    <div class="d-flex justify-content-between mb-4">
+                    <div class="d-flex flex-wrap justify-content-between gap-2 mb-4">
                         <span class="badge bg-light text-dark">
                             <i class="fas fa-calendar-plus me-1"></i>
                             Dibuat: <?php echo date('d/m/Y H:i', strtotime($summary['created_at'])); ?>

@@ -541,6 +541,7 @@ uksort($summary, $sortByDuk);
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Rekap Absensi - <?= htmlspecialchars($school_name) ?></title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -610,6 +611,13 @@ uksort($summary, $sortByDuk);
         }
 
         /* Custom Scrollbar for horizontal scrolling matrix table */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
         .custom-scrollbar::-webkit-scrollbar {
             height: 8px;
             width: 8px;
@@ -1064,7 +1072,7 @@ uksort($summary, $sortByDuk);
         </div>
 
         <!-- Main Content Area (White Framed Sheet) -->
-        <main class="flex-1 bg-white md:border md:border-[#e4e7e9] md:rounded-2xl md:my-2 md:mr-2 p-4 sm:p-6 lg:p-7 overflow-y-auto md:max-h-[calc(100vh-16px)] print-container">
+        <main class="flex-1 min-w-0 bg-white md:border md:border-[#e4e7e9] md:rounded-2xl md:my-2 md:mr-2 p-4 sm:p-6 lg:p-7 overflow-y-auto md:max-h-[calc(100vh-16px)] print-container">
             <!-- Header Title Row (Screen Only) -->
             <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-6 no-print">
                 <div class="flex items-start gap-3">
@@ -1076,21 +1084,21 @@ uksort($summary, $sortByDuk);
                         <p class="text-[#595d60] text-[13.5px] mt-0.5">Periode <?= htmlspecialchars($formatted_month_year) ?> · Unduh laporan cetak bulanan dan telusuri tabulasi kehadiran.</p>
                     </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-2">
+                <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
                     <a href="../utils/daily_recap.php"
-                        class="inline-flex items-center gap-1.5 bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors">
+                        class="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 py-2 sm:py-1.5 rounded-md text-[13px] font-medium whitespace-nowrap transition-colors">
                         <i class="fas fa-file-invoice text-xs text-[#595d60]"></i> Daily Recap
                     </a>
                     <button type="button" id="manageHolidaysBtn"
-                        class="inline-flex items-center gap-1.5 bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors">
+                        class="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 py-2 sm:py-1.5 rounded-md text-[13px] font-medium whitespace-nowrap transition-colors">
                         <i class="fas fa-calendar-check text-xs text-[#1b6c80]"></i> Libur Nasional
                     </button>
                     <button type="button" id="selectPrintDateBtn"
-                        class="inline-flex items-center gap-1.5 bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 py-1.5 rounded-md text-[13px] font-medium transition-colors">
+                        class="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 py-2 sm:py-1.5 rounded-md text-[13px] font-medium whitespace-nowrap transition-colors">
                         <i class="fas fa-calendar-day text-xs text-[#595d60]"></i> Tanggal Cetak
                     </button>
                     <button type="button" onclick="window.print()"
-                        class="inline-flex items-center gap-1.5 bg-[#131416] hover:bg-[#292c30] text-white px-3.5 py-1.5 rounded-md text-[13px] font-medium transition-colors">
+                        class="inline-flex items-center justify-center gap-1.5 w-full sm:w-auto bg-[#131416] hover:bg-[#292c30] text-white px-3.5 py-2 sm:py-1.5 rounded-md text-[13px] font-medium whitespace-nowrap transition-colors">
                         <i class="fas fa-print text-xs"></i> Cetak Laporan
                     </button>
                 </div>
@@ -1134,32 +1142,32 @@ uksort($summary, $sortByDuk);
             </div>
 
             <!-- Filter Bar (Screen Only) -->
-            <form method="GET" class="flex flex-wrap items-end justify-between gap-4 pb-1 no-print">
+            <form method="GET" class="pb-1 no-print">
                 <input type="hidden" name="prev_month" value="<?= htmlspecialchars($month_filter) ?>">
-                <div class="flex flex-wrap items-end gap-3">
-                    <div>
+                <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-end gap-2.5 sm:gap-3 w-full">
+                    <div class="min-w-0">
                         <label class="block text-xs font-medium text-[#595d60] mb-1">Bulan</label>
                         <input type="month" name="month" value="<?= htmlspecialchars($month_filter) ?>"
-                            class="h-[34px] px-3 bg-white border border-[#cdced1] rounded-md focus:outline-none focus:border-[#1b6c80] text-[13.5px] text-[#131416]">
+                            class="h-[36px] sm:h-[34px] w-full sm:w-auto px-3 bg-white border border-[#cdced1] rounded-md focus:outline-none focus:border-[#1b6c80] text-[13.5px] text-[#131416]">
                     </div>
-                    <div>
+                    <div class="min-w-0">
                         <label class="block text-xs font-medium text-[#595d60] mb-1">Jumlah hari</label>
                         <input type="number" name="jumlah_hari" min="1" max="<?= $days_in_month ?>" value="<?= htmlspecialchars($jumlah_hari) ?>"
-                            class="h-[34px] w-24 px-3 bg-white border border-[#cdced1] rounded-md focus:outline-none focus:border-[#1b6c80] text-[13.5px] text-[#131416]" style="font-variant-numeric:tabular-nums;">
+                            class="h-[36px] sm:h-[34px] w-full sm:w-24 px-3 bg-white border border-[#cdced1] rounded-md focus:outline-none focus:border-[#1b6c80] text-[13.5px] text-[#131416]" style="font-variant-numeric:tabular-nums;">
                     </div>
                     <button type="submit"
-                        class="inline-flex items-center gap-1.5 h-[34px] bg-[#131416] hover:bg-[#292c30] text-white px-3.5 rounded-md text-[13px] font-medium transition-colors">
+                        class="inline-flex items-center justify-center gap-1.5 h-[36px] sm:h-[34px] w-full sm:w-auto bg-[#131416] hover:bg-[#292c30] text-white px-3.5 rounded-md text-[13px] font-medium transition-colors">
                         Terapkan
                     </button>
                     <button type="button" onclick="window.location.reload()"
-                        class="inline-flex items-center gap-1.5 h-[34px] bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 rounded-md text-[13px] font-medium transition-colors">
+                        class="inline-flex items-center justify-center gap-1.5 h-[36px] sm:h-[34px] w-full sm:w-auto bg-white hover:bg-[#f4f6f8] text-[#131416] border border-[#cdced1] px-3 rounded-md text-[13px] font-medium transition-colors">
                         Muat ulang
                     </button>
                 </div>
             </form>
 
             <!-- Underline Tab Navigation (Screen Only) -->
-            <div class="flex items-center gap-6 border-b border-[#e4e7e9] overflow-x-auto no-print">
+            <div class="flex items-center gap-5 sm:gap-6 border-b border-[#e4e7e9] overflow-x-auto overflow-y-hidden no-scrollbar no-print">
                 <button onclick="switchTab('matrix')" id="tab-btn-matrix"
                     class="inline-flex items-center gap-2 py-2.5 text-sm font-semibold text-[#131416] border-b-2 border-[#1b6c80] -mb-px whitespace-nowrap transition-colors">
                     Matrix Kalender

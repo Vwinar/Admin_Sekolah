@@ -411,6 +411,7 @@ if (!function_exists('tgl_indo')) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Manajemen Pengguna</title>
     <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet" />
@@ -563,6 +564,10 @@ if (!function_exists('tgl_indo')) {
             gap: 1.5rem;
             align-items: start;
             margin-bottom: 2rem;
+        }
+
+        .users-main-layout > * {
+            min-width: 0;
         }
 
         /* ── Toolbar: Filter & Search ── */
@@ -968,7 +973,7 @@ if (!function_exists('tgl_indo')) {
         /* ── Responsive Adaptations ── */
         @media (max-width: 1100px) {
             .users-main-layout {
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
             }
             .add-user-card {
                 position: static;

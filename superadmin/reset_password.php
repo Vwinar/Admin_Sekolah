@@ -305,7 +305,17 @@ sa_render_shell_start('reset_password', 'Reset Password');
 </div>
 <?php endif; ?>
 
-<div class="grid-overview" style="grid-template-columns:minmax(0,1fr) 380px;">
+<style>
+.reset-layout-grid {
+    grid-template-columns: minmax(0, 1fr) 380px;
+}
+@media (max-width: 1024px) {
+    .reset-layout-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+</style>
+<div class="grid-overview reset-layout-grid">
     <!-- Kiri: Daftar Pengguna -->
     <section class="panel">
         <div class="panel-header">

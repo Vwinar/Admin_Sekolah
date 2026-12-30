@@ -197,6 +197,7 @@ $total = ($stats['total'] ?? 0) > 0 ? $stats['total'] : 1;
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
     <title>Rekap & Analitik</title>
     <link rel="stylesheet" href="../assets/style.css?v=<?= time() ?>">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
@@ -272,12 +273,11 @@ $total = ($stats['total'] ?? 0) > 0 ? $stats['total'] : 1;
                 padding: 0.5rem 0.75rem !important;
             }
 
-            /* Stats grid 1 row (4 columns) on mobile - FORCE */
+            /* Stats grid 2x2 on mobile for readability */
             body .stats-grid {
                 display: grid !important;
-                grid-template-columns: repeat(4, 1fr) !important;
-                grid-template-rows: 1fr !important;
-                gap: 0.4rem !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                gap: 0.5rem !important;
                 margin-bottom: 1.25rem !important;
                 width: 100% !important;
                 overflow: visible !important;

@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 session_start();
 // Include Journal DB handles $pdo
 require_once 'db.php';
@@ -385,6 +385,7 @@ function getLabel($type)
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <?php include __DIR__ . '/../config/pwa_head.php'; ?>
     <title>Kelola Template Jurnal</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -515,8 +516,11 @@ function getLabel($type)
         }
         @media (max-width: 768px) {
             .templates-layout {
-                grid-template-columns: 1fr;
+                grid-template-columns: minmax(0, 1fr);
                 gap: 1rem;
+            }
+            .templates-layout > * {
+                min-width: 0;
             }
             .sticky-card { position: static !important; }
             .form-actions { flex-direction: row; justify-content: flex-end; }
@@ -547,10 +551,11 @@ function getLabel($type)
         }
         .header-left { display: flex; align-items: center; gap: 1rem; }
         @media (max-width: 768px) {
-            .header { position: relative; }
-            .header-right { position: absolute; top: 0; right: 0; margin-top: 0.25rem; }
-            .back-btn { width: 40px !important; height: 40px; padding: 0 !important; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: white; box-shadow: var(--shadow-sm); }
-            .back-btn .btn-text { display: none; }
+            .header { position: relative; flex-direction: column; align-items: stretch; gap: 0.75rem; }
+            .header-right { position: static; width: 100%; display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0; }
+            .header-right .btn { width: 100% !important; padding: 0.5rem !important; font-size: 0.8rem !important; justify-content: center; white-space: nowrap; }
+            .back-btn { width: 100% !important; height: auto; padding: 0.5rem !important; display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; border-radius: 0.5rem; background: white; box-shadow: none; }
+            .back-btn .btn-text { display: inline; }
             .back-btn i { margin-right: 0 !important; }
         }
 
@@ -567,7 +572,10 @@ function getLabel($type)
             left: 50%;
             transform: translateX(-50%) translateY(100px);
             background: white;
-            padding: 1rem 2rem;
+            padding: 0.75rem 1.25rem;
+            max-width: calc(100vw - 2rem);
+            flex-wrap: wrap;
+            justify-content: center;
             border-radius: 50px;
             box-shadow: 0 10px 25px rgba(0,0,0,0.1);
             display: flex;

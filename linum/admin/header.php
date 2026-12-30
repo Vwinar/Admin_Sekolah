@@ -10,7 +10,7 @@ if (!isset($_SESSION)) {
     <meta charset="UTF-8" />
     <title><?php echo isset($pageTitle) ? htmlspecialchars($pageTitle) : 'Admin Panel'; ?></title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#1b6c80" />
+    <?php include __DIR__ . '/../../config/pwa_head.php'; ?>
 
     <!-- CSS Dependencies -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
